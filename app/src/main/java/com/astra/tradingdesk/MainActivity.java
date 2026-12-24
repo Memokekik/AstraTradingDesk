@@ -8,7 +8,7 @@ import com.astra.tradingdesk.core.PriceActionAnalysis;
 
 import android.app.*;
 import android.os.*;
-import android.graphics.Color;
+import android.graphics.Color;\nimport android.graphics.Canvas;\nimport android.graphics.Paint;\nimport android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
@@ -190,7 +190,7 @@ public class MainActivity extends Activity {
         if(row.contains("• SAT •"))return 1;
         return 0;
     }
-    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;String verdict,reason,pattern,structure,candleSignal,event;int score;}
+    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;double[] opens,highs,lows,closes,volumes;String verdict,reason,pattern,structure,candleSignal,event;int score;}
     private Analysis analyze(JSONArray k)throws Exception{
         // Binance son mum henüz açık olabilir; yalnızca kapanmış mumları kullan.
         int n=k.length()-1;
@@ -198,7 +198,7 @@ public class MainActivity extends Activity {
         double[] o=new double[n],c=new double[n],vol=new double[n],high=new double[n],low=new double[n];
         for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);o[i]=x.getDouble(1);high[i]=x.getDouble(2);low[i]=x.getDouble(3);c[i]=x.getDouble(4);vol[i]=x.getDouble(5);}
         TechnicalAnalysis.Result r=TechnicalAnalysis.analyze(c,vol);
-        Analysis a=new Analysis();a.price=r.lastPrice;a.rsi=r.rsi14;a.ema9=r.ema9;a.ema21=r.ema21;a.ema50=r.ema50;
+        Analysis a=new Analysis();a.opens=o;a.highs=high;a.lows=low;a.closes=c;a.volumes=vol;a.price=r.lastPrice;a.rsi=r.rsi14;a.ema9=r.ema9;a.ema21=r.ema21;a.ema50=r.ema50;
         a.macd=r.macd;a.signal=r.macdSignal;a.upper=r.bollingerUpper;a.lower=r.bollingerLower;
         a.volRatio=r.volumeRatio;
         PriceActionAnalysis.Result pa=PriceActionAnalysis.analyze(o,high,low,c,vol);
@@ -223,6 +223,34 @@ public class MainActivity extends Activity {
                 (a.score<=-4&&!hardBull)?"SAT":"BEKLE";
         a.reason=String.join(" • ",why);
         return a;
+    }
+    private class CandleChartView extends View{
+        private final double[] o,h,l,c,v;private final double support,resistance;
+        private final Paint p=new Paint(3);
+        CandleChartView(double[] o,double[] h,double[] l,double[] c,double[] v,double support,double resistance){super(MainActivity.this);this.o=o;this.h=h;this.l=l;this.c=c;this.v=v;this.support=support;this.resistance=resistance;setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);float w=getWidth(),height=getHeight();canvas.drawColor(PANEL);
+            float left=dp(12),right=w-dp(12),top=dp(18),bottom=height-dp(44),volTop=height-dp(37);int count=Math.min(64,c.length),start=c.length-count;
+            double min=Double.MAX_VALUE,max=-Double.MAX_VALUE,maxVol=0;for(int i=start;i<c.length;i++){min=Math.min(min,l[i]);max=Math.max(max,h[i]);maxVol=Math.max(maxVol,v[i]);}
+            double pad=(max-min)*0.10;if(pad<=0)pad=Math.max(0.00000001,max*0.01);min-=pad;max+=pad;
+            p.setStrokeWidth(dp(1));p.setColor(Color.rgb(38,52,72));for(int i=0;i<4;i++){float y=top+(bottom-top)*i/3f;canvas.drawLine(left,y,right,y,p);}
+            float step=(right-left)/count,candle=Math.max(dp(2),step*0.56f);
+            for(int i=start;i<c.length;i++){int ix=i-start;float x=left+step*(ix+0.5f);float yH=priceY(h[i],min,max,top,bottom),yL=priceY(l[i],min,max,top,bottom),yO=priceY(o[i],min,max,top,bottom),yC=priceY(c[i],min,max,top,bottom);int color=c[i]>=o[i]?GREEN:RED;
+                p.setColor(color);p.setStrokeWidth(dp(1));canvas.drawLine(x,yH,x,yL,p);float y=Math.min(yO,yC),bh=Math.max(dp(2),Math.abs(yC-yO));p.setStyle(Paint.Style.FILL);canvas.drawRect(x-candle/2,y,x+candle/2,y+bh,p);
+                float vh=maxVol<=0?0:(float)(v[i]/maxVol)*(height-volTop-dp(3));p.setAlpha(145);canvas.drawRect(x-candle/2,volTop+(height-dp(5)-volTop-vh),x+candle/2,height-dp(5),p);p.setAlpha(255);
+            }
+            drawLevel(canvas,left,right,min,max,top,bottom,support,CYAN,"DESTEK");drawLevel(canvas,left,right,min,max,top,bottom,resistance,RED,"DİRENÇ");
+            p.setColor(MUTED);p.setTextSize(dp(9));canvas.drawText("SON "+count+" KAPANMIŞ MUM  •  HACİM",left,dp(12),p);
+            p.setColor(MUTED);p.setTextSize(dp(9));canvas.drawText(fmt.format(c[c.length-1]),left,bottom+dp(14),p);
+        }
+        private float priceY(double value,double min,double max,float top,float bottom){return bottom-(float)((value-min)/(max-min))*(bottom-top);}
+        private void drawLevel(Canvas canvas,float left,float right,double min,double max,float top,float bottom,double value,int color,String label){if(value<=min||value>=max)return;float y=priceY(value,min,max,top,bottom);p.setColor(color);p.setStrokeWidth(dp(1));p.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(5),dp(4)},0));canvas.drawLine(left,y,right,y,p);p.setPathEffect(null);p.setTextSize(dp(9));canvas.drawText(label+" "+fmt.format(value),right-dp(100),y-dp(3),p);}
+    }
+    private void loadMultiTimeframe(TextView target,String symbol,String activeFrame){
+        worker.execute(()->{String[] frames={"15m","1h","4h","1d"};int total=0,valid=0;ArrayList<String> rows=new ArrayList<>();
+            for(String frame:frames){try{JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval="+frame+"&limit=100"));Analysis a=analyze(k);total+=a.score;valid++;rows.add(frame+"  "+a.verdict+"  ("+a.score+")");}catch(Exception ignored){}}
+            final int score=valid==0?0:total;final int count=valid;final String details=String.join("     •     ",rows);
+            runOnUiThread(()->{if(!page.equals("TARAMA")||!selected.equals(symbol)||!interval.equals(activeFrame))return;if(count==0){target.setText("Çoklu zaman dilimi verisi alınamadı.");return;}int avg=score/count;String bias=avg>=4?"POZİTİF EĞİLİM":avg<=-4?"NEGATİF EĞİLİM":"KARMA / NÖTR";target.setText(bias+"  •  Ortalama puan "+avg+"\\n"+details+"\\nNot: Zaman dilimleri aynı yönde değilse sinyal teyidi zayıflar.");});
+        });
     }
     private void showAnalysis(Analysis a){
         content.removeAllViews();heading(selected+"  /  "+interval.toUpperCase(Locale.ROOT));
