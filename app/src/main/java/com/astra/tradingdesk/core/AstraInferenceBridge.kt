@@ -19,10 +19,11 @@ class AstraInferenceBridge(context: Context) {
     suspend fun loadModel(path: String) {
         val initial = withTimeout(120_000L) {
             engine.state.first {
-                it == InferenceEngine.State.Initialized || it is InferenceEngine.State.Error
+                it == InferenceEngine.State.Initialized || it == InferenceEngine.State.ModelReady || it is InferenceEngine.State.Error
             }
         }
         if (initial is InferenceEngine.State.Error) throw initial.exception
+        if (initial == InferenceEngine.State.ModelReady) return
         engine.loadModel(path)
         engine.setSystemPrompt(
             "Sen ASTRA adlı Türkçe finansal piyasa yardımcı ajanısın. " +
@@ -34,7 +35,7 @@ class AstraInferenceBridge(context: Context) {
     }
 
     suspend fun ask(prompt: String, maxTokens: Int): String {
-        if (engine.state.value !is InferenceEngine.State.ModelReady) {
+        if (engine.state.value != InferenceEngine.State.ModelReady) {
             throw IllegalStateException("Yerel model henüz hazır değil.")
         }
         return engine.sendUserPrompt(prompt, maxTokens).toList().joinToString("")
