@@ -15,6 +15,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import com.astra.tradingdesk.core.AstraAgentEngine;
 import com.astra.tradingdesk.core.TechnicalAnalysis;
+import com.astra.tradingdesk.core.AstraModelManager;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -35,6 +36,10 @@ public class AgentActivity extends Activity {
     private EditText input;
     private Button send;
     private boolean working=false;
+    private AstraModelManager modelManager;
+    private TextView modelStatus;
+    private Button modelButton;
+    private final Runnable modelRefresh = new Runnable() { public void run() { refreshModelStatus(); main.postDelayed(this, 1000); } };
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -43,7 +48,16 @@ public class AgentActivity extends Activity {
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=text("ASTRA AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView mode=text("ÜCRETSİZ / CİHAZ İÇİ",9,GREEN,true); header.addView(mode); root.addView(header);
-        TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(12)); root.addView(sub);
+        TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
+        modelManager=new AstraModelManager(this);
+        LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
+        LinearLayout modelTop=new LinearLayout(this); modelTop.setGravity(Gravity.CENTER_VERTICAL);
+        TextView modelTitle=text("TÜRKÇE YEREL DİL MODELİ",11,CYAN,true); modelTop.addView(modelTitle,new LinearLayout.LayoutParams(0,-2,1));
+        modelButton=new Button(this); modelButton.setText("İNDİR • ~1.5 GB"); modelButton.setTextSize(10); modelButton.setAllCaps(false); modelButton.setTextColor(CYAN); modelButton.setBackground(shape(BG,0)); modelTop.addView(modelButton); modelPanel.addView(modelTop);
+        modelStatus=text("Qwen3.5-2B • Cihazda çalışmak üzere indirilecek",10,MUTED,false); modelStatus.setPadding(0,dp(5),0,0); modelPanel.addView(modelStatus);
+        TextView modelInfo=text("İndirme ücretsizdir. Dosya uygulamanın özel alanında saklanır; model çalıştırma motoru ayrıca bağlanacaktır.",9,MUTED,false); modelInfo.setPadding(0,dp(3),0,0); modelPanel.addView(modelInfo);
+        root.addView(modelPanel,new LinearLayout.LayoutParams(-1,-2));
+        modelButton.setOnClickListener(v->{try{long id=modelManager.startDownload();if(id>0)Toast.makeText(this,"Model indirme kuyruğa alındı.",Toast.LENGTH_LONG).show();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});
         scroll=new ScrollView(this); scroll.setFillViewport(true); messages=new LinearLayout(this); messages.setOrientation(1); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout composer=new LinearLayout(this); composer.setGravity(Gravity.CENTER_VERTICAL); composer.setPadding(0,dp(8),0,0);
         input=new EditText(this); input.setSingleLine(true); input.setTextColor(WHITE); input.setHintTextColor(MUTED); input.setHint("ASTRA'ya görev ver…"); input.setTextSize(14); input.setPadding(dp(12),dp(10),dp(12),dp(10)); input.setBackground(shape(PANEL,Color.rgb(40,58,78))); input.setImeOptions(EditorInfo.IME_ACTION_SEND); input.setInputType(InputType.TYPE_CLASS_TEXT);
@@ -114,5 +128,15 @@ public class AgentActivity extends Activity {
         return out.toString();
     }
     private int rank(String row){if(row.contains("• AL •"))return 3;if(row.contains("• BEKLE •"))return 2;if(row.contains("• SAT •"))return 1;return 0;}
+    private void refreshModelStatus(){
+        if(modelManager==null||modelStatus==null)return;
+        AstraModelManager.Status s=modelManager.getStatus();
+        modelStatus.setText(s.message);
+        if(s.active){modelButton.setText("İNDİRİLİYOR • "+s.percent+"%");modelButton.setEnabled(false);}
+        else if(s.downloaded){modelButton.setText("MODEL İNDİRİLDİ");modelButton.setEnabled(false);}
+        else{modelButton.setText("TEKRAR DENE • ~1.5 GB");modelButton.setEnabled(true);}
+    }
+    @Override protected void onResume(){super.onResume();main.post(modelRefresh);}
+    @Override protected void onPause(){main.removeCallbacks(modelRefresh);super.onPause();}
     @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
 }
