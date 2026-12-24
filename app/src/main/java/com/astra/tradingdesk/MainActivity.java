@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     private final DecimalFormat fmt=new DecimalFormat("#,##0.########");
     private final Runnable refreshLoop=new Runnable(){public void run(){loadTickers();handler.postDelayed(this,30000);}};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);}
     private void buildShell(){
         root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(16,16,16,8);setContentView(root);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setOrientation(0);
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
             for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);if(o.optString("symbol").endsWith("USDT"))list.add(o);}
             list.sort((x,y)->Double.compare(y.optDouble("quoteVolume"),x.optDouble("quoteVolume")));
             ArrayList<JSONObject> top=new ArrayList<>(list.subList(0,Math.min(500,list.size())));
-            runOnUiThread(()->{tickers.clear();tickers.addAll(top);for(JSONObject item:top){try{paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice"));}catch(Exception ignored){}}busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
+            runOnUiThread(()->{tickers.clear();tickers.addAll(top);for(JSONObject item:top){try{paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice"));}catch(Exception ignored){}}prefs.edit().putString("paper_state",paper.exportState()).apply();busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
         }catch(Exception e){runOnUiThread(()->{busy=false;status.setText("Bağlantı hatası: "+e.getMessage());});}});
     }
     private String get(String path)throws Exception{
@@ -170,6 +170,7 @@ public class MainActivity extends Activity {
             double q=Double.parseDouble(qty.getText().toString()),en=Double.parseDouble(entry.getText().toString());
             double sl=Double.parseDouble(stop.getText().toString()),tp=Double.parseDouble(target.getText().toString());
             PaperTradingEngine.Position p=paper.openLong(pair,q,en,sl,tp,0.1);
+            prefs.edit().putString("paper_state",paper.exportState()).apply();
             feedback.setText("Demo pozisyon açıldı: "+p.symbol+" • "+fmt.format(p.quantity)+" adet");
             render();
         }catch(Exception ex){feedback.setText("Bilgileri kontrol et. Long işlemde stop girişin altında, hedef üstünde olmalı.");}});
@@ -187,7 +188,7 @@ public class MainActivity extends Activity {
             else{
                 line(c,"Tahmini net P/L",fmt.format(p.getUnrealizedPnl())+" USDT",p.getUnrealizedPnl()>=0?GREEN:RED);
                 Button close=button("GÜNCEL FİYATTAN KAPAT");
-                close.setOnClickListener(v->{JSONObject t=find(p.symbol);if(t==null){feedback.setText("Güncel fiyat henüz alınmadı.");return;}try{paper.close(p,t.optDouble("lastPrice"));render();}catch(Exception ex){feedback.setText("Pozisyon kapatılamadı.");}});
+                close.setOnClickListener(v->{JSONObject t=find(p.symbol);if(t==null){feedback.setText("Güncel fiyat henüz alınmadı.");return;}try{paper.close(p,t.optDouble("lastPrice"));prefs.edit().putString("paper_state",paper.exportState()).apply();render();}catch(Exception ex){feedback.setText("Pozisyon kapatılamadı.");}});
                 c.addView(close);
             }
             content.addView(c);
