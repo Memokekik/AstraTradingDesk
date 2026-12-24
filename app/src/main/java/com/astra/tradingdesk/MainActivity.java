@@ -4,6 +4,7 @@ import com.astra.tradingdesk.core.TechnicalAnalysis;
 import com.astra.tradingdesk.core.RiskCalculator;
 import com.astra.tradingdesk.core.PaperTradingEngine;
 import com.astra.tradingdesk.core.PatternDetector;
+import com.astra.tradingdesk.core.PriceActionAnalysis;
 
 import android.app.*;
 import android.os.*;
@@ -137,7 +138,7 @@ public class MainActivity extends Activity {
         if(row.contains("• SAT •"))return 1;
         return 0;
     }
-    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio;String verdict,reason,pattern;int score;}
+    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;String verdict,reason,pattern,structure,candleSignal,event;int score;}
     private Analysis analyze(JSONArray k)throws Exception{
         // Binance son mum henüz açık olabilir; yalnızca kapanmış mumları kullan.
         int n=k.length()-1;
@@ -162,6 +163,14 @@ public class MainActivity extends Activity {
         line(hero,"MACD / Sinyal",fmt.format(a.macd)+" / "+fmt.format(a.signal),WHITE);
         line(hero,"Bollinger üst / alt",fmt.format(a.upper)+" / "+fmt.format(a.lower),WHITE);
         line(hero,"Hacim / 20 mum ort.",String.format(Locale.US,"%.2fx",a.volRatio),WHITE);content.addView(hero);
+        heading("PRICE ACTION");
+        LinearLayout paCard=card();
+        line(paCard,"Piyasa yapısı",a.structure,WHITE);
+        line(paCard,"Son mum",a.candleSignal,WHITE);
+        line(paCard,"Piyasa olayı",a.event,CYAN);
+        line(paCard,"ATR (14)",fmt.format(a.atr),WHITE);
+        line(paCard,"Destek / direnç",fmt.format(a.support)+" / "+fmt.format(a.resistance),WHITE);
+        content.addView(paCard);
         heading("FORMASYON TESPİTİ");content.addView(txt(a.pattern,12,CYAN,true));
         heading("SİNYAL GEREKÇELERİ");content.addView(txt(a.reason,12,MUTED,false));
         Button w=button(watch.contains(selected)?"İZLEME LİSTESİNDEN ÇIKAR":"İZLEME LİSTESİNE EKLE");w.setOnClickListener(vw->{if(!watch.add(selected))watch.remove(selected);prefs.edit().putString("watchlist",String.join(",",watch)).apply();render();});content.addView(w);
