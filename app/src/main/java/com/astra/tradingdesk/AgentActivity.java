@@ -86,10 +86,14 @@ public class AgentActivity extends Activity {
         input.setText("");addMessage("SEN",q,true);
         AstraAgentEngine.Request request=AstraAgentEngine.understand(q);
         switch(request.intent){
-            case HELP: addMessage("ASTRA","Şu görevleri yapabilirim:\n• 1 saatlik piyasayı tara ve güçlü adayları sırala\n• BTCUSDT gibi bir pariteyi analiz et\n• BTC/ETH piyasa durumunu özetle\n\nNot: Bu sürüm kural tabanlı bir ajandır; bulut LLM değildir. Gerçek emir göndermez.",false);break;
-            case MARKET_STATUS: runTool("Piyasa özeti hazırlanıyor…",()->marketStatus());break;
-            case SCAN_1H: runTool("İlk 12 yüksek hacimli USDT Spot paritesi kapanmış 1 saatlik mumlarla taranıyor…",()->scanMarket(""));break;
-            case ANALYZE_SYMBOL: runTool(request.symbol+" için kapanmış 1 saatlik mumlar analiz ediliyor…",()->scanMarket(request.symbol));break;
+            case HELP:
+                if(isHelpRequest(q)) addMessage("ASTRA","Komutlar: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”. Model indirildikten sonra genel sorularını da yerel Türkçe yapay zekâ yanıtlar. Gerçek emir gönderilmez.",false);
+                else if(modelReady) runTool("Yerel Türkçe model yanıt hazırlıyor…",()->"Ek piyasa verisi istenmedi.",q);
+                else addMessage("ASTRA","Genel sohbet için önce ücretsiz Türkçe modeli indirip yüklemelisin. Şimdilik “1 saatlik piyasayı tara”, “BTC analiz et” ve “Piyasa durumu” komutları kullanılabilir.",false);
+                break;
+            case MARKET_STATUS: runTool("Piyasa özeti hazırlanıyor…",()->marketStatus(),q);break;
+            case SCAN_1H: runTool("İlk 12 yüksek hacimli USDT Spot paritesi kapanmış 1 saatlik mumlarla taranıyor…",()->scanMarket(""),q);break;
+            case ANALYZE_SYMBOL: runTool(request.symbol+" için kapanmış 1 saatlik mumlar analiz ediliyor…",()->scanMarket(request.symbol),q);break;
         }
     }
     private interface Job { String run() throws Exception; }
