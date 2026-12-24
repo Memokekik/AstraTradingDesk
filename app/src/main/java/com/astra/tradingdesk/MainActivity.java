@@ -31,6 +31,8 @@ public class MainActivity extends Activity {
     private final HashSet<String> watch=new HashSet<>();
     private android.content.SharedPreferences prefs;
     private final ArrayList<String> signals=new ArrayList<>();
+    private final ArrayList<String> scanResults=new ArrayList<>();
+    private boolean scanBusy=false;
     private final PaperTradingEngine paper=new PaperTradingEngine();
     private LinearLayout root, content, nav;
     private TextView status;
@@ -97,11 +99,43 @@ public class MainActivity extends Activity {
     }
     private JSONObject find(String s){for(JSONObject o:tickers)if(s.equals(o.optString("symbol")))return o;return null;}
     private void scanPage(){
-        heading("AKILLI TEKNİK ANALİZ");TextView p=txt("Seçili parite: "+selected,13,CYAN,true);content.addView(p);
-        LinearLayout pick=card();String[] frames={"15m","1h","4h","1d"};for(String f:frames){Button b=button(f);b.setOnClickListener(v->{interval=f;render();});pick.addView(b);}content.addView(pick);
+        heading("AKILLI TEKNİK ANALİZ");
+        TextView p=txt("Seçili parite: "+selected,13,CYAN,true);content.addView(p);
+        LinearLayout pick=card();String[] frames={"15m","1h","4h","1d"};
+        for(String f:frames){Button b=button(f);b.setOnClickListener(v->{interval=f;render();});pick.addView(b);}content.addView(pick);
         Button choose=button("PARİTE SEÇ");choose.setOnClickListener(v->{page="PİYASA";render();});content.addView(choose);
-        TextView wait=txt("Mum verileri ve indikatörler hesaplanıyor…",11,MUTED,false);content.addView(wait);
+        Button scan=button(scanBusy?"TARAMA DEVAM EDİYOR…":"HACME GÖRE İLK 20 COİNİ TARA");
+        scan.setEnabled(!scanBusy);scan.setOnClickListener(v->scanTopCoins());content.addView(scan);
+        if(!scanResults.isEmpty()){heading("TARAMA SONUÇLARI");for(String item:scanResults)content.addView(txt(item,12,WHITE,false));}
+        TextView wait=txt("Seçili coin için ayrıntılı analiz…",11,MUTED,false);content.addView(wait);
         worker.execute(()->{try{JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+selected+"&interval="+interval+"&limit=200"));Analysis a=analyze(k);runOnUiThread(()->showAnalysis(a));}catch(Exception e){runOnUiThread(()->wait.setText("Analiz alınamadı: "+e.getMessage()));}});
+    }
+    private void scanTopCoins(){
+        if(scanBusy||tickers.isEmpty())return;
+        scanBusy=true;scanResults.clear();render();
+        ArrayList<JSONObject> candidates=new ArrayList<>(tickers.subList(0,Math.min(20,tickers.size())));
+        worker.execute(()->{
+            ArrayList<String> results=new ArrayList<>();
+            for(JSONObject item:candidates){
+                String symbol=item.optString("symbol");
+                try{
+                    JSONArray candles=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval="+interval+"&limit=100"));
+                    Analysis a=analyze(candles);
+                    results.add(String.format(Locale.US,"%s  •  %s  •  puan %+d  •  RSI %.1f",symbol,a.verdict,a.score,a.rsi));
+                }catch(Exception ignored){results.add(symbol+"  •  veri alınamadı");}
+                try{Thread.sleep(180);}catch(InterruptedException e){Thread.currentThread().interrupt();break;}
+            }
+            Collections.sort(results,(x,y)->{
+                int sx=signalRank(x),sy=signalRank(y);return Integer.compare(sy,sx);
+            });
+            runOnUiThread(()->{scanResults.clear();scanResults.addAll(results);scanBusy=false;render();});
+        });
+    }
+    private int signalRank(String row){
+        if(row.contains("• AL •"))return 3;
+        if(row.contains("• BEKLE •"))return 2;
+        if(row.contains("• SAT •"))return 1;
+        return 0;
     }
     private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio;String verdict,reason,pattern;int score;}
     private Analysis analyze(JSONArray k)throws Exception{
