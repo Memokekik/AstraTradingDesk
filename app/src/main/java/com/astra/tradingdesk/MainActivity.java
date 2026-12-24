@@ -303,7 +303,6 @@ public class MainActivity extends Activity {
                 for(int j=result.tradeList.size()-1;j>=from;j--){BacktestEngine.Trade t=result.tradeList.get(j);history.append(String.format(Locale.US,"#%d  %s  Giriş %.6f → Çıkış %.6f  |  Net %+.2f USDT  |  %.2fR\n",j+1,t.exitReason,t.entryPrice,t.exitPrice,t.netPnl,t.rMultiple));}
                 if(result.tradeList.isEmpty())history.append("Seçilen dönemde işlem oluşmadı.");
                 final String historyText=history.toString();
-                final String historyText=history.toString();
                 runOnUiThread(()->{run.setEnabled(true);run.setText("YENİDEN TEST ET");output.setText(report);tradeHistory.setText(historyText);equityHolder.removeViews(1,equityHolder.getChildCount()-1);equityHolder.addView(new BacktestEquityView(result.tradeList,result.initialCapital),new LinearLayout.LayoutParams(-1,dp(150)));});
             }catch(Exception e){runOnUiThread(()->{run.setEnabled(true);run.setText("TEKRAR DENE");output.setText("Backtest başarısız: "+e.getMessage());});}});
         });
