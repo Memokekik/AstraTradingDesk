@@ -30,8 +30,15 @@ public final class AstraAgentEngine {
         String[] tokens=q.split("[^A-Z0-9]+");
         for (String token : tokens) {
             if (token.matches("[A-Z0-9]{2,15}USDT")) return new Request(Intent.ANALYZE_SYMBOL, token);
-            if (token.matches("[A-Z0-9]{2,12}") && !token.equals("ANALIZ") && !token.equals("COIN"))
-                return new Request(Intent.ANALYZE_SYMBOL, token+"USDT");
+        }
+        boolean explicitAnalysis = q.contains("ANALIZ") || q.contains("GRAFIK") || q.contains("PARITE");
+        if (tokens.length == 1 && tokens[0].matches("[A-Z0-9]{2,12}"))
+            return new Request(Intent.ANALYZE_SYMBOL, tokens[0]+"USDT");
+        if (explicitAnalysis) {
+            for (String token : tokens) {
+                if (token.matches("[A-Z0-9]{2,12}") && !token.equals("ANALIZ") && !token.equals("ET"))
+                    return new Request(Intent.ANALYZE_SYMBOL, token+"USDT");
+            }
         }
         return new Request(Intent.HELP, "");
     }
