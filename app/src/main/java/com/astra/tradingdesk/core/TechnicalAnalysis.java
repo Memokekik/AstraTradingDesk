@@ -60,7 +60,7 @@ public final class TechnicalAnalysis {
         else if(rsi>75){score--;why.add("RSI aşırı alım bölgesinde");}
         if(macd>signal){score++;why.add("MACD sinyal çizgisinin üzerinde");}
         else{score--;why.add("MACD sinyal çizgisinin altında");}
-        if(close[n-1]>mean+2*sd){score++;why.add("Fiyat üst Bollinger bandının üzerinde");}
+        if(close[n-1]>mean+2*sd){score--;why.add("Fiyat üst Bollinger bandının üzerinde: aşırı uzama/kovalama riski");}
         else if(close[n-1]<mean-2*sd){score--;why.add("Fiyat alt Bollinger bandının altında");}
         if(ratio>=1.5){score+=close[n-1]>=close[n-2]?1:-1;why.add("Hacim 19 mum ortalamasının en az 1.5 katı");}
         return new Result(close[n-1],rsi,e9,e21,e50,macd,signal,mean+2*sd,mean,mean-2*sd,ratio,score,why);
