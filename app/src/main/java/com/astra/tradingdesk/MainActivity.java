@@ -262,6 +262,11 @@ public class MainActivity extends Activity {
         line(hero,"MACD / Sinyal",fmt.format(a.macd)+" / "+fmt.format(a.signal),WHITE);
         line(hero,"Bollinger üst / alt",fmt.format(a.upper)+" / "+fmt.format(a.lower),WHITE);
         line(hero,"Hacim / 20 mum ort.",String.format(Locale.US,"%.2fx",a.volRatio),WHITE);content.addView(hero);
+        heading("CANLI GRAFİK  •  MUM + HACİM");
+        CandleChartView chart=new CandleChartView(a.opens,a.highs,a.lows,a.closes,a.volumes,a.support,a.resistance);
+        LinearLayout.LayoutParams chartParams=new LinearLayout.LayoutParams(-1,dp(270));chartParams.setMargins(0,0,0,dp(10));content.addView(chart,chartParams);
+        heading("ÇOKLU ZAMAN DİLİMİ");
+        LinearLayout mtf=card();TextView mtfText=txt("15m / 1h / 4h / 1d verileri karşılaştırılıyor…",11,MUTED,false);mtf.addView(mtfText);content.addView(mtf);loadMultiTimeframe(mtfText,selected,interval);
         heading("PRICE ACTION");
         LinearLayout paCard=card();
         line(paCard,"Piyasa yapısı",a.structure,WHITE);
