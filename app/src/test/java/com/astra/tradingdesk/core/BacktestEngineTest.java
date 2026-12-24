@@ -13,7 +13,7 @@ public class BacktestEngineTest {
         assertTrue(r.finalCapital>1000);
     }
     @Test public void stopWinsWhenStopAndTargetTouchSameCandle() {
-        double[] o={100,100,100},h={101,105,101},l={99,95,99},c={100,100,100};
+        double[] o={100,100,100},h={101,101,105},l={99,99,95},c={100,100,100};
         int[] s={1,0,0};
         BacktestEngine.Result r=BacktestEngine.run(o,h,l,c,s,1000,1,2,2,0,0);
         assertEquals("STOP",r.tradeList.get(0).exitReason);
