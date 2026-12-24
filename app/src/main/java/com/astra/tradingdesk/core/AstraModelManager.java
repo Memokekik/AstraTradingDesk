@@ -61,7 +61,7 @@ public final class AstraModelManager {
         }
 
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(MODEL_URL));
-        request.setTitle("ASTRA Türkçe yapay zekâ modeli");
+        request.setTitle("IRIS Türkçe yapay zekâ modeli");
         request.setDescription("Qwen2.5-1.5B çok dilli Türkçe destekli model indiriliyor (yaklaşık 1,12 GB).");
         request.setMimeType("application/octet-stream");
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
