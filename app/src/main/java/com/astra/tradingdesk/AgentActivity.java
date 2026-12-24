@@ -136,9 +136,15 @@ public class AgentActivity extends Activity {
                 SmartMoneyAnalysis.Result smc=SmartMoneyAnalysis.analyze(open,high,low,close,volume);
                 List<PatternDetector.Result> patterns=PatternDetector.detectAll(high,low,close,1.5,2.0);
                 int total=a.score+pa.score+smc.score;
-                String pattern=patterns.isEmpty()?"Formasyon yok":patterns.get(0).name+" ("+patterns.get(0).status+")";
-                rows.add(String.format(Locale.US,"%s • %s • toplam %+d [TA %+d / PA %+d / SMC %+d] • RSI %.1f • %,.8f USDT • hacim %.2fx • %s • %s • %s",
-                        symbol,total>=4?"POZİTİF UYUM":total<=-4?"NEGATİF UYUM":"KARARSIZ",total,a.score,pa.score,smc.score,a.rsi14,a.lastPrice,a.volumeRatio,pa.event,smc.structure,pattern));
+                PatternDetector.Result best=patterns.isEmpty()?null:patterns.get(0);
+                String pattern=best==null?"Formasyon yok":best.name+" ("+best.status+")";
+                boolean hardBear=best!=null&&"NEGATİF".equals(best.bias)&&pa.score<=0;
+                boolean hardBull=best!=null&&"POZİTİF".equals(best.bias)&&pa.score>=0;
+                boolean stretched=a.lastPrice>a.bollingerUpper&&!pa.bullishBreakout;
+                String verdict=total>=4&&a.rsi14<80&&!stretched&&!hardBear?"AL":
+                        total<=-4&&!hardBull?"SAT":"BEKLE";
+                rows.add(String.format(Locale.US,"%s • KARAR %s • toplam %+d [TA %+d / PA %+d / SMC %+d] • RSI %.1f • %,.8f USDT • hacim %.2fx • %s • %s • %s",
+                        symbol,verdict,total,a.score,pa.score,smc.score,a.rsi14,a.lastPrice,a.volumeRatio,pa.event,smc.structure,pattern));
             }catch(Exception e){rows.add(symbol+" • veri alınamadı ("+e.getMessage()+")");}
         }
         rows.sort((a,b)->Integer.compare(rank(b),rank(a)));
@@ -156,8 +162,10 @@ public class AgentActivity extends Activity {
         return true;
     }
     private int rank(String row){
-        java.util.regex.Matcher m=java.util.regex.Pattern.compile("toplam ([+-]\\d+)").matcher(row);
-        return m.find()?Integer.parseInt(m.group(1)):Integer.MIN_VALUE;
+        if(row.contains("• KARAR AL •"))return 300;
+        if(row.contains("• KARAR BEKLE •"))return 200;
+        if(row.contains("• KARAR SAT •"))return 100;
+        return 0;
     }
     private void refreshModelStatus(){
         if(modelManager==null||modelStatus==null)return;
