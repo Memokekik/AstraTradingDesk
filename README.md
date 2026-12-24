@@ -2,20 +2,30 @@
 
 Android tabanlı Binance Spot piyasa izleme ve teknik analiz terminali.
 
-## Özellikler
-- Binance public REST API ile canlı USDT spot piyasa verileri
-- Hacme göre sıralı geniş piyasa listesi ve coin arama
-- RSI(14), EMA(9/21/50), MACD(12/26/9), Bollinger Bands(20,2), hacim analizi
-- AL / SAT / BEKLE karar motoru ve açıklanabilir puanlama
-- Çoklu zaman dilimi seçimi (15m, 1h, 4h, 1d)
-- İzleme listesi, sinyal geçmişi, alarm ve risk/pozisyon hesaplayıcı ekranları
-- API anahtarı gerektirmeyen salt-okunur başlangıç modu
+## Mevcut özellikler
+- Binance public REST API üzerinden USDT spot paritelerini hacme göre sıralama (en fazla 500 gösterim)
+- Piyasa arama ve 30 saniyelik fiyat yenileme
+- RSI(14), EMA(9/21/50), MACD(12/26/9), Bollinger Bands(20,2) ve hacim oranı
+- Kapanmış mumlarla analiz; açık olan son mum hesaplamaya dahil edilmez
+- AL / SAT / BEKLE teknik puanı; puan başarı olasılığı değildir
+- 15m, 1h, 4h ve 1d zaman dilimi seçimi
+- Hacme göre ilk 20 USDT paritesini sırayla analiz eden tarayıcı
+- Kural tabanlı çift tepe / çift dip formasyon uyarısı
+- Cihazda saklanan izleme listesi ve demo portföy
+- Sanal spot pozisyon, stop/hedef tetikleme, tahmini net P/L ve manuel kapatma
+- Komisyon/kayma payı içeren pozisyon boyutlandırma
+- Android bildirim izni verilirse analiz ekranında üretilen AL/SAT sinyalleri için bildirim
 
-## Güvenlik
-Bu sürüm gerçek emir göndermez ve API secret istemez. Sinyal puanı başarı olasılığı değildir; yatırım tavsiyesi veya getiri garantisi değildir. Kripto varlıklar yüksek risklidir.
+## Sınırlar
+- Uygulama gerçek emir göndermez; API key veya secret istemez.
+- Demo işlemler sanaldır. Fiyatlar, uygulama açıkken 30 saniyelik piyasa yenilemesiyle güncellenir.
+- Tarama, hacme göre ilk 20 USDT paritesiyle sınırlıdır; 500 paritenin tamamına mum isteği göndermez.
+- Bildirimler şu an uygulama açıkken analiz başlatıldığında üretilir; arka plan tarama servisi bulunmaz.
+- Çift tepe/dip tespiti kural tabanlıdır ve kesin formasyon/gelecek fiyat garantisi değildir.
+- Teknik puanlar yatırım tavsiyesi, başarı yüzdesi veya getiri garantisi değildir. Kripto varlıklar yüksek risklidir.
 
-## Derleme
-Android Studio ile projeyi açın veya:
+## Derleme ve test
+`gradle testDebugUnitTest`
 `gradle assembleDebug`
 
-GitHub Actions, main dalına her push'ta debug APK üretip artifact olarak yükler.
+GitHub Actions her yeni commit'te testleri çalıştırır ve başarılıysa debug APK artifact'i üretir.
