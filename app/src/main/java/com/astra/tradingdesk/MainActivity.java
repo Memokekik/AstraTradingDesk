@@ -22,6 +22,8 @@ import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
     private static final String API="https://api.binance.com";
+    private static final String ALERT_CHANNEL="astra_signals";
+    private final HashSet<String> notifiedAlerts=new HashSet<>();
     private final int BG=Color.rgb(7,12,24), PANEL=Color.rgb(17,26,44), MUTED=Color.rgb(145,160,183), CYAN=Color.rgb(0,220,210), GREEN=Color.rgb(0,215,145), RED=Color.rgb(255,86,112), WHITE=Color.WHITE;
     private final ExecutorService worker=Executors.newFixedThreadPool(3);
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -38,7 +40,7 @@ public class MainActivity extends Activity {
     private final DecimalFormat fmt=new DecimalFormat("#,##0.########");
     private final Runnable refreshLoop=new Runnable(){public void run(){loadTickers();handler.postDelayed(this,30000);}};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);}
     private void buildShell(){
         root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(16,16,16,8);setContentView(root);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setOrientation(0);
@@ -130,9 +132,29 @@ public class MainActivity extends Activity {
         heading("SİNYAL GEREKÇELERİ");content.addView(txt(a.reason,12,MUTED,false));
         Button w=button(watch.contains(selected)?"İZLEME LİSTESİNDEN ÇIKAR":"İZLEME LİSTESİNE EKLE");w.setOnClickListener(vw->{if(!watch.add(selected))watch.remove(selected);prefs.edit().putString("watchlist",String.join(",",watch)).apply();render();});content.addView(w);
         Button back=button("TARAMAYA DÖN");back.setOnClickListener(vw->{page="TARAMA";render();});content.addView(back);
-        if(!a.verdict.equals("BEKLE")){signals.add(0,selected+" • "+interval+" • "+a.verdict+" • "+fmt.format(a.price));if(signals.size()>50)signals.remove(signals.size()-1);}
+        if(!a.verdict.equals("BEKLE")){String alertKey=selected+"|"+interval+"|"+a.verdict+"|"+fmt.format(a.price);if(notifiedAlerts.add(alertKey)){signals.add(0,selected+" • "+interval+" • "+a.verdict+" • "+fmt.format(a.price));if(signals.size()>50)signals.remove(signals.size()-1);notifySignal(selected,interval,a.verdict,a.price);}}
     }
     private void watchPage(){heading("İZLEME LİSTEM");if(watch.isEmpty()){content.addView(txt("Henüz coin eklenmedi. Piyasa veya analiz ekranından ekleyebilirsin.",12,MUTED,false));return;}for(String s:new ArrayList<>(watch)){JSONObject o=find(s);if(o!=null)content.addView(tickerRow(o));else content.addView(txt(s,13,WHITE,true));}}
+    private void createAlertChannel(){
+        if(Build.VERSION.SDK_INT>=26){
+            NotificationChannel channel=new NotificationChannel(ALERT_CHANNEL,"ASTRA işlem sinyalleri",NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription("Teknik analiz AL/SAT sinyal bildirimleri");
+            ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
+        }
+    }
+    private void requestAlertPermission(){
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},701);
+    }
+    private void notifySignal(String symbol,String frame,String verdict,double price){
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
+        Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,ALERT_CHANNEL):new Notification.Builder(this);
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("ASTRA • "+verdict+" sinyali")
+                .setContentText(symbol+" / "+frame+" • "+fmt.format(price)+" USDT")
+                .setAutoCancel(true);
+        ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify((symbol+frame).hashCode(),builder.build());
+    }
+
     private void signalPage(){heading("SON SİNYALLER");content.addView(txt("Sinyaller yalnızca uygulama açıkken güncellenir. Bildirim izni/arka plan servisi bu sürümde henüz etkin değil.",10,MUTED,false));if(signals.isEmpty())content.addView(txt("Henüz analiz sinyali oluşmadı. Tarama ekranından analiz başlat.",12,MUTED,false));for(String s:signals){LinearLayout c=card();c.addView(txt(s,12,WHITE,true));content.addView(c);}}
     private void paperPage(){
         heading("DEMO / SANAL İŞLEM");
