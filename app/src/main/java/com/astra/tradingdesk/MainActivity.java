@@ -533,7 +533,7 @@ public class MainActivity extends Activity {
     private void watchPage(){heading("İZLEME LİSTEM");if(watch.isEmpty()){content.addView(txt("Henüz coin eklenmedi. Piyasa veya analiz ekranından ekleyebilirsin.",12,MUTED,false));return;}for(String s:new ArrayList<>(watch)){JSONObject o=find(s);if(o!=null)content.addView(tickerRow(o));else content.addView(txt(s,13,WHITE,true));}}
     private void createAlertChannel(){
         if(Build.VERSION.SDK_INT>=26){
-            NotificationChannel channel=new NotificationChannel(ALERT_CHANNEL,"ASTRA işlem sinyalleri",NotificationManager.IMPORTANCE_DEFAULT);
+            NotificationChannel channel=new NotificationChannel(ALERT_CHANNEL,"IRIS işlem sinyalleri",NotificationManager.IMPORTANCE_DEFAULT);
             channel.setDescription("Teknik analiz AL/SAT sinyal bildirimleri");
             ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
         }
@@ -545,7 +545,7 @@ public class MainActivity extends Activity {
     private void notifySignal(String symbol,String frame,String verdict,double price){
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
         Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,ALERT_CHANNEL):new Notification.Builder(this);
-        builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("ASTRA • "+verdict+" sinyali")
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("IRIS • "+verdict+" sinyali")
                 .setContentText(symbol+" / "+frame+" • "+fmt.format(price)+" USDT")
                 .setAutoCancel(true);
         ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify((symbol+frame).hashCode(),builder.build());
