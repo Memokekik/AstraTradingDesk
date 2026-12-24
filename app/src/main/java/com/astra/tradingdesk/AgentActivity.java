@@ -106,7 +106,7 @@ public class AgentActivity extends Activity {
         worker.execute(()->{String result;try{String raw=job.run();if(modelReady){String prompt="Kullanıcının isteği: "+userQuery+"\n\nIRIS araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai=inferenceBridge.askBlocking(prompt,320);result=raw+"\\n\\nIRIS'IN YORUMU\\n"+ai;}else result=raw;}catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / SONUÇ",out,false);});});
     }
     private String get(String path)throws Exception{
-        String lastError="Bağlantı kurulamadı";
+        String lastError="Bağlantı kurulamadı";boolean restricted=false;
         for(String base:API_BASES){
             HttpURLConnection c=null;
             try{
@@ -118,11 +118,12 @@ public class AgentActivity extends Activity {
                 if(stream!=null){BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));String line;while((line=reader.readLine())!=null)body.append(line);reader.close();}
                 if(code>=200&&code<300)return body.toString();
                 lastError="HTTP "+code+" ("+base.replace("https://","")+") "+body.toString();
+                if(code==451||body.toString().toLowerCase(Locale.ROOT).contains("restricted location")||body.toString().toLowerCase(Locale.ROOT).contains("ip access"))restricted=true;
                 if(code==418||code==429)Thread.sleep(350);
             }catch(Exception e){lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
             finally{if(c!=null)c.disconnect();}
         }
-        if(lastError.contains("451")||lastError.toLowerCase(Locale.ROOT).contains("restricted location")||lastError.toLowerCase(Locale.ROOT).contains("ip"))
+        if(restricted)
             throw new Exception("Binance bu ağın IP/konum erişimini kısıtlıyor. Alternatif Spot veri adresleri de denendi. Ayrıntı: "+lastError);
         throw new Exception("Binance yedek adreslerinin hiçbiri yanıt vermedi. İnternet/DNS/VPN bağlantısını kontrol et. Ayrıntı: "+lastError);
     }
