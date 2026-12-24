@@ -36,3 +36,10 @@ GitHub Actions her yeni commit'te testleri çalıştırır ve başarılıysa deb
 - The backtest engine is long-only spot, enters at the next candle open after a close-confirmed signal, charges fees/slippage, and assumes stop-first if stop and target are both touched in one candle.
 - Backtest results are historical simulations, not forecasts. Use realistic exchange fees, slippage, and out-of-sample data.
 - Run unit tests with `gradle testDebugUnitTest` and build with `gradle assembleDebug`.
+
+
+## Son arayüz güncellemesi (2026-12-24)
+- Backtest sonuçlarına işlem bazlı sermaye eğrisi ve son işlemler listesi eklendi.
+- Backtest yalnızca kapanmış Binance mumlarını kullanır.
+- Android adaptive launcher icon yapılandırıldı.
+- Gerçek borsa emirleri bu sürümde devre dışıdır; demo işlemler yereldir.
