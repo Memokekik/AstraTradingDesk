@@ -245,7 +245,7 @@ public class MainActivity extends Activity {
         if(row.contains("• SAT •"))return 1;
         return 0;
     }
-    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;double[] opens,highs,lows,closes,volumes;String verdict,reason,pattern,structure,candleSignal,event;SmartMoneyAnalysis.Result smc;int score;}
+    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;double[] opens,highs,lows,closes,volumes;String verdict,reason,pattern,structure,candleSignal,event;SmartMoneyAnalysis.Result smc;List<PatternDetector.Result> patterns=Collections.emptyList();int score;}
     // Binance kline index 6 is close time (milliseconds). Keep a candle only after it has closed.
     private int closedKlineCount(JSONArray klines)throws Exception{
         int count=klines.length();long now=System.currentTimeMillis();
@@ -266,7 +266,7 @@ public class MainActivity extends Activity {
         a.atr=pa.atr;a.support=pa.support;a.resistance=pa.resistance;
         a.structure=pa.structure;a.candleSignal=pa.candleSignal;a.event=pa.event;
         a.smc=SmartMoneyAnalysis.analyze(o,high,low,c,vol);
-        List<PatternDetector.Result> patterns=PatternDetector.detectAll(high,low,c,1.5,3.0);
+        List<PatternDetector.Result> patterns=PatternDetector.detectAll(high,low,c,1.5,3.0);a.patterns=patterns;
         PatternDetector.Result pattern=patterns.isEmpty()?null:patterns.get(0);
         int patternScore=0;
         if(pattern==null)a.pattern="Teyitli formasyon bulunamadı";
@@ -298,9 +298,9 @@ public class MainActivity extends Activity {
         return a;
     }
     private class CandleChartView extends View{
-        private final double[] o,h,l,c,v;private final double support,resistance;
+        private final double[] o,h,l,c,v;private final double support,resistance;private final SmartMoneyAnalysis.Result smc;private final List<PatternDetector.Result> patterns;
         private final Paint p=new Paint(3);
-        CandleChartView(double[] o,double[] h,double[] l,double[] c,double[] v,double support,double resistance){super(MainActivity.this);this.o=o;this.h=h;this.l=l;this.c=c;this.v=v;this.support=support;this.resistance=resistance;setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        CandleChartView(double[] o,double[] h,double[] l,double[] c,double[] v,double support,double resistance,SmartMoneyAnalysis.Result smc,List<PatternDetector.Result> patterns){super(MainActivity.this);this.o=o;this.h=h;this.l=l;this.c=c;this.v=v;this.support=support;this.resistance=resistance;this.smc=smc;this.patterns=patterns;setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
         @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);float w=getWidth(),height=getHeight();canvas.drawColor(PANEL);
             float left=dp(12),right=w-dp(12),top=dp(18),bottom=height-dp(44),volTop=height-dp(37);int count=Math.min(64,c.length),start=c.length-count;
             double min=Double.MAX_VALUE,max=-Double.MAX_VALUE,maxVol=0;for(int i=start;i<c.length;i++){min=Math.min(min,l[i]);max=Math.max(max,h[i]);maxVol=Math.max(maxVol,v[i]);}
@@ -312,11 +312,43 @@ public class MainActivity extends Activity {
                 float vh=maxVol<=0?0:(float)(v[i]/maxVol)*(height-volTop-dp(3));p.setAlpha(145);canvas.drawRect(x-candle/2,volTop+(height-dp(5)-volTop-vh),x+candle/2,height-dp(5),p);p.setAlpha(255);
             }
             drawLevel(canvas,left,right,min,max,top,bottom,support,CYAN,"DESTEK");drawLevel(canvas,left,right,min,max,top,bottom,resistance,RED,"DİRENÇ");
-            p.setColor(MUTED);p.setTextSize(dp(9));canvas.drawText("SON "+count+" KAPANMIŞ MUM  •  HACİM",left,dp(12),p);
+            drawTrendChannel(canvas,left,right,min,max,top,bottom,start,c.length);
+            drawPatternLevels(canvas,left,right,min,max,top,bottom);
+            drawSmartMoneyZones(canvas,left,right,min,max,top,bottom);
+            p.setColor(MUTED);p.setTextSize(dp(9));canvas.drawText("SON "+count+" KAPANMIŞ MUM  •  HACİM + ANALİZ ÇİZİMLERİ",left,dp(12),p);
             p.setColor(MUTED);p.setTextSize(dp(9));canvas.drawText(fmt.format(c[c.length-1]),left,bottom+dp(14),p);
         }
         private float priceY(double value,double min,double max,float top,float bottom){return bottom-(float)((value-min)/(max-min))*(bottom-top);}
         private void drawLevel(Canvas canvas,float left,float right,double min,double max,float top,float bottom,double value,int color,String label){if(value<=min||value>=max)return;float y=priceY(value,min,max,top,bottom);p.setColor(color);p.setStrokeWidth(dp(1));p.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(5),dp(4)},0));canvas.drawLine(left,y,right,y,p);p.setPathEffect(null);p.setTextSize(dp(9));canvas.drawText(label+" "+fmt.format(value),right-dp(100),y-dp(3),p);}
+        private void drawSmartMoneyZones(Canvas canvas,float left,float right,double min,double max,float top,float bottom){
+            if(smc==null)return;float zoneLeft=left+(right-left)*0.58f;
+            if(smc.orderBlockHigh>smc.orderBlockLow&&smc.orderBlockLow>min&&smc.orderBlockHigh<max){
+                float y1=priceY(smc.orderBlockHigh,min,max,top,bottom),y2=priceY(smc.orderBlockLow,min,max,top,bottom);
+                p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(20,190,130));p.setAlpha(48);canvas.drawRect(zoneLeft,Math.min(y1,y2),right,Math.max(y1,y2),p);p.setAlpha(255);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));p.setColor(GREEN);canvas.drawRect(zoneLeft,Math.min(y1,y2),right,Math.max(y1,y2),p);p.setStyle(Paint.Style.FILL);p.setTextSize(dp(8));canvas.drawText("ORDER BLOCK",zoneLeft+dp(4),Math.min(y1,y2)-dp(3),p);
+            }
+            if(smc.fvgHigh>smc.fvgLow&&smc.fvgLow>min&&smc.fvgHigh<max){
+                float y1=priceY(smc.fvgHigh,min,max,top,bottom),y2=priceY(smc.fvgLow,min,max,top,bottom);
+                p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(30,150,240));p.setAlpha(42);canvas.drawRect(zoneLeft,Math.min(y1,y2),right,Math.max(y1,y2),p);p.setAlpha(255);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));p.setColor(Color.rgb(70,170,255));canvas.drawRect(zoneLeft,Math.min(y1,y2),right,Math.max(y1,y2),p);p.setStyle(Paint.Style.FILL);p.setTextSize(dp(8));canvas.drawText("FAIR VALUE GAP",zoneLeft+dp(4),Math.min(y1,y2)-dp(3),p);
+            }
+        }
+        private void drawPatternLevels(Canvas canvas,float left,float right,double min,double max,float top,float bottom){
+            if(patterns==null||patterns.isEmpty())return;
+            for(int i=0;i<Math.min(2,patterns.size());i++){PatternDetector.Result item=patterns.get(i);double level=item.neckline;if(level<=min||level>=max)continue;float y=priceY(level,min,max,top,bottom);p.setColor(item.confirmed?CYAN:Color.rgb(180,150,255));p.setStrokeWidth(dp(1));p.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(3),dp(3)},0));canvas.drawLine(left,y,right,y,p);p.setPathEffect(null);p.setTextSize(dp(8));canvas.drawText(item.name+(item.confirmed?" • TEYİT":" • ADAY"),left+dp(4),y-dp(3),p);}
+        }
+        private void drawTrendChannel(Canvas canvas,float left,float right,double min,double max,float top,float bottom,int start,int end){
+            int from=Math.max(start,end-28),n=end-from;if(n<8)return;
+            double sumX=0,sumH=0,sumL=0,sumXX=0,sumXH=0,sumXL=0;
+            for(int i=0;i<n;i++){double x=i;sumX+=x;sumH+=h[from+i];sumL+=l[from+i];sumXX+=x*x;sumXH+=x*h[from+i];sumXL+=x*l[from+i];}
+            double den=n*sumXX-sumX*sumX;if(Math.abs(den)<1e-9)return;
+            double slopeH=(n*sumXH-sumX*sumH)/den,interH=(sumH-slopeH*sumX)/n;
+            double slopeL=(n*sumXL-sumX*sumL)/den,interL=(sumL-slopeL*sumX)/n;
+            double h0=interH,h1=interH+slopeH*(n-1),l0=interL,l1=interL+slopeL*(n-1);
+            if(h0<min||h0>max||h1<min||h1>max||l0<min||l0>max||l1<min||l1>max)return;
+            float x0=left+(right-left)*(from-start+0.5f)/Math.max(1,end-start),x1=right;
+            p.setColor(Color.rgb(120,145,180));p.setStrokeWidth(dp(1));p.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(4),dp(4)},0));
+            canvas.drawLine(x0,priceY(h0,min,max,top,bottom),x1,priceY(h1,min,max,top,bottom),p);
+            canvas.drawLine(x0,priceY(l0,min,max,top,bottom),x1,priceY(l1,min,max,top,bottom),p);p.setPathEffect(null);
+        }
     }
     private void loadMultiTimeframe(TextView target,String symbol,String activeFrame){
         worker.execute(()->{String[] frames={"15m","1h","4h","1d"};int total=0,valid=0;ArrayList<String> rows=new ArrayList<>();
@@ -403,8 +435,9 @@ public class MainActivity extends Activity {
         line(hero,"MACD / Sinyal",fmt.format(a.macd)+" / "+fmt.format(a.signal),WHITE);
         line(hero,"Bollinger üst / alt",fmt.format(a.upper)+" / "+fmt.format(a.lower),WHITE);
         line(hero,"Hacim / 20 mum ort.",String.format(Locale.US,"%.2fx",a.volRatio),WHITE);content.addView(hero);
-        heading("CANLI GRAFİK  •  MUM + HACİM");
-        CandleChartView chart=new CandleChartView(a.opens,a.highs,a.lows,a.closes,a.volumes,a.support,a.resistance);
+        heading("CANLI GRAFİK  •  MUM + HACİM + FORMASYON");
+        content.addView(txt("Kesikli çizgiler: trend kanalı ve formasyon seviyesi • Yeşil alan: Order Block • Mavi alan: FVG",9,MUTED,false));
+        CandleChartView chart=new CandleChartView(a.opens,a.highs,a.lows,a.closes,a.volumes,a.support,a.resistance,a.smc,a.patterns);
         LinearLayout.LayoutParams chartParams=new LinearLayout.LayoutParams(-1,dp(270));chartParams.setMargins(0,0,0,dp(10));content.addView(chart,chartParams);
         heading("ÇOKLU ZAMAN DİLİMİ");
         LinearLayout mtf=card();TextView mtfText=txt("15m / 1h / 4h / 1d verileri karşılaştırılıyor…",11,MUTED,false);mtf.addView(mtfText);content.addView(mtf);loadMultiTimeframe(mtfText,selected,interval);
