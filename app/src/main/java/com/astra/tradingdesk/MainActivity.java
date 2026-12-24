@@ -196,9 +196,15 @@ public class MainActivity extends Activity {
         return 0;
     }
     private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;double[] opens,highs,lows,closes,volumes;String verdict,reason,pattern,structure,candleSignal,event;SmartMoneyAnalysis.Result smc;int score;}
+    // Binance kline index 6 is close time (milliseconds). Keep a candle only after it has closed.
+    private int closedKlineCount(JSONArray klines)throws Exception{
+        int count=klines.length();long now=System.currentTimeMillis();
+        while(count>0&&klines.getJSONArray(count-1).getLong(6)>=now)count--;
+        return count;
+    }
     private Analysis analyze(JSONArray k)throws Exception{
         // Binance son mum henüz açık olabilir; yalnızca kapanmış mumları kullan.
-        int n=k.length()-1;
+        int n=closedKlineCount(k);
         if(n<60)throw new Exception("Analiz için en az 60 kapanmış mum gerekli.");
         double[] o=new double[n],c=new double[n],vol=new double[n],high=new double[n],low=new double[n];
         for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);o[i]=x.getDouble(1);high[i]=x.getDouble(2);low[i]=x.getDouble(3);c[i]=x.getDouble(4);vol[i]=x.getDouble(5);}
@@ -288,7 +294,7 @@ public class MainActivity extends Activity {
             worker.execute(()->{try{
                 JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+selected+"&interval="+interval+"&limit=1000"));
                 // Binance son kaydı devam eden mum olabilir; yalnızca kapanmış mumları test et.
-                int n=k.length()-1;if(n<100)throw new Exception("Yeterli kapanmış geçmiş mum bulunamadı.");
+                int n=closedKlineCount(k);if(n<100)throw new Exception("Yeterli kapanmış geçmiş mum bulunamadı.");
                 double[] o=new double[n],h=new double[n],l=new double[n],c=new double[n];
                 for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);o[i]=x.getDouble(1);h[i]=x.getDouble(2);l[i]=x.getDouble(3);c[i]=x.getDouble(4);}
                 int[] signals=new int[n];double fast=c[0],slow=c[0];double af=2.0/10,as=2.0/22;
@@ -328,9 +334,15 @@ public class MainActivity extends Activity {
             paint.setColor(equity>=initial?GREEN:RED);canvas.drawText(String.format(Locale.US,"Son: %.2f USDT",equity),Math.max(left,right-dp(105)),h-dp(4),paint);
         }
     }
+    // Wilder RSI: seed with the first period's average gain/loss, then smooth recursively.
     private double backtestRsi(double[] close,int index,int period){
-        if(index<period)return 50;double gain=0,loss=0;for(int i=index-period+1;i<=index;i++){double d=close[i]-close[i-1];if(d>0)gain+=d;else loss-=d;}
-        if(loss==0)return 100;return 100-(100/(1+gain/loss));
+        if(index<period)return 50;
+        double avgGain=0,avgLoss=0;
+        for(int i=1;i<=period;i++){double change=close[i]-close[i-1];if(change>0)avgGain+=change;else avgLoss-=change;}
+        avgGain/=period;avgLoss/=period;
+        for(int i=period+1;i<=index;i++){double change=close[i]-close[i-1];double gain=Math.max(change,0),loss=Math.max(-change,0);avgGain=((avgGain*(period-1))+gain)/period;avgLoss=((avgLoss*(period-1))+loss)/period;}
+        if(avgLoss==0)return avgGain==0?50:100;
+        double rs=avgGain/avgLoss;return 100-(100/(1+rs));
     }
     private void showAnalysis(Analysis a){
         content.removeAllViews();heading(selected+"  /  "+interval.toUpperCase(Locale.ROOT));
