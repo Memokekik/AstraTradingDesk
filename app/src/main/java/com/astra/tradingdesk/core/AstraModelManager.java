@@ -37,10 +37,18 @@ public final class AstraModelManager {
 
     public AstraModelManager(Context context) {
         this.context = context.getApplicationContext();
-        this.manager = (DownloadManager) this.context.getSystemService(Context.DOWNLOAD_SERVICE);\n        removeIncompatibleLegacyModel();
+        this.manager = (DownloadManager) this.context.getSystemService(Context.DOWNLOAD_SERVICE);
+        removeIncompatibleLegacyModel();
     }
 
-    private void removeIncompatibleLegacyModel() {\n        File base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);\n        if (base == null) return;\n        File legacy = new File(new File(base, "ASTRA"), "Qwen3.5-2B.Q4_K_M.gguf");\n        if (legacy.exists()) legacy.delete();\n    }\n\n    public long startDownload() {
+    private void removeIncompatibleLegacyModel() {
+        File base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (base == null) return;
+        File legacy = new File(new File(base, "ASTRA"), "Qwen3.5-2B.Q4_K_M.gguf");
+        if (legacy.exists()) legacy.delete();
+    }
+
+    public long startDownload() {
         Status current = getStatus();
         if (current.downloaded) return -1L;
         if (current.active) return getSavedId();
