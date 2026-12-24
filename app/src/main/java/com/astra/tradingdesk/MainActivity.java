@@ -1,5 +1,8 @@
 package com.astra.tradingdesk;
 
+import com.astra.tradingdesk.core.TechnicalAnalysis;
+import com.astra.tradingdesk.core.RiskCalculator;
+
 import android.app.*;
 import android.os.*;
 import android.graphics.Color;
@@ -22,6 +25,7 @@ public class MainActivity extends Activity {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ArrayList<JSONObject> tickers=new ArrayList<>();
     private final HashSet<String> watch=new HashSet<>();
+    private android.content.SharedPreferences prefs;
     private final ArrayList<String> signals=new ArrayList<>();
     private LinearLayout root, content, nav;
     private TextView status;
@@ -31,7 +35,7 @@ public class MainActivity extends Activity {
     private final DecimalFormat fmt=new DecimalFormat("#,##0.########");
     private final Runnable refreshLoop=new Runnable(){public void run(){loadTickers();handler.postDelayed(this,30000);}};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);}
     private void buildShell(){
         root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(16,16,16,8);setContentView(root);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setOrientation(0);
@@ -96,23 +100,17 @@ public class MainActivity extends Activity {
     }
     private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio;String verdict,reason;int score;}
     private Analysis analyze(JSONArray k)throws Exception{
-        int n=k.length();double[] c=new double[n],h=new double[n],l=new double[n],vol=new double[n];
-        for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);h[i]=x.getDouble(2);l[i]=x.getDouble(3);c[i]=x.getDouble(4);vol[i]=x.getDouble(5);}
-        Analysis a=new Analysis();a.price=c[n-1];a.ema9=ema(c,9);a.ema21=ema(c,21);a.ema50=ema(c,50);
-        a.rsi=rsi(c,14);double fast=ema(c,12),slow=ema(c,26);a.macd=fast-slow;
-        double[] macdLine=new double[n];for(int i=0;i<n;i++)macdLine[i]=ema(Arrays.copyOf(c,i+1),12)-ema(Arrays.copyOf(c,i+1),26);a.signal=ema(macdLine,9);
-        double mean=0;for(int i=n-20;i<n;i++)mean+=c[i];mean/=20;double sd=0;for(int i=n-20;i<n;i++)sd+=Math.pow(c[i]-mean,2);sd=Math.sqrt(sd/20);a.upper=mean+2*sd;a.lower=mean-2*sd;
-        double av=0;for(int i=n-21;i<n-1;i++)av+=vol[i];av/=20;a.volRatio=av==0?0:vol[n-1]/av;
-        int score=0;ArrayList<String> why=new ArrayList<>();
-        if(a.ema9>a.ema21&&a.ema21>a.ema50){score+=2;why.add("EMA trendi pozitif");}else if(a.ema9<a.ema21&&a.ema21<a.ema50){score-=2;why.add("EMA trendi negatif");}
-        if(a.rsi>=50&&a.rsi<=68){score++;why.add("RSI momentum pozitif");}else if(a.rsi<40){score--;why.add("RSI zayıf");}else if(a.rsi>75){score--;why.add("RSI aşırı alım bölgesinde");}
-        if(a.macd>a.signal){score++;why.add("MACD yukarı");}else{score--;why.add("MACD aşağı");}
-        if(a.price>a.upper){score++;why.add("Üst Bollinger bandı üzerinde");}else if(a.price<a.lower){score--;why.add("Alt Bollinger bandı altında");}
-        if(a.volRatio>1.5){score+=(a.price>c[n-2]?1:-1);why.add("Hacim ortalamanın üzerinde");}
-        a.score=score;a.verdict=score>=3?"AL":score<=-3?"SAT":"BEKLE";a.reason=String.join(" • ",why);return a;
+        // Binance son mum henüz açık olabilir; yalnızca kapanmış mumları kullan.
+        int n=k.length()-1;
+        if(n<60)throw new Exception("Analiz için en az 60 kapanmış mum gerekli.");
+        double[] c=new double[n],vol=new double[n];
+        for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);c[i]=x.getDouble(4);vol[i]=x.getDouble(5);}
+        TechnicalAnalysis.Result r=TechnicalAnalysis.analyze(c,vol);
+        Analysis a=new Analysis();a.price=r.lastPrice;a.rsi=r.rsi14;a.ema9=r.ema9;a.ema21=r.ema21;a.ema50=r.ema50;
+        a.macd=r.macd;a.signal=r.macdSignal;a.upper=r.bollingerUpper;a.lower=r.bollingerLower;
+        a.volRatio=r.volumeRatio;a.score=r.score;a.verdict=r.verdict;a.reason=String.join(" • ",r.reasons);
+        return a;
     }
-    private double ema(double[] x,int period){double m=x[0],alpha=2.0/(period+1);for(int i=1;i<x.length;i++)m=x[i]*alpha+m*(1-alpha);return m;}
-    private double rsi(double[] x,int period){double g=0,loss=0;for(int i=x.length-period;i<x.length;i++){double d=x[i]-x[i-1];if(d>0)g+=d;else loss-=d;}if(loss==0)return 100;double rs=(g/period)/(loss/period);return 100-100/(1+rs);}
     private void showAnalysis(Analysis a){
         content.removeAllViews();heading(selected+"  /  "+interval.toUpperCase(Locale.ROOT));
         LinearLayout hero=card();int col=a.verdict.equals("AL")?GREEN:a.verdict.equals("SAT")?RED:CYAN;
@@ -124,7 +122,7 @@ public class MainActivity extends Activity {
         line(hero,"Bollinger üst / alt",fmt.format(a.upper)+" / "+fmt.format(a.lower),WHITE);
         line(hero,"Hacim / 20 mum ort.",String.format(Locale.US,"%.2fx",a.volRatio),WHITE);content.addView(hero);
         heading("SİNYAL GEREKÇELERİ");content.addView(txt(a.reason,12,MUTED,false));
-        Button w=button(watch.contains(selected)?"İZLEME LİSTESİNDEN ÇIKAR":"İZLEME LİSTESİNE EKLE");w.setOnClickListener(vw->{if(!watch.add(selected))watch.remove(selected);render();});content.addView(w);
+        Button w=button(watch.contains(selected)?"İZLEME LİSTESİNDEN ÇIKAR":"İZLEME LİSTESİNE EKLE");w.setOnClickListener(vw->{if(!watch.add(selected))watch.remove(selected);prefs.edit().putString("watchlist",String.join(",",watch)).apply();render();});content.addView(w);
         Button back=button("TARAMAYA DÖN");back.setOnClickListener(vw->{page="TARAMA";render();});content.addView(back);
         if(!a.verdict.equals("BEKLE")){signals.add(0,selected+" • "+interval+" • "+a.verdict+" • "+fmt.format(a.price));if(signals.size()>50)signals.remove(signals.size()-1);}
     }
@@ -134,7 +132,7 @@ public class MainActivity extends Activity {
         heading("RİSK / POZİSYON HESAPLAYICI");LinearLayout c=card();
         EditText balance=field("Toplam bakiye (USDT)");EditText risk=field("İşlem başına risk (%)");EditText entry=field("Giriş fiyatı");EditText stop=field("Stop fiyatı");
         c.addView(balance);c.addView(risk);c.addView(entry);c.addView(stop);Button calc=button("POZİSYON BOYUTUNU HESAPLA");c.addView(calc);
-        TextView result=txt("Sonuç burada gösterilir.",12,CYAN,true);c.addView(result);calc.setOnClickListener(v->{try{double b=Double.parseDouble(balance.getText().toString()),rp=Double.parseDouble(risk.getText().toString()),en=Double.parseDouble(entry.getText().toString()),st=Double.parseDouble(stop.getText().toString());double dist=Math.abs(en-st);if(b<=0||rp<=0||rp>100||dist<=0)throw new Exception();double riskCash=b*rp/100,qty=riskCash/dist;result.setText("Risk tutarı: "+fmt.format(riskCash)+" USDT\nMiktar: "+fmt.format(qty)+"\nPozisyon büyüklüğü: "+fmt.format(qty*en)+" USDT");}catch(Exception ex){result.setText("Geçerli pozitif değerler gir. Stop ve giriş farklı olmalı.");}});content.addView(c);
+        TextView result=txt("Sonuç burada gösterilir.",12,CYAN,true);c.addView(result);calc.setOnClickListener(v->{try{double b=Double.parseDouble(balance.getText().toString()),rp=Double.parseDouble(risk.getText().toString()),en=Double.parseDouble(entry.getText().toString()),st=Double.parseDouble(stop.getText().toString());RiskCalculator.Result rr=RiskCalculator.calculate(b,rp,en,st,0.1,0.1);result.setText("Risk bütçesi: "+fmt.format(rr.riskBudget)+" USDT\nMiktar: "+fmt.format(rr.quantity)+"\nPozisyon büyüklüğü: "+fmt.format(rr.notional)+" USDT\nStop mesafesi: %"+fmt.format(rr.stopDistancePercent)+"\nKomisyon/kayma payı dahil yaklaşık hesap.");}catch(Exception ex){result.setText("Geçerli değer gir. İşlem riski en fazla %5 olabilir; giriş ve stop farklı olmalı.");}});content.addView(c);
         content.addView(txt("Hesaplama komisyon, kayma ve ani fiyat boşluklarını içermez. Pozisyon miktarı tek başına güvenli işlem anlamına gelmez.",10,MUTED,false));
     }
     private EditText field(String hint){EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setInputType(8194);return e;}
