@@ -17,6 +17,10 @@ public final class AstraAgentEngine {
         Request(Intent intent, String symbol) { this.intent=intent; this.symbol=symbol; }
     }
 
+    private static boolean isCommonTurkishWord(String token) {
+        return java.util.Arrays.asList("NASILSIN","MERHABA","SELAM","GUNAYDIN","IYI","AKSAM","TESSEKKUR","SAGOL","LUTFEN","ANLAT","ACIKLA","YARDIM","TAMAM","EVET","HAYIR","NEDEN","NASIL","NE","YAP","BANA","SEN","BEN","ASTRA","KARDES","BRO").contains(token);
+    }
+
     public static Request understand(String message) {
         String q = message == null ? "" : message.trim().toUpperCase(Locale.ROOT)
                 .replace("İ","I").replace("Ş","S").replace("Ğ","G")
@@ -32,7 +36,7 @@ public final class AstraAgentEngine {
             if (token.matches("[A-Z0-9]{2,15}USDT")) return new Request(Intent.ANALYZE_SYMBOL, token);
         }
         boolean explicitAnalysis = q.contains("ANALIZ") || q.contains("GRAFIK") || q.contains("PARITE");
-        if (tokens.length == 1 && tokens[0].matches("[A-Z0-9]{2,12}"))
+        if (tokens.length == 1 && tokens[0].matches("[A-Z0-9]{2,12}") && !isCommonTurkishWord(tokens[0]))
             return new Request(Intent.ANALYZE_SYMBOL, tokens[0]+"USDT");
         if (explicitAnalysis) {
             for (String token : tokens) {
