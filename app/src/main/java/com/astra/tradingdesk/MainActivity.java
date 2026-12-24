@@ -90,7 +90,12 @@ public class MainActivity extends Activity {
             runOnUiThread(()->{tickers.clear();tickers.addAll(top);for(JSONObject item:top){try{paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice"));}catch(Exception ignored){}}prefs.edit().putString("paper_state",paper.exportState()).apply();busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
         }catch(Exception e){runOnUiThread(()->{busy=false;status.setText("Bağlantı hatası: "+e.getMessage());});}});
     }
-    private boolean isStablecoinPair(String symbol){\n        if(!symbol.endsWith("USDT"))return true;\n        String base=symbol.substring(0,symbol.length()-4);\n        return Arrays.asList("USDC","FDUSD","TUSD","USDP","BUSD","DAI","USDE","EUR","EURI","UST").contains(base);\n    }\n    private String get(String path)throws Exception{
+    private boolean isStablecoinPair(String symbol){
+        if(!symbol.endsWith("USDT"))return true;
+        String base=symbol.substring(0,symbol.length()-4);
+        return Arrays.asList("USDC","FDUSD","TUSD","USDP","BUSD","DAI","USDE","EUR","EURI","UST").contains(base);
+    }
+    private String get(String path)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","AstraTradingDesk/1.0");
         int code=c.getResponseCode();InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();BufferedReader r=new BufferedReader(new InputStreamReader(is));StringBuilder s=new StringBuilder();String z;while((z=r.readLine())!=null)s.append(z);r.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code);return s.toString();
     }
