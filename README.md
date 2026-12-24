@@ -1,4 +1,4 @@
-# ASTRA TRADING DESK
+# IRIS TRADING DESK
 
 Android tabanlı Binance Spot piyasa izleme ve teknik analiz terminali.
 
