@@ -16,7 +16,9 @@ public class PatternDetectorTest {
         PatternDetector.Result r=PatternDetector.detect(h,l,2.0,10.0);
         assertNotNull(r);assertEquals("ÇİFT DİP",r.name);
     }
-    @Test public void noPatternForShortSeries() {
-        assertNull(PatternDetector.detect(new double[20],new double[20],1.5,3));
+    @Test public void noPatternForFlatSeries() {
+        double[] h=new double[20],l=new double[20];
+        java.util.Arrays.fill(h,10.0);java.util.Arrays.fill(l,9.0);
+        assertNull(PatternDetector.detect(h,l,1.5,3));
     }
 }
