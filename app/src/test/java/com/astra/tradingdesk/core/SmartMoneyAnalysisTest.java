@@ -11,13 +11,13 @@ public class SmartMoneyAnalysisTest {
     }
     @Test public void detectsBullishFairValueGap() {
         double[][] d=flat(30);
-        d[2][29]=102;d[1][27]=101;d[0][29]=103;d[3][29]=104;
+        d[2][29]=102;d[1][29]=105;d[0][29]=103;d[3][29]=104;
         SmartMoneyAnalysis.Result r=SmartMoneyAnalysis.analyze(d[0],d[1],d[2],d[3],d[4]);
         assertTrue(r.bullishFvg);assertTrue(r.fvgHigh>r.fvgLow);
     }
     @Test public void detectsBearishFairValueGap() {
         double[][] d=flat(30);
-        d[1][29]=98;d[2][27]=99;d[0][29]=97;d[3][29]=96;
+        d[1][29]=98;d[2][29]=95;d[0][29]=97;d[3][29]=96;
         SmartMoneyAnalysis.Result r=SmartMoneyAnalysis.analyze(d[0],d[1],d[2],d[3],d[4]);
         assertTrue(r.bearishFvg);assertTrue(r.fvgHigh>r.fvgLow);
     }
