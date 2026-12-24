@@ -27,7 +27,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
-    private static final String API="https://api.binance.com";
+    private static final String[] API_BASES={"https://api.binance.com","https://api1.binance.com","https://api2.binance.com","https://api3.binance.com","https://data-api.binance.vision"};
     private static final String ALERT_CHANNEL="astra_signals";
     private final HashSet<String> notifiedAlerts=new HashSet<>();
     private final int BG=Color.rgb(7,12,24), PANEL=Color.rgb(17,26,44), MUTED=Color.rgb(145,160,183), CYAN=Color.rgb(0,220,210), GREEN=Color.rgb(0,215,145), RED=Color.rgb(255,86,112), WHITE=Color.WHITE;
@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener((v,insets)->{root.setPadding(dp(18),insets.getSystemWindowInsetTop()+dp(8),dp(18),insets.getSystemWindowInsetBottom()+dp(8));return insets;});
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(0,dp(8),0,dp(14));
         LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);
-        TextView logo=txt("ASTRA",27,CYAN,true);logo.setLetterSpacing(0.10f);brand.addView(logo);
+        TextView logo=txt("IRIS",27,RED,true);logo.setLetterSpacing(0.10f);brand.addView(logo);
         brand.addView(txt("TRADING INTELLIGENCE  /  BINANCE SPOT",9,MUTED,true));
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView live=txt("● CANLI",10,GREEN,true);live.setPadding(dp(10),dp(8),dp(10),dp(8));live.setBackground(rounded(Color.rgb(10,42,43),GREEN));top.addView(live);
@@ -92,8 +92,28 @@ public class MainActivity extends Activity {
         return Arrays.asList("USDC","FDUSD","TUSD","USDP","BUSD","DAI","USDE","EUR","EURI","UST").contains(base);
     }
     private String get(String path)throws Exception{
-        HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","AstraTradingDesk/1.0");
-        int code=c.getResponseCode();InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();BufferedReader r=new BufferedReader(new InputStreamReader(is));StringBuilder s=new StringBuilder();String z;while((z=r.readLine())!=null)s.append(z);r.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code);return s.toString();
+        String lastError="Bağlantı kurulamadı";
+        for(String base:API_BASES){
+            HttpURLConnection c=null;
+            try{
+                c=(HttpURLConnection)new URL(base+path).openConnection();
+                c.setConnectTimeout(6500);c.setReadTimeout(9000);c.setRequestMethod("GET");
+                c.setRequestProperty("User-Agent","IRIS-Trading/1.0");
+                c.setRequestProperty("Accept","application/json");
+                int code=c.getResponseCode();
+                InputStream stream=(code>=200&&code<300)?c.getInputStream():c.getErrorStream();
+                StringBuilder body=new StringBuilder();
+                if(stream!=null){BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));String line;while((line=reader.readLine())!=null)body.append(line);reader.close();}
+                if(code>=200&&code<300)return body.toString();
+                lastError="HTTP "+code+" ("+base.replace("https://","")+") "+body.toString();
+                if(code==418||code==429)Thread.sleep(350);
+            }catch(Exception e){lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
+            finally{if(c!=null)c.disconnect();}
+        }
+        if(lastError.contains("451")||lastError.toLowerCase(Locale.ROOT).contains("restricted location")||lastError.toLowerCase(Locale.ROOT).contains("ip")) {
+            throw new Exception("Binance bu ağın IP/konum erişimini kısıtlıyor. Alternatif Spot veri adresleri de denendi. Başka bir ağda tekrar dene. Ayrıntı: "+lastError);
+        }
+        throw new Exception("Binance yedek adreslerinin hiçbiri yanıt vermedi. İnternet/DNS/VPN bağlantısını kontrol et. Ayrıntı: "+lastError);
     }
     private void render(){content.removeAllViews();switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;default:homePage();break;}}
     /** Animated IRIS scanner: a stylized eye with rotating red scan rings. */
@@ -140,7 +160,7 @@ public class MainActivity extends Activity {
 
     private void homePage(){
         LinearLayout intro=card();intro.setPadding(dp(18),dp(18),dp(18),dp(18));
-        intro.addView(txt("ASTRA YAPAY ZEKÂ ASİSTANI",10,RED,true));
+        intro.addView(txt("IRIS YAPAY ZEKÂ ASİSTANI",10,RED,true));
         TextView headline=txt("Piyasayı IRIS analiz etsin.",24,WHITE,true);headline.setPadding(0,dp(10),0,dp(8));intro.addView(headline);
         intro.addView(txt("Binance Spot • 1 saatlik kapanmış mumlar • Price Action + SMC + formasyon analizi",12,MUTED,false));content.addView(intro);
         View space=new View(this);content.addView(space,new LinearLayout.LayoutParams(1,dp(8)));
