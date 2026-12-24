@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
     private final PaperTradingEngine paper=new PaperTradingEngine();
     private LinearLayout root, content, nav;
     private TextView status;
-    private String page="PİYASA", interval="1h", selected="BTCUSDT";
+    private String page="PİYASA", interval="1h", selected="BTCUSDT", marketFilter="TÜMÜ";
     private EditText search;
     private boolean busy=false;
     private final DecimalFormat fmt=new DecimalFormat("#,##0.########");
@@ -90,17 +90,52 @@ public class MainActivity extends Activity {
         int code=c.getResponseCode();InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();BufferedReader r=new BufferedReader(new InputStreamReader(is));StringBuilder s=new StringBuilder();String z;while((z=r.readLine())!=null)s.append(z);r.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code);return s.toString();
     }
     private void render(){content.removeAllViews();switch(page){case "PİYASA":marketPage();break;case "TARAMA":scanPage();break;case "İZLEME":watchPage();break;case "SİNYAL":signalPage();break;case "RİSK":riskPage();break;case "DEMO":paperPage();break;}}
+    private LinearLayout statTile(String label,String value,int color){
+        LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setPadding(dp(12),dp(11),dp(12),dp(11));tile.setBackground(rounded(PANEL,Color.rgb(31,47,68)));
+        tile.addView(txt(label,9,MUTED,true));TextView v=txt(value,16,color,true);v.setPadding(0,dp(5),0,0);tile.addView(v);return tile;
+    }
     private void marketPage(){
-        heading("PİYASA ÖZETİ");
-        LinearLayout stats=card();JSONObject btc=find("BTCUSDT"),eth=find("ETHUSDT");
-        line(stats,"BTC / USDT",btc==null?"—":fmt.format(btc.optDouble("lastPrice"))+" USDT",CYAN);
-        line(stats,"ETH / USDT",eth==null?"—":fmt.format(eth.optDouble("lastPrice"))+" USDT",CYAN);content.addView(stats);
-        heading("SPOT PARİTELERİ  •  HACME GÖRE");
-        search=new EditText(this);search.setSingleLine(true);search.setTextColor(WHITE);search.setHintTextColor(MUTED);search.setHint("Coin veya parite ara…");search.setPadding(12,8,12,8);search.setBackgroundColor(PANEL);content.addView(search);
-        LinearLayout list=new LinearLayout(this);list.setOrientation(1);content.addView(list);
-        Runnable draw=()->{list.removeAllViews();String q=search.getText().toString().toUpperCase(Locale.ROOT);int n=0;for(JSONObject o:tickers){String sym=o.optString("symbol");if(!sym.contains(q))continue;list.addView(tickerRow(o));if(++n>=100)break;}};
+        heading("PİYASA KOKPİTİ");
+        JSONObject btc=find("BTCUSDT"),eth=find("ETHUSDT");
+        double totalVolume=0;int up=0,down=0;
+        for(JSONObject o:tickers){totalVolume+=o.optDouble("quoteVolume");double change=o.optDouble("priceChangePercent");if(change>0)up++;else if(change<0)down++;}
+        LinearLayout row1=new LinearLayout(this);row1.setOrientation(0);
+        LinearLayout btcTile=statTile("BITCOIN / USDT",btc==null?"—":fmt.format(btc.optDouble("lastPrice")),CYAN);
+        LinearLayout ethTile=statTile("ETHEREUM / USDT",eth==null?"—":fmt.format(eth.optDouble("lastPrice")),CYAN);
+        row1.addView(btcTile,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,-2,1);ep.setMargins(dp(8),0,0,0);row1.addView(ethTile,ep);content.addView(row1);
+        LinearLayout row2=new LinearLayout(this);row2.setOrientation(0);row2.setPadding(0,dp(8),0,0);
+        row2.addView(statTile("YÜKSELEN",String.valueOf(up),GREEN),new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout.LayoutParams dp2=new LinearLayout.LayoutParams(0,-2,1);dp2.setMargins(dp(8),0,0,0);row2.addView(statTile("DÜŞEN",String.valueOf(down),RED),dp2);
+        LinearLayout.LayoutParams row2p=new LinearLayout.LayoutParams(-1,-2);row2p.bottomMargin=dp(8);content.addView(row2,row2p);
+        LinearLayout volume=card();line(volume,"24 saatlik toplam USDT hacmi",totalVolume>=1_000_000_000?String.format(Locale.US,"%.2fB USDT",totalVolume/1_000_000_000):String.format(Locale.US,"%.2fM USDT",totalVolume/1_000_000),CYAN);content.addView(volume);
+        heading("SPOT PARİTELERİ");
+        search=new EditText(this);search.setSingleLine(true);search.setTextColor(WHITE);search.setHintTextColor(MUTED);search.setHint("Coin veya parite ara…");search.setTextSize(14);search.setPadding(dp(13),dp(11),dp(13),dp(11));search.setBackground(rounded(PANEL,Color.rgb(31,47,68)));content.addView(search);
+        LinearLayout filters=new LinearLayout(this);filters.setOrientation(0);filters.setPadding(0,dp(9),0,dp(9));
+        String[] modes={"TÜMÜ","YÜKSELEN","DÜŞEN","İZLENEN"};
+        LinearLayout list=new LinearLayout(this);list.setOrientation(1);
+        TextView count=txt("",10,MUTED,false);
+        Runnable draw=()->{
+            list.removeAllViews();String q=search.getText().toString().toUpperCase(Locale.ROOT);int n=0;
+            for(JSONObject o:tickers){
+                String sym=o.optString("symbol");double change=o.optDouble("priceChangePercent");
+                if(!sym.contains(q))continue;
+                if("YÜKSELEN".equals(marketFilter)&&change<=0)continue;
+                if("DÜŞEN".equals(marketFilter)&&change>=0)continue;
+                if("İZLENEN".equals(marketFilter)&&!watch.contains(sym))continue;
+                list.addView(tickerRow(o));if(++n>=100)break;
+            }
+            count.setText(n+" parite gösteriliyor  •  hacme göre sıralı");
+            if(n==0)list.addView(txt("Bu filtrede eşleşen parite bulunamadı.",12,MUTED,false));
+        };
+        for(String mode:modes){
+            TextView chip=txt(mode,9,mode.equals(marketFilter)?CYAN:MUTED,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(9),dp(9),dp(9),dp(9));
+            if(mode.equals(marketFilter))chip.setBackground(rounded(Color.rgb(8,48,57),0));
+            chip.setOnClickListener(v->{marketFilter=mode;for(int i=0;i<filters.getChildCount();i++){TextView c=(TextView)filters.getChildAt(i);boolean active=c.getText().toString().equals(marketFilter);c.setTextColor(active?CYAN:MUTED);c.setBackground(active?rounded(Color.rgb(8,48,57),0):rounded(BG,0));}draw.run();});
+            filters.addView(chip,new LinearLayout.LayoutParams(0,dp(36),1));
+        }
+        content.addView(filters);content.addView(count);content.addView(list);
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){draw.run();}public void afterTextChanged(Editable e){}});draw.run();
-        Button ref=button("ŞİMDİ YENİLE");ref.setOnClickListener(v->loadTickers());content.addView(ref);
+        Button ref=button("↻  PİYASAYI YENİLE");ref.setOnClickListener(v->loadTickers());content.addView(ref);
     }
     private LinearLayout tickerRow(JSONObject o){
         LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(10),dp(11),dp(10),dp(11));
