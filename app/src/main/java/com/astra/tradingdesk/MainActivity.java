@@ -8,7 +8,9 @@ import com.astra.tradingdesk.core.PriceActionAnalysis;
 
 import android.app.*;
 import android.os.*;
-import android.graphics.Color;\nimport android.graphics.Canvas;\nimport android.graphics.Paint;\nimport android.graphics.Path;
+import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
