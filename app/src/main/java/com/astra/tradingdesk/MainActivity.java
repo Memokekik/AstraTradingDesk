@@ -281,11 +281,13 @@ public class MainActivity extends Activity {
         settings.addView(txt("Başlangıç: 1.000 USDT | Risk: %1 | Stop: %2 | Hedef: 2R\nKomisyon: %0,10 / taraf | Kayma: %0,05 / taraf\nEMA 9/21 kesişimi + RSI filtresi",11,WHITE,false));
         content.addView(settings);
         Button run=button("GEÇMİŞ VERİDE TEST ET");content.addView(run);
-        TextView output=txt("Test başlatılmayı bekliyor.",12,MUTED,false);content.addView(output);\n        TextView tradeHistory=txt("İşlem geçmişi test tamamlandığında burada görünecek.",11,MUTED,false);tradeHistory.setPadding(dp(4),dp(10),dp(4),dp(8));content.addView(tradeHistory);
+        TextView output=txt("Test başlatılmayı bekliyor.",12,MUTED,false);content.addView(output);
+        TextView tradeHistory=txt("İşlem geçmişi test tamamlandığında burada görünecek.",11,MUTED,false);tradeHistory.setPadding(dp(4),dp(10),dp(4),dp(8));content.addView(tradeHistory);
         run.setOnClickListener(v->{run.setEnabled(false);run.setText("TEST ÇALIŞIYOR…");output.setText("Binance geçmiş mumları indiriliyor…");
             worker.execute(()->{try{
                 JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+selected+"&interval="+interval+"&limit=1000"));
-                // Binance son kaydı devam eden mum olabilir; yalnızca kapanmış mumları test et.\n                int n=k.length()-1;if(n<100)throw new Exception("Yeterli kapanmış geçmiş mum bulunamadı.");
+                // Binance son kaydı devam eden mum olabilir; yalnızca kapanmış mumları test et.
+                int n=k.length()-1;if(n<100)throw new Exception("Yeterli kapanmış geçmiş mum bulunamadı.");
                 double[] o=new double[n],h=new double[n],l=new double[n],c=new double[n];
                 for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);o[i]=x.getDouble(1);h[i]=x.getDouble(2);l[i]=x.getDouble(3);c[i]=x.getDouble(4);}
                 int[] signals=new int[n];double fast=c[0],slow=c[0];double af=2.0/10,as=2.0/22;
@@ -295,7 +297,9 @@ public class MainActivity extends Activity {
                 }
                 BacktestEngine.Result result=BacktestEngine.run(o,h,l,c,signals,1000,1,2,2,0.10,0.05);
                 String report=String.format(Locale.US,"SONUÇ • %s / %s\nBaşlangıç: %.2f USDT\nBitiş: %.2f USDT\nNet getiri: %.2f%%\nİşlem: %d | Kazanan: %d | Kaybeden: %d\nKazanma oranı: %.1f%%\nProfit factor: %s\nMaksimum düşüş: %.2f%%\nKomisyon ve kayma dahil; aynı mumda stop/hedef çakışırsa stop önce varsayılır.",selected,interval,result.initialCapital,result.finalCapital,result.netReturnPercent,result.trades,result.wins,result.losses,result.winRatePercent,Double.isInfinite(result.profitFactor)?"∞":String.format(Locale.US,"%.2f",result.profitFactor),result.maxDrawdownPercent);
-                StringBuilder history=new StringBuilder("SON İŞLEMLER\\n");\n                int from=Math.max(0,result.tradeList.size()-12);\n                for(int j=result.tradeList.size()-1;j>=from;j--){BacktestEngine.Trade t=result.tradeList.get(j);history.append(String.format(Locale.US,"#%d  %s  Giriş %.6f → Çıkış %.6f  |  Net %+.2f USDT  |  %.2fR\\n",j+1,t.exitReason,t.entryPrice,t.exitPrice,t.netPnl,t.rMultiple));}\n                if(result.tradeList.isEmpty())history.append("Seçilen dönemde işlem oluşmadı.");\n                final String historyText=history.toString();\n                runOnUiThread(()->{run.setEnabled(true);run.setText("YENİDEN TEST ET");output.setText(report);tradeHistory.setText(historyText);});
+                StringBuilder history=new StringBuilder("SON İŞLEMLER\n");
+                int from=Math.max(0,result.tradeList.size()-12);\n                for(int j=result.tradeList.size()-1;j>=from;j--){BacktestEngine.Trade t=result.tradeList.get(j);history.append(String.format(Locale.US,"#%d  %s  Giriş %.6f → Çıkış %.6f  |  Net %+.2f USDT  |  %.2fR\n",j+1,t.exitReason,t.entryPrice,t.exitPrice,t.netPnl,t.rMultiple));}\n                if(result.tradeList.isEmpty())history.append("Seçilen dönemde işlem oluşmadı.");\n                final String historyText=history.toString();
+                runOnUiThread(()->{run.setEnabled(true);run.setText("YENİDEN TEST ET");output.setText(report);tradeHistory.setText(historyText);});
             }catch(Exception e){runOnUiThread(()->{run.setEnabled(true);run.setText("TEKRAR DENE");output.setText("Backtest başarısız: "+e.getMessage());});}});
         });
     }
