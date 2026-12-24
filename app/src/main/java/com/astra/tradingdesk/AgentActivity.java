@@ -16,6 +16,7 @@ import org.json.JSONObject;
 import com.astra.tradingdesk.core.AstraAgentEngine;
 import com.astra.tradingdesk.core.TechnicalAnalysis;
 import com.astra.tradingdesk.core.AstraModelManager;
+import com.astra.tradingdesk.core.AstraInferenceBridge;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -37,6 +38,10 @@ public class AgentActivity extends Activity {
     private Button send;
     private boolean working=false;
     private AstraModelManager modelManager;
+    private AstraInferenceBridge inferenceBridge;
+    private volatile boolean modelReady=false;
+    private boolean modelLoading=false;
+    private String modelError=null;
     private TextView modelStatus;
     private Button modelButton;
     private final Runnable modelRefresh = new Runnable() { public void run() { refreshModelStatus(); main.postDelayed(this, 1000); } };
@@ -50,14 +55,15 @@ public class AgentActivity extends Activity {
         TextView mode=text("ÜCRETSİZ / CİHAZ İÇİ",9,GREEN,true); header.addView(mode); root.addView(header);
         TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
         modelManager=new AstraModelManager(this);
+        inferenceBridge=new AstraInferenceBridge(this);
         LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
         LinearLayout modelTop=new LinearLayout(this); modelTop.setGravity(Gravity.CENTER_VERTICAL);
         TextView modelTitle=text("TÜRKÇE YEREL DİL MODELİ",11,CYAN,true); modelTop.addView(modelTitle,new LinearLayout.LayoutParams(0,-2,1));
         modelButton=new Button(this); modelButton.setText("İNDİR • ~1.5 GB"); modelButton.setTextSize(10); modelButton.setAllCaps(false); modelButton.setTextColor(CYAN); modelButton.setBackground(shape(BG,0)); modelTop.addView(modelButton); modelPanel.addView(modelTop);
         modelStatus=text("Qwen3.5-2B • Cihazda çalışmak üzere indirilecek",10,MUTED,false); modelStatus.setPadding(0,dp(5),0,0); modelPanel.addView(modelStatus);
-        TextView modelInfo=text("İndirme ücretsizdir. Dosya uygulamanın özel alanında saklanır; model çalıştırma motoru ayrıca bağlanacaktır.",9,MUTED,false); modelInfo.setPadding(0,dp(3),0,0); modelPanel.addView(modelInfo);
+        TextView modelInfo=text("Ücretsiz GGUF model + llama.cpp yerel motoru. İndirildikten sonra model telefonda belleğe yüklenir; internet yalnızca piyasa verisi içindir.",9,MUTED,false); modelInfo.setPadding(0,dp(3),0,0); modelPanel.addView(modelInfo);
         root.addView(modelPanel,new LinearLayout.LayoutParams(-1,-2));
-        modelButton.setOnClickListener(v->{try{long id=modelManager.startDownload();if(id>0)Toast.makeText(this,"Model indirme kuyruğa alındı.",Toast.LENGTH_LONG).show();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});
+        modelButton.setOnClickListener(v->{if(modelManager.getStatus().downloaded){loadLocalModel();return;}try{long id=modelManager.startDownload();if(id>0)Toast.makeText(this,"Model indirme kuyruğa alındı.",Toast.LENGTH_LONG).show();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});
         scroll=new ScrollView(this); scroll.setFillViewport(true); messages=new LinearLayout(this); messages.setOrientation(1); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout composer=new LinearLayout(this); composer.setGravity(Gravity.CENTER_VERTICAL); composer.setPadding(0,dp(8),0,0);
         input=new EditText(this); input.setSingleLine(true); input.setTextColor(WHITE); input.setHintTextColor(MUTED); input.setHint("ASTRA'ya görev ver…"); input.setTextSize(14); input.setPadding(dp(12),dp(10),dp(12),dp(10)); input.setBackground(shape(PANEL,Color.rgb(40,58,78))); input.setImeOptions(EditorInfo.IME_ACTION_SEND); input.setInputType(InputType.TYPE_CLASS_TEXT);
@@ -87,9 +93,10 @@ public class AgentActivity extends Activity {
         }
     }
     private interface Job { String run() throws Exception; }
-    private void runTool(String waiting,Job job){
+    private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
+    private void runTool(String waiting,Job job,String userQuery){
         working=true;send.setEnabled(false);addMessage("ASTRA / GÖREV",waiting,false);
-        worker.execute(()->{String result;try{result=job.run();}catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("ASTRA / SONUÇ",out,false);});});
+        worker.execute(()->{String result;try{String raw=job.run();if(modelReady){String prompt="Kullanıcının isteği: "+userQuery+"\\n\\nASTRA araçlarının gerçek çıktısı:\\n"+raw+"\\n\\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai=inferenceBridge.askBlocking(prompt,320);result=raw+"\\n\\nASTRA'NIN YORUMU\\n"+ai;}else result=raw;}catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("ASTRA / SONUÇ",out,false);});});
     }
     private String get(String path)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setConnectTimeout(10000);c.setReadTimeout(10000);c.setRequestProperty("User-Agent","AstraTradingDesk/1.0");
@@ -131,10 +138,14 @@ public class AgentActivity extends Activity {
     private void refreshModelStatus(){
         if(modelManager==null||modelStatus==null)return;
         AstraModelManager.Status s=modelManager.getStatus();
-        modelStatus.setText(s.message);
-        if(s.active){modelButton.setText("İNDİRİLİYOR • "+s.percent+"%");modelButton.setEnabled(false);}
-        else if(s.downloaded){modelButton.setText("MODEL İNDİRİLDİ");modelButton.setEnabled(false);}
-        else{modelButton.setText("TEKRAR DENE • ~1.5 GB");modelButton.setEnabled(true);}
+        if(s.active){modelStatus.setText(s.message);modelButton.setText("İNDİRİLİYOR • "+s.percent+"%");modelButton.setEnabled(false);}
+        else if(s.downloaded){modelButton.setText(modelReady?"MODEL HAZIR":"MODELİ YÜKLE");modelButton.setEnabled(!modelReady&&!modelLoading);if(modelReady)modelStatus.setText("Yerel Türkçe model hazır • İnference llama.cpp ile cihazda çalışıyor.");else if(modelLoading)modelStatus.setText("Model dosyası doğrulandı • RAM'e yükleniyor…");else if(modelError!=null)modelStatus.setText("Model yüklenemedi: "+modelError);else{modelStatus.setText("Model indirildi • İlk kullanım için belleğe yükleniyor…");loadLocalModel();}}
+        else{modelStatus.setText(s.message);modelButton.setText("İNDİR • ~1.5 GB");modelButton.setEnabled(true);}
+    }
+    private void loadLocalModel(){
+        if(modelLoading||modelReady)return;
+        modelLoading=true;modelError=null;modelButton.setEnabled(false);modelStatus.setText("llama.cpp başlatılıyor ve model belleğe yükleniyor…");
+        worker.execute(()->{String error=null;try{inferenceBridge.loadModelBlocking(modelManager.getModelFile().getAbsolutePath());}catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}final String failure=error;main.post(()->{modelLoading=false;if(failure==null){modelReady=true;modelError=null;Toast.makeText(this,"ASTRA yerel modeli hazır.",Toast.LENGTH_LONG).show();}else{modelReady=false;modelError=failure;Toast.makeText(this,"Yerel model yüklenemedi: "+failure,Toast.LENGTH_LONG).show();}refreshModelStatus();});});
     }
     @Override protected void onResume(){super.onResume();main.post(modelRefresh);}
     @Override protected void onPause(){main.removeCallbacks(modelRefresh);super.onPause();}
