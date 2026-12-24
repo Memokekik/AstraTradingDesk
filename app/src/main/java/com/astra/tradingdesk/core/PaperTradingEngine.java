@@ -73,7 +73,7 @@ public final class PaperTradingEngine {
     public synchronized String exportState() {
         StringBuilder out=new StringBuilder();
         for(Position p:positions) {
-            if(out.length()>0)out.append("\\n");
+            if(out.length()>0)out.append("\n");
             out.append(p.symbol).append('|').append(p.quantity).append('|').append(p.entryPrice).append('|')
                     .append(p.stopPrice).append('|').append(p.targetPrice).append('|').append(p.feeRate).append('|')
                     .append(p.markPrice).append('|').append(p.closed).append('|').append(p.realizedPnl).append('|')
@@ -85,7 +85,7 @@ public final class PaperTradingEngine {
     public synchronized void restoreState(String snapshot) {
         positions.clear();realizedTotal=0;
         if(snapshot==null||snapshot.trim().isEmpty())return;
-        for(String row:snapshot.split("\\n")) {
+        for(String row:snapshot.split("\n")) {
             try {
                 String[] v=row.split("\\|",-1);
                 if(v.length!=10)continue;
