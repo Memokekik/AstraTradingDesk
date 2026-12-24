@@ -143,14 +143,33 @@ public class MainActivity extends Activity {
         // Binance son mum henüz açık olabilir; yalnızca kapanmış mumları kullan.
         int n=k.length()-1;
         if(n<60)throw new Exception("Analiz için en az 60 kapanmış mum gerekli.");
-        double[] c=new double[n],vol=new double[n],high=new double[n],low=new double[n];
-        for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);high[i]=x.getDouble(2);low[i]=x.getDouble(3);c[i]=x.getDouble(4);vol[i]=x.getDouble(5);}
+        double[] o=new double[n],c=new double[n],vol=new double[n],high=new double[n],low=new double[n];
+        for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);o[i]=x.getDouble(1);high[i]=x.getDouble(2);low[i]=x.getDouble(3);c[i]=x.getDouble(4);vol[i]=x.getDouble(5);}
         TechnicalAnalysis.Result r=TechnicalAnalysis.analyze(c,vol);
         Analysis a=new Analysis();a.price=r.lastPrice;a.rsi=r.rsi14;a.ema9=r.ema9;a.ema21=r.ema21;a.ema50=r.ema50;
         a.macd=r.macd;a.signal=r.macdSignal;a.upper=r.bollingerUpper;a.lower=r.bollingerLower;
-        a.volRatio=r.volumeRatio;a.score=r.score;a.verdict=r.verdict;a.reason=String.join(" • ",r.reasons);
+        a.volRatio=r.volumeRatio;
+        PriceActionAnalysis.Result pa=PriceActionAnalysis.analyze(o,high,low,c,vol);
+        a.atr=pa.atr;a.support=pa.support;a.resistance=pa.resistance;
+        a.structure=pa.structure;a.candleSignal=pa.candleSignal;a.event=pa.event;
         PatternDetector.Result pattern=PatternDetector.detect(high,low,1.5,3.0);
+        int patternScore=0;
         a.pattern=pattern==null?"Belirgin çift tepe/dip yok":pattern.name+" • "+pattern.bias+" • benzerlik %"+String.format(Locale.US,"%.2f",pattern.similarityPercent);
+        if(pattern!=null)patternScore="NEGATİF".equals(pattern.bias)?-2:2;
+        a.score=r.score+pa.score+patternScore;
+        ArrayList<String> why=new ArrayList<>(r.reasons);why.addAll(pa.reasons);
+        if(pattern!=null)why.add(pattern.name+" formasyonu "+pattern.bias+" puan etkisi oluşturdu");
+        boolean overbought=r.rsi14>=80;
+        boolean overextended=r.lastPrice>r.bollingerUpper;
+        boolean hardBear=pattern!=null&&"NEGATİF".equals(pattern.bias)&&pa.score<=0;
+        boolean hardBull=pattern!=null&&"POZİTİF".equals(pattern.bias)&&pa.score>=0;
+        if(overbought)why.add("RSI 80 üzerinde: yeni AL için aşırı alım filtresi");
+        if(overextended)why.add("Fiyat üst Bollinger bandı üzerinde: kovalamaca riski");
+        if(hardBear)why.add("Negatif formasyon ve zayıf Price Action: AL engellendi");
+        if(hardBull)why.add("Pozitif formasyon ve güçlü Price Action: SAT engellendi");
+        a.verdict=(a.score>=4&&!overbought&&!(overextended&&!pa.bullishBreakout)&&!hardBear)?"AL":
+                (a.score<=-4&&!hardBull)?"SAT":"BEKLE";
+        a.reason=String.join(" • ",why);
         return a;
     }
     private void showAnalysis(Analysis a){
