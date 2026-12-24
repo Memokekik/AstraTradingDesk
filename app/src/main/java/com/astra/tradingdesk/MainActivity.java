@@ -282,6 +282,7 @@ public class MainActivity extends Activity {
         content.addView(settings);
         Button run=button("GEÇMİŞ VERİDE TEST ET");content.addView(run);
         TextView output=txt("Test başlatılmayı bekliyor.",12,MUTED,false);content.addView(output);
+        LinearLayout equityHolder=card();equityHolder.addView(txt("SERMAYE EĞRİSİ",10,CYAN,true));content.addView(equityHolder);
         TextView tradeHistory=txt("İşlem geçmişi test tamamlandığında burada görünecek.",11,MUTED,false);tradeHistory.setPadding(dp(4),dp(10),dp(4),dp(8));content.addView(tradeHistory);
         run.setOnClickListener(v->{run.setEnabled(false);run.setText("TEST ÇALIŞIYOR…");output.setText("Binance geçmiş mumları indiriliyor…");
             worker.execute(()->{try{
@@ -302,9 +303,31 @@ public class MainActivity extends Activity {
                 for(int j=result.tradeList.size()-1;j>=from;j--){BacktestEngine.Trade t=result.tradeList.get(j);history.append(String.format(Locale.US,"#%d  %s  Giriş %.6f → Çıkış %.6f  |  Net %+.2f USDT  |  %.2fR\n",j+1,t.exitReason,t.entryPrice,t.exitPrice,t.netPnl,t.rMultiple));}
                 if(result.tradeList.isEmpty())history.append("Seçilen dönemde işlem oluşmadı.");
                 final String historyText=history.toString();
-                runOnUiThread(()->{run.setEnabled(true);run.setText("YENİDEN TEST ET");output.setText(report);tradeHistory.setText(historyText);});
+                final String historyText=history.toString();
+                runOnUiThread(()->{run.setEnabled(true);run.setText("YENİDEN TEST ET");output.setText(report);tradeHistory.setText(historyText);equityHolder.removeViews(1,equityHolder.getChildCount()-1);equityHolder.addView(new BacktestEquityView(result.tradeList,result.initialCapital),new LinearLayout.LayoutParams(-1,dp(150)));});
             }catch(Exception e){runOnUiThread(()->{run.setEnabled(true);run.setText("TEKRAR DENE");output.setText("Backtest başarısız: "+e.getMessage());});}});
         });
+    }
+    private class BacktestEquityView extends View{
+        private final List<BacktestEngine.Trade> trades; private final double initial;
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        BacktestEquityView(List<BacktestEngine.Trade> trades,double initial){super(MainActivity.this);this.trades=trades;this.initial=initial;}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);float w=getWidth(),h=getHeight();canvas.drawColor(PANEL);
+            float left=dp(12),right=w-dp(12),top=dp(14),bottom=h-dp(22);
+            ArrayList<Double> values=new ArrayList<>();double equity=initial,min=initial,max=initial;values.add(equity);
+            for(BacktestEngine.Trade trade:trades){equity+=trade.netPnl;values.add(equity);min=Math.min(min,equity);max=Math.max(max,equity);}
+            double pad=Math.max(1,(max-min)*0.15);min-=pad;max+=pad;
+            paint.setColor(Color.rgb(42,57,78));paint.setStrokeWidth(dp(1));
+            for(int n=0;n<3;n++){float y=top+(bottom-top)*n/2f;canvas.drawLine(left,y,right,y,paint);}
+            paint.setColor(CYAN);paint.setStrokeWidth(dp(2.2f));paint.setStyle(Paint.Style.STROKE);
+            android.graphics.Path path=new android.graphics.Path();
+            for(int n=0;n<values.size();n++){float x=left+(right-left)*(values.size()==1?0:(float)n/(values.size()-1));float y=bottom-(float)((values.get(n)-min)/(max-min))*(bottom-top);if(n==0)path.moveTo(x,y);else path.lineTo(x,y);}
+            canvas.drawPath(path,paint);paint.setStyle(Paint.Style.FILL);paint.setColor(MUTED);paint.setTextSize(dp(9));
+            canvas.drawText(String.format(Locale.US,"%.2f USDT",max),left,dp(10),paint);
+            canvas.drawText(String.format(Locale.US,"%.2f USDT",min),left,h-dp(4),paint);
+            paint.setColor(equity>=initial?GREEN:RED);canvas.drawText(String.format(Locale.US,"Son: %.2f USDT",equity),Math.max(left,right-dp(105)),h-dp(4),paint);
+        }
     }
     private double backtestRsi(double[] close,int index,int period){
         if(index<period)return 50;double gain=0,loss=0;for(int i=index-period+1;i<=index;i++){double d=close[i]-close[i-1];if(d>0)gain+=d;else loss-=d;}
