@@ -3,6 +3,7 @@ package com.astra.tradingdesk;
 import com.astra.tradingdesk.core.TechnicalAnalysis;
 import com.astra.tradingdesk.core.RiskCalculator;
 import com.astra.tradingdesk.core.PaperTradingEngine;
+import com.astra.tradingdesk.core.PatternDetector;
 
 import android.app.*;
 import android.os.*;
@@ -100,17 +101,19 @@ public class MainActivity extends Activity {
         TextView wait=txt("Mum verileri ve indikatörler hesaplanıyor…",11,MUTED,false);content.addView(wait);
         worker.execute(()->{try{JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+selected+"&interval="+interval+"&limit=200"));Analysis a=analyze(k);runOnUiThread(()->showAnalysis(a));}catch(Exception e){runOnUiThread(()->wait.setText("Analiz alınamadı: "+e.getMessage()));}});
     }
-    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio;String verdict,reason;int score;}
+    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio;String verdict,reason,pattern;int score;}
     private Analysis analyze(JSONArray k)throws Exception{
         // Binance son mum henüz açık olabilir; yalnızca kapanmış mumları kullan.
         int n=k.length()-1;
         if(n<60)throw new Exception("Analiz için en az 60 kapanmış mum gerekli.");
-        double[] c=new double[n],vol=new double[n];
-        for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);c[i]=x.getDouble(4);vol[i]=x.getDouble(5);}
+        double[] c=new double[n],vol=new double[n],high=new double[n],low=new double[n];
+        for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);high[i]=x.getDouble(2);low[i]=x.getDouble(3);c[i]=x.getDouble(4);vol[i]=x.getDouble(5);}
         TechnicalAnalysis.Result r=TechnicalAnalysis.analyze(c,vol);
         Analysis a=new Analysis();a.price=r.lastPrice;a.rsi=r.rsi14;a.ema9=r.ema9;a.ema21=r.ema21;a.ema50=r.ema50;
         a.macd=r.macd;a.signal=r.macdSignal;a.upper=r.bollingerUpper;a.lower=r.bollingerLower;
         a.volRatio=r.volumeRatio;a.score=r.score;a.verdict=r.verdict;a.reason=String.join(" • ",r.reasons);
+        PatternDetector.Result pattern=PatternDetector.detect(high,low,1.5,3.0);
+        a.pattern=pattern==null?"Belirgin çift tepe/dip yok":pattern.name+" • "+pattern.bias+" • benzerlik %"+String.format(Locale.US,"%.2f",pattern.similarityPercent);
         return a;
     }
     private void showAnalysis(Analysis a){
@@ -123,6 +126,7 @@ public class MainActivity extends Activity {
         line(hero,"MACD / Sinyal",fmt.format(a.macd)+" / "+fmt.format(a.signal),WHITE);
         line(hero,"Bollinger üst / alt",fmt.format(a.upper)+" / "+fmt.format(a.lower),WHITE);
         line(hero,"Hacim / 20 mum ort.",String.format(Locale.US,"%.2fx",a.volRatio),WHITE);content.addView(hero);
+        heading("FORMASYON TESPİTİ");content.addView(txt(a.pattern,12,CYAN,true));
         heading("SİNYAL GEREKÇELERİ");content.addView(txt(a.reason,12,MUTED,false));
         Button w=button(watch.contains(selected)?"İZLEME LİSTESİNDEN ÇIKAR":"İZLEME LİSTESİNE EKLE");w.setOnClickListener(vw->{if(!watch.add(selected))watch.remove(selected);prefs.edit().putString("watchlist",String.join(",",watch)).apply();render();});content.addView(w);
         Button back=button("TARAMAYA DÖN");back.setOnClickListener(vw->{page="TARAMA";render();});content.addView(back);
