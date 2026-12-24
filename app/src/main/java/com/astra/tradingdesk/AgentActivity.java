@@ -29,9 +29,9 @@ import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Free on-device ASTRA agent: intent router + bounded Binance/analysis tools. */
+/** Free on-device IRIS agent: intent router + bounded Binance/analysis tools. */
 public class AgentActivity extends Activity {
-    private static final String API="https://api.binance.com";
+    private static final String[] API_BASES={"https://api.binance.com","https://api1.binance.com","https://api2.binance.com","https://api3.binance.com","https://data-api.binance.vision"};
     private final int BG=Color.rgb(7,12,24), PANEL=Color.rgb(17,26,44), MUTED=Color.rgb(145,160,183), CYAN=Color.rgb(0,220,210), GREEN=Color.rgb(0,215,145), RED=Color.rgb(255,86,112), WHITE=Color.WHITE;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -54,7 +54,7 @@ public class AgentActivity extends Activity {
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
         LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(8)); root.setBackgroundColor(BG); setContentView(root);
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=text("ASTRA AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView title=text("IRIS AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView mode=text("ÜCRETSİZ / CİHAZ İÇİ",9,GREEN,true); header.addView(mode); root.addView(header);
         TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
         modelManager=new AstraModelManager(this);
@@ -69,11 +69,11 @@ public class AgentActivity extends Activity {
         modelButton.setOnClickListener(v->{if(modelManager.getStatus().downloaded){loadLocalModel();return;}try{long id=modelManager.startDownload();if(id>0)Toast.makeText(this,"Model indirme kuyruğa alındı.",Toast.LENGTH_LONG).show();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});
         scroll=new ScrollView(this); scroll.setFillViewport(true); messages=new LinearLayout(this); messages.setOrientation(1); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout composer=new LinearLayout(this); composer.setGravity(Gravity.CENTER_VERTICAL); composer.setPadding(0,dp(8),0,0);
-        input=new EditText(this); input.setSingleLine(true); input.setTextColor(WHITE); input.setHintTextColor(MUTED); input.setHint("ASTRA'ya görev ver…"); input.setTextSize(14); input.setPadding(dp(12),dp(10),dp(12),dp(10)); input.setBackground(shape(PANEL,Color.rgb(40,58,78))); input.setImeOptions(EditorInfo.IME_ACTION_SEND); input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input=new EditText(this); input.setSingleLine(true); input.setTextColor(WHITE); input.setHintTextColor(MUTED); input.setHint("IRIS'e görev ver…"); input.setTextSize(14); input.setPadding(dp(12),dp(10),dp(12),dp(10)); input.setBackground(shape(PANEL,Color.rgb(40,58,78))); input.setImeOptions(EditorInfo.IME_ACTION_SEND); input.setInputType(InputType.TYPE_CLASS_TEXT);
         composer.addView(input,new LinearLayout.LayoutParams(0,dp(50),1));
         send=new Button(this); send.setText("GÖNDER"); send.setTextColor(CYAN); send.setAllCaps(false); send.setBackground(shape(PANEL,0)); composer.addView(send); root.addView(composer);
         send.setOnClickListener(v->submit()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
-        addMessage("ASTRA","Ben ASTRA. Ücretli API kullanmıyorum. İsteklerini cihazda yorumlar, Binance'in ücretsiz Spot verileri ve uygulamadaki teknik analiz motoruyla görevleri yürütürüm.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”.",false);
+        addMessage("IRIS","Ben IRIS. Ücretli API kullanmıyorum. İsteklerini cihazda yorumlar, Binance'in ücretsiz Spot verileri ve uygulamadaki teknik analiz motoruyla görevleri yürütürüm.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”.",false);
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
@@ -90,9 +90,9 @@ public class AgentActivity extends Activity {
         AstraAgentEngine.Request request=AstraAgentEngine.understand(q);
         switch(request.intent){
             case HELP:
-                if(isHelpRequest(q)) addMessage("ASTRA","Komutlar: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”. Model indirildikten sonra genel sorularını da yerel Türkçe yapay zekâ yanıtlar. Gerçek emir gönderilmez.",false);
+                if(isHelpRequest(q)) addMessage("IRIS","Komutlar: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”. Model indirildikten sonra genel sorularını da yerel Türkçe yapay zekâ yanıtlar. Gerçek emir gönderilmez.",false);
                 else if(modelReady) runTool("Yerel Türkçe model yanıt hazırlıyor…",()->"Ek piyasa verisi istenmedi.",q);
-                else addMessage("ASTRA","Genel sohbet için önce ücretsiz Türkçe modeli indirip yüklemelisin. Şimdilik “1 saatlik piyasayı tara”, “BTC analiz et” ve “Piyasa durumu” komutları kullanılabilir.",false);
+                else addMessage("IRIS","Genel sohbet için önce ücretsiz Türkçe modeli indirip yüklemelisin. Şimdilik “1 saatlik piyasayı tara”, “BTC analiz et” ve “Piyasa durumu” komutları kullanılabilir.",false);
                 break;
             case MARKET_STATUS: runTool("Piyasa özeti hazırlanıyor…",()->marketStatus(),q);break;
             case SCAN_1H: runTool("İlk 12 yüksek hacimli USDT Spot paritesi kapanmış 1 saatlik mumlarla taranıyor…",()->scanMarket(""),q);break;
@@ -102,12 +102,29 @@ public class AgentActivity extends Activity {
     private interface Job { String run() throws Exception; }
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
     private void runTool(String waiting,Job job,String userQuery){
-        working=true;send.setEnabled(false);addMessage("ASTRA / GÖREV",waiting,false);
-        worker.execute(()->{String result;try{String raw=job.run();if(modelReady){String prompt="Kullanıcının isteği: "+userQuery+"\n\nASTRA araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai=inferenceBridge.askBlocking(prompt,320);result=raw+"\\n\\nASTRA'NIN YORUMU\\n"+ai;}else result=raw;}catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("ASTRA / SONUÇ",out,false);});});
+        working=true;send.setEnabled(false);addMessage("IRIS / GÖREV",waiting,false);
+        worker.execute(()->{String result;try{String raw=job.run();if(modelReady){String prompt="Kullanıcının isteği: "+userQuery+"\n\nIRIS araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai=inferenceBridge.askBlocking(prompt,320);result=raw+"\\n\\nIRIS'IN YORUMU\\n"+ai;}else result=raw;}catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / SONUÇ",out,false);});});
     }
     private String get(String path)throws Exception{
-        HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setConnectTimeout(10000);c.setReadTimeout(10000);c.setRequestProperty("User-Agent","AstraTradingDesk/1.0");
-        int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();BufferedReader r=new BufferedReader(new InputStreamReader(stream));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line);r.close();c.disconnect();if(code<200||code>=300)throw new Exception("Binance HTTP "+code);return b.toString();
+        String lastError="Bağlantı kurulamadı";
+        for(String base:API_BASES){
+            HttpURLConnection c=null;
+            try{
+                c=(HttpURLConnection)new URL(base+path).openConnection();
+                c.setConnectTimeout(6500);c.setReadTimeout(9000);c.setRequestMethod("GET");
+                c.setRequestProperty("User-Agent","IRIS-Trading/1.0");c.setRequestProperty("Accept","application/json");
+                int code=c.getResponseCode();InputStream stream=(code>=200&&code<300)?c.getInputStream():c.getErrorStream();
+                StringBuilder body=new StringBuilder();
+                if(stream!=null){BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));String line;while((line=reader.readLine())!=null)body.append(line);reader.close();}
+                if(code>=200&&code<300)return body.toString();
+                lastError="HTTP "+code+" ("+base.replace("https://","")+") "+body.toString();
+                if(code==418||code==429)Thread.sleep(350);
+            }catch(Exception e){lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
+            finally{if(c!=null)c.disconnect();}
+        }
+        if(lastError.contains("451")||lastError.toLowerCase(Locale.ROOT).contains("restricted location")||lastError.toLowerCase(Locale.ROOT).contains("ip"))
+            throw new Exception("Binance bu ağın IP/konum erişimini kısıtlıyor. Alternatif Spot veri adresleri de denendi. Ayrıntı: "+lastError);
+        throw new Exception("Binance yedek adreslerinin hiçbiri yanıt vermedi. İnternet/DNS/VPN bağlantısını kontrol et. Ayrıntı: "+lastError);
     }
     private String marketStatus()throws Exception{
         JSONObject btc=new JSONObject(get("/api/v3/ticker/24hr?symbol=BTCUSDT"));
@@ -177,7 +194,7 @@ public class AgentActivity extends Activity {
     private void loadLocalModel(){
         if(modelLoading||modelReady)return;
         modelLoading=true;modelError=null;modelButton.setEnabled(false);modelStatus.setText("llama.cpp başlatılıyor ve model belleğe yükleniyor…");
-        worker.execute(()->{String error=null;try{inferenceBridge.loadModelBlocking(modelManager.getModelFile().getAbsolutePath());}catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}final String failure=error;main.post(()->{modelLoading=false;if(failure==null){modelReady=true;modelError=null;Toast.makeText(this,"ASTRA yerel modeli hazır.",Toast.LENGTH_LONG).show();}else{modelReady=false;modelError=failure;Toast.makeText(this,"Yerel model yüklenemedi: "+failure,Toast.LENGTH_LONG).show();}refreshModelStatus();});});
+        worker.execute(()->{String error=null;try{inferenceBridge.loadModelBlocking(modelManager.getModelFile().getAbsolutePath());}catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}final String failure=error;main.post(()->{modelLoading=false;if(failure==null){modelReady=true;modelError=null;Toast.makeText(this,"IRIS yerel modeli hazır.",Toast.LENGTH_LONG).show();}else{modelReady=false;modelError=failure;Toast.makeText(this,"Yerel model yüklenemedi: "+failure,Toast.LENGTH_LONG).show();}refreshModelStatus();});});
     }
     @Override protected void onResume(){super.onResume();main.post(modelRefresh);}
     @Override protected void onPause(){main.removeCallbacks(modelRefresh);super.onPause();}
