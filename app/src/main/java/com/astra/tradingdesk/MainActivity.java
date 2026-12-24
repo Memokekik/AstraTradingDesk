@@ -46,8 +46,9 @@ public class MainActivity extends Activity {
     private boolean busy=false;
     private final DecimalFormat fmt=new DecimalFormat("#,##0.########");
     private final Runnable refreshLoop=new Runnable(){public void run(){loadTickers();handler.postDelayed(this,30000);}};
+    private final Runnable autoScanLoop=new Runnable(){public void run(){scanOneHourMarket();handler.postDelayed(this,300000);}};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);handler.postDelayed(autoScanLoop,45000);}
     private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable rounded(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
     private void buildShell(){
@@ -137,8 +138,7 @@ public class MainActivity extends Activity {
             chip.setOnClickListener(v->{marketFilter=mode;for(int i=0;i<filters.getChildCount();i++){TextView c=(TextView)filters.getChildAt(i);boolean active=c.getText().toString().equals(marketFilter);c.setTextColor(active?CYAN:MUTED);c.setBackground(active?rounded(Color.rgb(8,48,57),0):rounded(BG,0));}draw.run();});
             filters.addView(chip,new LinearLayout.LayoutParams(0,dp(36),1));
         }
-        content.addView(filters);content.addView(count);content.addView(list);
-        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){draw.run();}public void afterTextChanged(Editable e){}});draw.run();
+        content.addView(filters);content.addView(count);content.addView(list);        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){draw.run();}public void afterTextChanged(Editable e){}});draw.run();
         Button ref=button("↻  PİYASAYI YENİLE");ref.setOnClickListener(v->loadTickers());content.addView(ref);
     }
     private LinearLayout tickerRow(JSONObject o){
@@ -162,12 +162,49 @@ public class MainActivity extends Activity {
         for(String f:frames){Button b=button(f);b.setOnClickListener(v->{interval=f;render();});pick.addView(b);}content.addView(pick);
         Button choose=button("PARİTE SEÇ");choose.setOnClickListener(v->{page="PİYASA";render();});content.addView(choose);
         Button backtest=button("STRATEJİ BACKTESTİ");backtest.setOnClickListener(v->{page="BACKTEST";render();});content.addView(backtest);
-        Button scan=button(scanBusy?"TARAMA DEVAM EDİYOR…":"HACME GÖRE İLK 20 COİNİ TARA");
-        scan.setEnabled(!scanBusy);scan.setOnClickListener(v->scanTopCoins());content.addView(scan);
+        Button scan=button(scanBusy?"1 SAATLİK TARAMA DEVAM EDİYOR…":"1 SAATLİK PİYASAYI ŞİMDİ TARA");
+        scan.setEnabled(!scanBusy);scan.setOnClickListener(v->scanOneHourMarket());content.addView(scan);
         if(!scanResults.isEmpty()){heading("TARAMA SONUÇLARI");for(String item:scanResults)content.addView(txt(item,12,WHITE,false));}
         TextView wait=txt("Seçili coin için ayrıntılı analiz…",11,MUTED,false);content.addView(wait);
         worker.execute(()->{try{JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+selected+"&interval="+interval+"&limit=200"));Analysis a=analyze(k);runOnUiThread(()->showAnalysis(a));}catch(Exception e){runOnUiThread(()->wait.setText("Analiz alınamadı: "+e.getMessage()));}});
     }
+    // Scans the highest-volume USDT spot pairs on CLOSED 1h candles. Runs every five minutes while app is open.
+    private void scanOneHourMarket(){
+        if(scanBusy||tickers.isEmpty())return;
+        scanBusy=true;
+        ArrayList<JSONObject> candidates=new ArrayList<>(tickers.subList(0,Math.min(40,tickers.size())));
+        worker.execute(()->{
+            ArrayList<String> results=new ArrayList<>();
+            for(JSONObject item:candidates){
+                String symbol=item.optString("symbol");
+                try{
+                    JSONArray candles=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval=1h&limit=120"));
+                    int closed=closedKlineCount(candles);
+                    if(closed<60)continue;
+                    long candleClose=candles.getJSONArray(closed-1).getLong(6);
+                    Analysis a=analyze(candles);
+                    results.add(String.format(Locale.US,"%s  •  %s  •  puan %+d  •  RSI %.1f",symbol,a.verdict,a.score,a.rsi));
+                    if("AL".equals(a.verdict)){
+                        String key=symbol+"|1h|"+candleClose+"|AL";
+                        synchronized(notifiedAlerts){
+                            if(notifiedAlerts.add(key)){
+                                String signal=symbol+" • 1H • AL • "+fmt.format(a.price)+" USDT • puan "+a.score;
+                                synchronized(signals){signals.add(0,signal);if(signals.size()>50)signals.remove(signals.size()-1);}
+                                runOnUiThread(()->notifySignal(symbol,"1H","AL",a.price));
+                            }
+                        }
+                    }
+                }catch(Exception ignored){}
+                try{Thread.sleep(140);}catch(InterruptedException e){Thread.currentThread().interrupt();break;}
+            }
+            Collections.sort(results,(x,y)->Integer.compare(signalRank(y),signalRank(x)));
+            runOnUiThread(()->{
+                scanResults.clear();scanResults.addAll(results);scanBusy=false;
+                if("TARAMA".equals(page))render();
+            });
+        });
+    }
+
     private void scanTopCoins(){
         if(scanBusy||tickers.isEmpty())return;
         scanBusy=true;scanResults.clear();render();
@@ -277,8 +314,7 @@ public class MainActivity extends Activity {
     }
 
     private void backtestPage(){
-        heading("STRATEJİ LABORATUVARI");
-        content.addView(txt("Binance geçmiş mumları üzerinde long-only spot strateji testi. Sinyal kapanışta hesaplanır, emir sonraki mum açılışında varsayılır.",11,MUTED,false));
+        heading("STRATEJİ LABORATUVARI");        content.addView(txt("Binance geçmiş mumları üzerinde long-only spot strateji testi. Sinyal kapanışta hesaplanır, emir sonraki mum açılışında varsayılır.",11,MUTED,false));
         LinearLayout settings=card();
         settings.addView(txt("Parite: "+selected,13,CYAN,true));
         LinearLayout frameRow=new LinearLayout(this);
@@ -379,7 +415,7 @@ public class MainActivity extends Activity {
         heading("SİNYAL GEREKÇELERİ");content.addView(txt(a.reason,12,MUTED,false));
         Button w=button(watch.contains(selected)?"İZLEME LİSTESİNDEN ÇIKAR":"İZLEME LİSTESİNE EKLE");w.setOnClickListener(vw->{if(!watch.add(selected))watch.remove(selected);prefs.edit().putString("watchlist",String.join(",",watch)).apply();render();});content.addView(w);
         Button back=button("TARAMAYA DÖN");back.setOnClickListener(vw->{page="TARAMA";render();});content.addView(back);
-        if(!a.verdict.equals("BEKLE")){String alertKey=selected+"|"+interval+"|"+a.verdict+"|"+fmt.format(a.price);if(notifiedAlerts.add(alertKey)){signals.add(0,selected+" • "+interval+" • "+a.verdict+" • "+fmt.format(a.price));if(signals.size()>50)signals.remove(signals.size()-1);notifySignal(selected,interval,a.verdict,a.price);}}
+        if(!a.verdict.equals("BEKLE")){String alertKey=selected+"|"+interval+"|"+a.verdict+"|"+fmt.format(a.price);if(notifiedAlerts.add(alertKey)){synchronized(signals){signals.add(0,selected+" • "+interval+" • "+a.verdict+" • "+fmt.format(a.price));if(signals.size()>50)signals.remove(signals.size()-1);}notifySignal(selected,interval,a.verdict,a.price);}}
     }
     private void watchPage(){heading("İZLEME LİSTEM");if(watch.isEmpty()){content.addView(txt("Henüz coin eklenmedi. Piyasa veya analiz ekranından ekleyebilirsin.",12,MUTED,false));return;}for(String s:new ArrayList<>(watch)){JSONObject o=find(s);if(o!=null)content.addView(tickerRow(o));else content.addView(txt(s,13,WHITE,true));}}
     private void createAlertChannel(){
@@ -402,7 +438,7 @@ public class MainActivity extends Activity {
         ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify((symbol+frame).hashCode(),builder.build());
     }
 
-    private void signalPage(){heading("SON SİNYALLER");content.addView(txt("Sinyaller yalnızca uygulama açıkken güncellenir. Bildirim izni/arka plan servisi bu sürümde henüz etkin değil.",10,MUTED,false));if(signals.isEmpty())content.addView(txt("Henüz analiz sinyali oluşmadı. Tarama ekranından analiz başlat.",12,MUTED,false));for(String s:signals){LinearLayout c=card();c.addView(txt(s,12,WHITE,true));content.addView(c);}}
+    private void signalPage(){heading("SON SİNYALLER");content.addView(txt("Binance Spot • 1 saatlik kapanmış mumlar • İlk 40 yüksek hacimli USDT paritesi • Uygulama açıkken 5 dakikada bir otomatik tarama.",10,MUTED,false));if(signals.isEmpty())content.addView(txt("Henüz analiz sinyali oluşmadı. Tarama ekranından analiz başlat.",12,MUTED,false));for(String s:signals){LinearLayout c=card();c.addView(txt(s,12,WHITE,true));content.addView(c);}}
     private void paperPage(){
         heading("DEMO / SANAL İŞLEM");
         content.addView(txt("Yalnızca sanal portföy. Binance'e emir gönderilmez; gerçek bakiye kullanılmaz.",10,MUTED,false));
@@ -417,8 +453,7 @@ public class MainActivity extends Activity {
             double q=Double.parseDouble(qty.getText().toString()),en=Double.parseDouble(entry.getText().toString());
             double sl=Double.parseDouble(stop.getText().toString()),tp=Double.parseDouble(target.getText().toString());
             PaperTradingEngine.Position p=paper.openLong(pair,q,en,sl,tp,0.1);
-            prefs.edit().putString("paper_state",paper.exportState()).apply();
-            feedback.setText("Demo pozisyon açıldı: "+p.symbol+" • "+fmt.format(p.quantity)+" adet");
+            prefs.edit().putString("paper_state",paper.exportState()).apply();            feedback.setText("Demo pozisyon açıldı: "+p.symbol+" • "+fmt.format(p.quantity)+" adet");
             render();
         }catch(Exception ex){feedback.setText("Bilgileri kontrol et. Long işlemde stop girişin altında, hedef üstünde olmalı.");}});
         content.addView(form);
@@ -452,5 +487,5 @@ public class MainActivity extends Activity {
         content.addView(txt("Hesaplama komisyon, kayma ve ani fiyat boşluklarını içermez. Pozisyon miktarı tek başına güvenli işlem anlamına gelmez.",10,MUTED,false));
     }
     private EditText field(String hint){EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setInputType(8194);return e;}
-    @Override protected void onDestroy(){super.onDestroy();handler.removeCallbacks(refreshLoop);worker.shutdownNow();}
+    @Override protected void onDestroy(){super.onDestroy();handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);worker.shutdownNow();}
 }
