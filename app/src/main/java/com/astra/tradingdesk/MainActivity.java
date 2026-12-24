@@ -208,13 +208,24 @@ public class MainActivity extends Activity {
         a.atr=pa.atr;a.support=pa.support;a.resistance=pa.resistance;
         a.structure=pa.structure;a.candleSignal=pa.candleSignal;a.event=pa.event;
         a.smc=SmartMoneyAnalysis.analyze(o,high,low,c,vol);
-        PatternDetector.Result pattern=PatternDetector.detect(high,low,1.5,3.0);
+        List<PatternDetector.Result> patterns=PatternDetector.detectAll(high,low,c,1.5,3.0);
+        PatternDetector.Result pattern=patterns.isEmpty()?null:patterns.get(0);
         int patternScore=0;
-        a.pattern=pattern==null?"Belirgin çift tepe/dip yok":pattern.name+" • "+pattern.bias+" • benzerlik %"+String.format(Locale.US,"%.2f",pattern.similarityPercent);
-        if(pattern!=null)patternScore="NEGATİF".equals(pattern.bias)?-2:2;
+        if(pattern==null)a.pattern="Teyitli formasyon bulunamadı";
+        else {
+            StringBuilder summary=new StringBuilder();
+            for(int i=0;i<Math.min(4,patterns.size());i++){
+                PatternDetector.Result candidate=patterns.get(i);
+                if(i>0)summary.append("\\n");
+                summary.append(candidate.name).append(" • ").append(candidate.bias).append(" • ").append(candidate.status)
+                    .append(" • uyum %").append(String.format(Locale.US,"%.0f",candidate.similarityPercent));
+            }
+            a.pattern=summary.toString();
+            if(pattern.confirmed)patternScore="NEGATİF".equals(pattern.bias)?-2:"POZİTİF".equals(pattern.bias)?2:0;
+        }
         a.score=r.score+pa.score+patternScore+a.smc.score;
         ArrayList<String> why=new ArrayList<>(r.reasons);why.addAll(pa.reasons);why.addAll(a.smc.reasons);
-        if(pattern!=null)why.add(pattern.name+" formasyonu "+pattern.bias+" puan etkisi oluşturdu");
+        if(pattern!=null)why.add(pattern.name+" • "+pattern.status+" • "+pattern.bias+(pattern.confirmed?" teyitli formasyon puana dahil edildi":" henüz puana dahil edilmedi"));
         boolean overbought=r.rsi14>=80;
         boolean overextended=r.lastPrice>r.bollingerUpper;
         boolean hardBear=pattern!=null&&"NEGATİF".equals(pattern.bias)&&pa.score<=0;
