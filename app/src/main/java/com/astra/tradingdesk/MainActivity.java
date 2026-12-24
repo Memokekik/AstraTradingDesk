@@ -251,7 +251,7 @@ public class MainActivity extends Activity {
         worker.execute(()->{String[] frames={"15m","1h","4h","1d"};int total=0,valid=0;ArrayList<String> rows=new ArrayList<>();
             for(String frame:frames){try{JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval="+frame+"&limit=100"));Analysis a=analyze(k);total+=a.score;valid++;rows.add(frame+"  "+a.verdict+"  ("+a.score+")");}catch(Exception ignored){}}
             final int score=valid==0?0:total;final int count=valid;final String details=String.join("     •     ",rows);
-            runOnUiThread(()->{if(!page.equals("TARAMA")||!selected.equals(symbol)||!interval.equals(activeFrame))return;if(count==0){target.setText("Çoklu zaman dilimi verisi alınamadı.");return;}int avg=score/count;String bias=avg>=4?"POZİTİF EĞİLİM":avg<=-4?"NEGATİF EĞİLİM":"KARMA / NÖTR";target.setText(bias+"  •  Ortalama puan "+avg+"\\n"+details+"\\nNot: Zaman dilimleri aynı yönde değilse sinyal teyidi zayıflar.");});
+            runOnUiThread(()->{if(!page.equals("TARAMA")||!selected.equals(symbol)||!interval.equals(activeFrame))return;if(count==0){target.setText("Çoklu zaman dilimi verisi alınamadı.");return;}int avg=score/count;String bias=avg>=4?"POZİTİF EĞİLİM":avg<=-4?"NEGATİF EĞİLİM":"KARMA / NÖTR";target.setText(bias+"  •  Ortalama puan "+avg+"\n"+details+"\nNot: Zaman dilimleri aynı yönde değilse sinyal teyidi zayıflar.");});
         });
     }
     private void showAnalysis(Analysis a){
