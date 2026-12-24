@@ -1,0 +1,118 @@
+package com.astra.tradingdesk;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.inputmethod.EditorInfo;
+import android.widget.*;
+import android.text.InputType;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import com.astra.tradingdesk.core.AstraAgentEngine;
+import com.astra.tradingdesk.core.TechnicalAnalysis;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Free on-device ASTRA agent: intent router + bounded Binance/analysis tools. */
+public class AgentActivity extends Activity {
+    private static final String API="https://api.binance.com";
+    private final int BG=Color.rgb(7,12,24), PANEL=Color.rgb(17,26,44), MUTED=Color.rgb(145,160,183), CYAN=Color.rgb(0,220,210), GREEN=Color.rgb(0,215,145), RED=Color.rgb(255,86,112), WHITE=Color.WHITE;
+    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private LinearLayout messages;
+    private ScrollView scroll;
+    private EditText input;
+    private Button send;
+    private boolean working=false;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
+        LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(8)); root.setBackgroundColor(BG); setContentView(root);
+        LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=text("ASTRA AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView mode=text("ÜCRETSİZ / CİHAZ İÇİ",9,GREEN,true); header.addView(mode); root.addView(header);
+        TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(12)); root.addView(sub);
+        scroll=new ScrollView(this); scroll.setFillViewport(true); messages=new LinearLayout(this); messages.setOrientation(1); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout composer=new LinearLayout(this); composer.setGravity(Gravity.CENTER_VERTICAL); composer.setPadding(0,dp(8),0,0);
+        input=new EditText(this); input.setSingleLine(true); input.setTextColor(WHITE); input.setHintTextColor(MUTED); input.setHint("ASTRA'ya görev ver…"); input.setTextSize(14); input.setPadding(dp(12),dp(10),dp(12),dp(10)); input.setBackground(shape(PANEL,Color.rgb(40,58,78))); input.setImeOptions(EditorInfo.IME_ACTION_SEND); input.setInputType(InputType.TYPE_CLASS_TEXT);
+        composer.addView(input,new LinearLayout.LayoutParams(0,dp(50),1));
+        send=new Button(this); send.setText("GÖNDER"); send.setTextColor(CYAN); send.setAllCaps(false); send.setBackground(shape(PANEL,0)); composer.addView(send); root.addView(composer);
+        send.setOnClickListener(v->submit()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
+        addMessage("ASTRA","Ben ASTRA. Ücretli API kullanmıyorum. İsteklerini cihazda yorumlar, Binance'in ücretsiz Spot verileri ve uygulamadaki teknik analiz motoruyla görevleri yürütürüm.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”.",false);
+    }
+    private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
+    private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
+    private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    private void addMessage(String who,String body,boolean user){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(13),dp(10),dp(13),dp(10));card.setBackground(shape(user?Color.rgb(8,48,57):PANEL,0));
+        TextView label=text(who,10,user?CYAN:GREEN,true);TextView content=text(body,13,WHITE,false);content.setPadding(0,dp(5),0,0);card.addView(label);card.addView(content);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(9));messages.addView(card,p);
+        scroll.post(()->scroll.fullScroll(ScrollView.FOCUS_DOWN));
+    }
+    private void submit(){
+        String q=input.getText().toString().trim();if(q.isEmpty()||working)return;
+        input.setText("");addMessage("SEN",q,true);
+        AstraAgentEngine.Request request=AstraAgentEngine.understand(q);
+        switch(request.intent){
+            case HELP: addMessage("ASTRA","Şu görevleri yapabilirim:\n• 1 saatlik piyasayı tara ve güçlü adayları sırala\n• BTCUSDT gibi bir pariteyi analiz et\n• BTC/ETH piyasa durumunu özetle\n\nNot: Bu sürüm kural tabanlı bir ajandır; bulut LLM değildir. Gerçek emir göndermez.",false);break;
+            case MARKET_STATUS: runTool("Piyasa özeti hazırlanıyor…",()->marketStatus());break;
+            case SCAN_1H: runTool("İlk 12 yüksek hacimli USDT Spot paritesi kapanmış 1 saatlik mumlarla taranıyor…",()->scanMarket(""));break;
+            case ANALYZE_SYMBOL: runTool(request.symbol+" için kapanmış 1 saatlik mumlar analiz ediliyor…",()->scanMarket(request.symbol));break;
+        }
+    }
+    private interface Job { String run() throws Exception; }
+    private void runTool(String waiting,Job job){
+        working=true;send.setEnabled(false);addMessage("ASTRA / GÖREV",waiting,false);
+        worker.execute(()->{String result;try{result=job.run();}catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("ASTRA / SONUÇ",out,false);});});
+    }
+    private String get(String path)throws Exception{
+        HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setConnectTimeout(10000);c.setReadTimeout(10000);c.setRequestProperty("User-Agent","AstraTradingDesk/1.0");
+        int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();BufferedReader r=new BufferedReader(new InputStreamReader(stream));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line);r.close();c.disconnect();if(code<200||code>=300)throw new Exception("Binance HTTP "+code);return b.toString();
+    }
+    private String marketStatus()throws Exception{
+        JSONObject btc=new JSONObject(get("/api/v3/ticker/24hr?symbol=BTCUSDT"));
+        JSONObject eth=new JSONObject(get("/api/v3/ticker/24hr?symbol=ETHUSDT"));
+        return String.format(Locale.US,"BTC: %,.2f USDT (%+.2f%%)\nETH: %,.2f USDT (%+.2f%%)\n\nKaynak: Binance Spot 24 saatlik ticker. Bu özet teknik AL sinyali değildir.",btc.optDouble("lastPrice"),btc.optDouble("priceChangePercent"),eth.optDouble("lastPrice"),eth.optDouble("priceChangePercent"));
+    }
+    private String scanMarket(String requested)throws Exception{
+        ArrayList<String> symbols=new ArrayList<>();
+        if(!requested.isEmpty())symbols.add(requested);
+        else{
+            JSONArray all=new JSONArray(get("/api/v3/ticker/24hr"));ArrayList<JSONObject> pairs=new ArrayList<>();
+            for(int i=0;i<all.length();i++){JSONObject o=all.getJSONObject(i);String s=o.optString("symbol");if(s.endsWith("USDT")&&!Arrays.asList("USDCUSDT","FDUSDUSDT","TUSDUSDT","BUSDUSDT","DAIUSDT").contains(s))pairs.add(o);}
+            pairs.sort((a,b)->Double.compare(b.optDouble("quoteVolume"),a.optDouble("quoteVolume")));
+            for(int i=0;i<Math.min(12,pairs.size());i++)symbols.add(pairs.get(i).optString("symbol"));
+        }
+        ArrayList<String> rows=new ArrayList<>();
+        for(String symbol:symbols){
+            try{
+                JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval=1h&limit=120"));
+                int n=k.length();long now=System.currentTimeMillis();while(n>0&&k.getJSONArray(n-1).getLong(6)>=now)n--;
+                if(n<60){rows.add(symbol+" • yeterli kapanmış mum yok");continue;}
+                double[] close=new double[n],volume=new double[n];
+                for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);close[i]=x.getDouble(4);volume[i]=x.getDouble(5);}
+                TechnicalAnalysis.Result a=TechnicalAnalysis.analyze(close,volume);
+                rows.add(String.format(Locale.US,"%s • %s • puan %+d • RSI %.1f • fiyat %,.8f USDT • hacim %.2fx",symbol,a.verdict,a.score,a.rsi14,a.lastPrice,a.volumeRatio));
+            }catch(Exception e){rows.add(symbol+" • veri alınamadı ("+e.getMessage()+")");}
+        }
+        rows.sort((a,b)->Integer.compare(rank(b),rank(a)));
+        StringBuilder out=new StringBuilder(requested.isEmpty()?"1 SAATLİK TARAMA SONUCU\n":"PARİTE ANALİZİ\n");
+        for(String row:rows)out.append("• ").append(row).append("\n");
+        out.append("\nYöntem: EMA 9/21/50, Wilder RSI(14), MACD, Bollinger ve hacim oranı; yalnızca kapanmış mumlar. Puan olasılık veya getiri garantisi değildir. Bu ilk ajan sürümünde tarama ilk 12 yüksek hacimli pariteyle sınırlıdır.");
+        return out.toString();
+    }
+    private int rank(String row){if(row.contains("• AL •"))return 3;if(row.contains("• BEKLE •"))return 2;if(row.contains("• SAT •"))return 1;return 0;}
+    @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
+}
