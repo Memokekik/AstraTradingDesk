@@ -15,6 +15,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import com.astra.tradingdesk.core.AstraAgentEngine;
 import com.astra.tradingdesk.core.TechnicalAnalysis;
+import com.astra.tradingdesk.core.PriceActionAnalysis;
+import com.astra.tradingdesk.core.SmartMoneyAnalysis;
+import com.astra.tradingdesk.core.PatternDetector;
 import com.astra.tradingdesk.core.AstraModelManager;
 import com.astra.tradingdesk.core.AstraInferenceBridge;
 import java.io.BufferedReader;
@@ -100,7 +103,7 @@ public class AgentActivity extends Activity {
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
     private void runTool(String waiting,Job job,String userQuery){
         working=true;send.setEnabled(false);addMessage("ASTRA / GÖREV",waiting,false);
-        worker.execute(()->{String result;try{String raw=job.run();if(modelReady){String prompt="Kullanıcının isteği: "+userQuery+"\\n\\nASTRA araçlarının gerçek çıktısı:\\n"+raw+"\\n\\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai=inferenceBridge.askBlocking(prompt,320);result=raw+"\\n\\nASTRA'NIN YORUMU\\n"+ai;}else result=raw;}catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("ASTRA / SONUÇ",out,false);});});
+        worker.execute(()->{String result;try{String raw=job.run();if(modelReady){String prompt="Kullanıcının isteği: "+userQuery+"\n\nASTRA araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai=inferenceBridge.askBlocking(prompt,320);result=raw+"\\n\\nASTRA'NIN YORUMU\\n"+ai;}else result=raw;}catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("ASTRA / SONUÇ",out,false);});});
     }
     private String get(String path)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setConnectTimeout(10000);c.setReadTimeout(10000);c.setRequestProperty("User-Agent","AstraTradingDesk/1.0");
@@ -116,9 +119,9 @@ public class AgentActivity extends Activity {
         if(!requested.isEmpty())symbols.add(requested);
         else{
             JSONArray all=new JSONArray(get("/api/v3/ticker/24hr"));ArrayList<JSONObject> pairs=new ArrayList<>();
-            for(int i=0;i<all.length();i++){JSONObject o=all.getJSONObject(i);String s=o.optString("symbol");if(s.endsWith("USDT")&&!Arrays.asList("USDCUSDT","FDUSDUSDT","TUSDUSDT","BUSDUSDT","DAIUSDT").contains(s))pairs.add(o);}
+            for(int i=0;i<all.length();i++){JSONObject o=all.getJSONObject(i);String s=o.optString("symbol");if(isEligibleSpotPair(s)&&o.optDouble("quoteVolume")>0)pairs.add(o);}
             pairs.sort((a,b)->Double.compare(b.optDouble("quoteVolume"),a.optDouble("quoteVolume")));
-            for(int i=0;i<Math.min(12,pairs.size());i++)symbols.add(pairs.get(i).optString("symbol"));
+            for(int i=0;i<Math.min(20,pairs.size());i++)symbols.add(pairs.get(i).optString("symbol"));
         }
         ArrayList<String> rows=new ArrayList<>();
         for(String symbol:symbols){
@@ -126,19 +129,36 @@ public class AgentActivity extends Activity {
                 JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval=1h&limit=120"));
                 int n=k.length();long now=System.currentTimeMillis();while(n>0&&k.getJSONArray(n-1).getLong(6)>=now)n--;
                 if(n<60){rows.add(symbol+" • yeterli kapanmış mum yok");continue;}
-                double[] close=new double[n],volume=new double[n];
-                for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);close[i]=x.getDouble(4);volume[i]=x.getDouble(5);}
+                double[] open=new double[n],high=new double[n],low=new double[n],close=new double[n],volume=new double[n];
+                for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);open[i]=x.getDouble(1);high[i]=x.getDouble(2);low[i]=x.getDouble(3);close[i]=x.getDouble(4);volume[i]=x.getDouble(5);}
                 TechnicalAnalysis.Result a=TechnicalAnalysis.analyze(close,volume);
-                rows.add(String.format(Locale.US,"%s • %s • puan %+d • RSI %.1f • fiyat %,.8f USDT • hacim %.2fx",symbol,a.verdict,a.score,a.rsi14,a.lastPrice,a.volumeRatio));
+                PriceActionAnalysis.Result pa=PriceActionAnalysis.analyze(open,high,low,close,volume);
+                SmartMoneyAnalysis.Result smc=SmartMoneyAnalysis.analyze(open,high,low,close,volume);
+                List<PatternDetector.Result> patterns=PatternDetector.detectAll(high,low,close,1.5,2.0);
+                int total=a.score+pa.score+smc.score;
+                String pattern=patterns.isEmpty()?"Formasyon yok":patterns.get(0).name+" ("+patterns.get(0).status+")";
+                rows.add(String.format(Locale.US,"%s • %s • toplam %+d [TA %+d / PA %+d / SMC %+d] • RSI %.1f • %,.8f USDT • hacim %.2fx • %s • %s • %s",
+                        symbol,total>=4?"POZİTİF UYUM":total<=-4?"NEGATİF UYUM":"KARARSIZ",total,a.score,pa.score,smc.score,a.rsi14,a.lastPrice,a.volumeRatio,pa.event,smc.structure,pattern));
             }catch(Exception e){rows.add(symbol+" • veri alınamadı ("+e.getMessage()+")");}
         }
         rows.sort((a,b)->Integer.compare(rank(b),rank(a)));
         StringBuilder out=new StringBuilder(requested.isEmpty()?"1 SAATLİK TARAMA SONUCU\n":"PARİTE ANALİZİ\n");
         for(String row:rows)out.append("• ").append(row).append("\n");
-        out.append("\nYöntem: EMA 9/21/50, Wilder RSI(14), MACD, Bollinger ve hacim oranı; yalnızca kapanmış mumlar. Puan olasılık veya getiri garantisi değildir. Bu ilk ajan sürümünde tarama ilk 12 yüksek hacimli pariteyle sınırlıdır.");
+        out.append("\nYöntem: Teknik analiz + Price Action + SMC + formasyon adayları; yalnızca kapanmış 1 saatlik mumlar. Toplam puan olasılık değildir, tek başına emir sinyali sayılmaz. Tarama en yüksek hacimli 20 uygun USDT Spot paritesiyle sınırlıdır.");
         return out.toString();
     }
-    private int rank(String row){if(row.contains("• AL •"))return 3;if(row.contains("• BEKLE •"))return 2;if(row.contains("• SAT •"))return 1;return 0;}
+    private boolean isEligibleSpotPair(String symbol){
+        if(symbol==null||!symbol.endsWith("USDT"))return false;
+        String base=symbol.substring(0,symbol.length()-4);
+        if(Arrays.asList("USDC","FDUSD","TUSD","BUSD","DAI","USDP","EUR","TRY","BRL","GBP","AUD").contains(base))return false;
+        if(base.matches(".*[0-9].*"))return false;
+        if(base.endsWith("UP")||base.endsWith("DOWN")||base.endsWith("BULL")||base.endsWith("BEAR"))return false;
+        return true;
+    }
+    private int rank(String row){
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("toplam ([+-]\\d+)").matcher(row);
+        return m.find()?Integer.parseInt(m.group(1)):Integer.MIN_VALUE;
+    }
     private void refreshModelStatus(){
         if(modelManager==null||modelStatus==null)return;
         AstraModelManager.Status s=modelManager.getStatus();
