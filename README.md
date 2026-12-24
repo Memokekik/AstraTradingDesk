@@ -29,3 +29,10 @@ Android tabanlı Binance Spot piyasa izleme ve teknik analiz terminali.
 `gradle assembleDebug`
 
 GitHub Actions her yeni commit'te testleri çalıştırır ve başarılıysa debug APK artifact'i üretir.
+
+
+## Research and validation
+- The Price Action engine analyzes closed OHLCV candles; it is heuristic and does not predict returns.
+- The backtest engine is long-only spot, enters at the next candle open after a close-confirmed signal, charges fees/slippage, and assumes stop-first if stop and target are both touched in one candle.
+- Backtest results are historical simulations, not forecasts. Use realistic exchange fees, slippage, and out-of-sample data.
+- Run unit tests with `gradle testDebugUnitTest` and build with `gradle assembleDebug`.
