@@ -298,7 +298,10 @@ public class MainActivity extends Activity {
                 BacktestEngine.Result result=BacktestEngine.run(o,h,l,c,signals,1000,1,2,2,0.10,0.05);
                 String report=String.format(Locale.US,"SONUÇ • %s / %s\nBaşlangıç: %.2f USDT\nBitiş: %.2f USDT\nNet getiri: %.2f%%\nİşlem: %d | Kazanan: %d | Kaybeden: %d\nKazanma oranı: %.1f%%\nProfit factor: %s\nMaksimum düşüş: %.2f%%\nKomisyon ve kayma dahil; aynı mumda stop/hedef çakışırsa stop önce varsayılır.",selected,interval,result.initialCapital,result.finalCapital,result.netReturnPercent,result.trades,result.wins,result.losses,result.winRatePercent,Double.isInfinite(result.profitFactor)?"∞":String.format(Locale.US,"%.2f",result.profitFactor),result.maxDrawdownPercent);
                 StringBuilder history=new StringBuilder("SON İŞLEMLER\n");
-                int from=Math.max(0,result.tradeList.size()-12);\n                for(int j=result.tradeList.size()-1;j>=from;j--){BacktestEngine.Trade t=result.tradeList.get(j);history.append(String.format(Locale.US,"#%d  %s  Giriş %.6f → Çıkış %.6f  |  Net %+.2f USDT  |  %.2fR\n",j+1,t.exitReason,t.entryPrice,t.exitPrice,t.netPnl,t.rMultiple));}\n                if(result.tradeList.isEmpty())history.append("Seçilen dönemde işlem oluşmadı.");\n                final String historyText=history.toString();
+                int from=Math.max(0,result.tradeList.size()-12);
+                for(int j=result.tradeList.size()-1;j>=from;j--){BacktestEngine.Trade t=result.tradeList.get(j);history.append(String.format(Locale.US,"#%d  %s  Giriş %.6f → Çıkış %.6f  |  Net %+.2f USDT  |  %.2fR\n",j+1,t.exitReason,t.entryPrice,t.exitPrice,t.netPnl,t.rMultiple));}
+                if(result.tradeList.isEmpty())history.append("Seçilen dönemde işlem oluşmadı.");
+                final String historyText=history.toString();
                 runOnUiThread(()->{run.setEnabled(true);run.setText("YENİDEN TEST ET");output.setText(report);tradeHistory.setText(historyText);});
             }catch(Exception e){runOnUiThread(()->{run.setEnabled(true);run.setText("TEKRAR DENE");output.setText("Backtest başarısız: "+e.getMessage());});}});
         });
