@@ -46,9 +46,24 @@ public class MainActivity extends Activity {
     private String page="PİYASA", interval="1h", selected="BTCUSDT", marketFilter="TÜMÜ";
     private EditText search;
     private boolean busy=false;
+    private CandleChartView liveChart;
+    private TextView liveQuote;
+    private boolean liveFetchBusy=false;
+    private String liveSymbol="";
+    private long liveOpenTime=-1L;
     private final DecimalFormat fmt=new DecimalFormat("#,##0.########");
     private final Runnable refreshLoop=new Runnable(){public void run(){loadTickers();handler.postDelayed(this,30000);}};
     private final Runnable autoScanLoop=new Runnable(){public void run(){scanOneHourMarket();handler.postDelayed(this,300000);}};
+    private final Runnable liveChartLoop=new Runnable(){public void run(){
+        if(liveChart==null||!page.equals("TARAMA")||!selected.equals(liveSymbol)||liveFetchBusy)return;
+        liveFetchBusy=true;final String symbol=liveSymbol,frame=interval;
+        worker.execute(()->{try{
+            JSONArray rows=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval="+frame+"&limit=2"));
+            if(rows.length()>0){JSONArray k=rows.getJSONArray(rows.length()-1);long openTime=k.getLong(0);double op=k.getDouble(1),hi=k.getDouble(2),lo=k.getDouble(3),cl=k.getDouble(4),vol=k.getDouble(5);
+                runOnUiThread(()->{if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol)){liveChart.updateLiveCandle(openTime,op,hi,lo,cl,vol);if(liveQuote!=null)liveQuote.setText("● CANLI  "+fmt.format(cl)+" USDT  •  Mum içi fiyat güncelleniyor");}});
+            }
+        }catch(Exception ignored){}finally{liveFetchBusy=false;if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
+    }};
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);}
     private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
@@ -256,6 +271,7 @@ public class MainActivity extends Activity {
     }
     private JSONObject find(String s){for(JSONObject o:tickers)if(s.equals(o.optString("symbol")))return o;return null;}
     private void scanPage(){
+        stopLiveChart();
         TextView back=txt("← EN İYİ 10 COİNE DÖN",11,CYAN,true);back.setPadding(0,dp(4),0,dp(12));back.setOnClickListener(v->{page="SONUÇLAR";render();});content.addView(back);
         TextView wait=txt(selected+" / 1 SAATLİK GRAFİK YÜKLENİYOR…",11,MUTED,false);content.addView(wait);
         worker.execute(()->{try{JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+selected+"&interval=1h&limit=200"));Analysis a=analyze(k);runOnUiThread(()->showAnalysis(a));}catch(Exception e){runOnUiThread(()->wait.setText("Analiz alınamadı: "+e.getMessage()));}});
@@ -366,9 +382,15 @@ public class MainActivity extends Activity {
         return a;
     }
     private class CandleChartView extends View{
-        private final double[] o,h,l,c,v;private final double support,resistance;private final SmartMoneyAnalysis.Result smc;private final List<PatternDetector.Result> patterns;
+        private double[] o,h,l,c,v;private final double support,resistance;private final SmartMoneyAnalysis.Result smc;private final List<PatternDetector.Result> patterns;
         private final Paint p=new Paint(3);
         CandleChartView(double[] o,double[] h,double[] l,double[] c,double[] v,double support,double resistance,SmartMoneyAnalysis.Result smc,List<PatternDetector.Result> patterns){super(MainActivity.this);this.o=o;this.h=h;this.l=l;this.c=c;this.v=v;this.support=support;this.resistance=resistance;this.smc=smc;this.patterns=patterns;setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        void updateLiveCandle(long openTime,double open,double high,double low,double close,double volume){
+            if(c.length==0)return;
+            if(liveOpenTime!=openTime){o=Arrays.copyOf(o,o.length+1);h=Arrays.copyOf(h,h.length+1);l=Arrays.copyOf(l,l.length+1);c=Arrays.copyOf(c,c.length+1);v=Arrays.copyOf(v,v.length+1);int n=c.length-1;o[n]=open;h[n]=high;l[n]=low;c[n]=close;v[n]=volume;liveOpenTime=openTime;}
+            else{int n=c.length-1;o[n]=open;h[n]=high;l[n]=low;c[n]=close;v[n]=volume;}
+            invalidate();
+        }
         @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);float w=getWidth(),height=getHeight();canvas.drawColor(PANEL);
             float left=dp(12),right=w-dp(12),top=dp(18),bottom=height-dp(44),volTop=height-dp(37);int count=Math.min(64,c.length),start=c.length-count;
             double min=Double.MAX_VALUE,max=-Double.MAX_VALUE,maxVol=0;for(int i=start;i<c.length;i++){min=Math.min(min,l[i]);max=Math.max(max,h[i]);maxVol=Math.max(maxVol,v[i]);}
@@ -383,7 +405,7 @@ public class MainActivity extends Activity {
             drawTrendChannel(canvas,left,right,min,max,top,bottom,start,c.length);
             drawPatternLevels(canvas,left,right,min,max,top,bottom);
             drawSmartMoneyZones(canvas,left,right,min,max,top,bottom);
-            p.setColor(MUTED);p.setTextSize(dp(9));canvas.drawText("SON "+count+" KAPANMIŞ MUM  •  HACİM + ANALİZ ÇİZİMLERİ",left,dp(12),p);
+            p.setColor(MUTED);p.setTextSize(dp(9));canvas.drawText("CANLI MUM + "+(count-1)+" ÖNCEKİ MUM  •  HACİM + ANALİZ ÇİZİMLERİ",left,dp(12),p);
             p.setColor(MUTED);p.setTextSize(dp(9));canvas.drawText(fmt.format(c[c.length-1]),left,bottom+dp(14),p);
         }
         private float priceY(double value,double min,double max,float top,float bottom){return bottom-(float)((value-min)/(max-min))*(bottom-top);}
@@ -493,8 +515,10 @@ public class MainActivity extends Activity {
         if(avgLoss==0)return avgGain==0?50:100;
         double rs=avgGain/avgLoss;return 100-(100/(1+rs));
     }
+    private void stopLiveChart(){handler.removeCallbacks(liveChartLoop);liveChart=null;liveQuote=null;liveSymbol="";liveOpenTime=-1L;}
+    private void startLiveChart(){stopLiveChart();liveSymbol=selected;handler.post(liveChartLoop);}
     private void showAnalysis(Analysis a){
-        content.removeAllViews();heading(selected+"  /  "+interval.toUpperCase(Locale.ROOT));
+        stopLiveChart();content.removeAllViews();heading(selected+"  /  "+interval.toUpperCase(Locale.ROOT));
         LinearLayout hero=card();int col=a.verdict.equals("AL")?GREEN:a.verdict.equals("SAT")?RED:CYAN;
         TextView v=txt(a.verdict,28,col,true);v.setGravity(Gravity.CENTER);hero.addView(v);
         TextView sc=txt("Teknik puan: "+a.score+"  •  Başarı olasılığı değildir",10,MUTED,false);sc.setGravity(Gravity.CENTER);hero.addView(sc);
@@ -505,8 +529,11 @@ public class MainActivity extends Activity {
         line(hero,"Hacim / 20 mum ort.",String.format(Locale.US,"%.2fx",a.volRatio),WHITE);content.addView(hero);
         heading("CANLI GRAFİK  •  MUM + HACİM + FORMASYON");
         content.addView(txt("Kesikli çizgiler: trend kanalı ve formasyon seviyesi • Yeşil alan: Order Block • Mavi alan: FVG",9,MUTED,false));
-        CandleChartView chart=new CandleChartView(a.opens,a.highs,a.lows,a.closes,a.volumes,a.support,a.resistance,a.smc,a.patterns);
-        LinearLayout.LayoutParams chartParams=new LinearLayout.LayoutParams(-1,dp(270));chartParams.setMargins(0,0,0,dp(10));content.addView(chart,chartParams);
+        liveQuote=txt("● CANLI VERİ BAĞLANIYOR…",10,GREEN,true);liveQuote.setPadding(dp(2),dp(6),0,dp(6));content.addView(liveQuote);
+        liveChart=new CandleChartView(a.opens,a.highs,a.lows,a.closes,a.volumes,a.support,a.resistance,a.smc,a.patterns);
+        LinearLayout.LayoutParams chartParams=new LinearLayout.LayoutParams(-1,dp(300));chartParams.setMargins(0,0,0,dp(10));content.addView(liveChart,chartParams);
+        content.addView(txt("Son mum anlık güncellenir; teknik göstergeler kapanmış mum üzerinden hesaplanır.",9,MUTED,false));
+        startLiveChart();
         heading("ÇOKLU ZAMAN DİLİMİ");
         LinearLayout mtf=card();TextView mtfText=txt("15m / 1h / 4h / 1d verileri karşılaştırılıyor…",11,MUTED,false);mtf.addView(mtfText);content.addView(mtf);loadMultiTimeframe(mtfText,selected,interval);
         heading("SMART MONEY CONCEPTS");
@@ -601,5 +628,5 @@ public class MainActivity extends Activity {
         content.addView(txt("Hesaplama komisyon, kayma ve ani fiyat boşluklarını içermez. Pozisyon miktarı tek başına güvenli işlem anlamına gelmez.",10,MUTED,false));
     }
     private EditText field(String hint){EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setInputType(8194);return e;}
-    @Override protected void onDestroy(){super.onDestroy();handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);worker.shutdownNow();}
+    @Override protected void onDestroy(){super.onDestroy();handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(liveChartLoop);worker.shutdownNow();}
 }
