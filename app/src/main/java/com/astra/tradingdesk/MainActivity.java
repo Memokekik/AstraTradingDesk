@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
         return Arrays.asList("USDC","FDUSD","TUSD","USDP","BUSD","DAI","USDE","EUR","EURI","UST").contains(base);
     }
     private String get(String path)throws Exception{
-        String lastError="Bağlantı kurulamadı";
+        String lastError="Bağlantı kurulamadı";boolean restricted=false;
         for(String base:API_BASES){
             HttpURLConnection c=null;
             try{
@@ -106,11 +106,12 @@ public class MainActivity extends Activity {
                 if(stream!=null){BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));String line;while((line=reader.readLine())!=null)body.append(line);reader.close();}
                 if(code>=200&&code<300)return body.toString();
                 lastError="HTTP "+code+" ("+base.replace("https://","")+") "+body.toString();
+                if(code==451||body.toString().toLowerCase(Locale.ROOT).contains("restricted location")||body.toString().toLowerCase(Locale.ROOT).contains("ip access"))restricted=true;
                 if(code==418||code==429)Thread.sleep(350);
             }catch(Exception e){lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
             finally{if(c!=null)c.disconnect();}
         }
-        if(lastError.contains("451")||lastError.toLowerCase(Locale.ROOT).contains("restricted location")||lastError.toLowerCase(Locale.ROOT).contains("ip")) {
+        if(restricted) {
             throw new Exception("Binance bu ağın IP/konum erişimini kısıtlıyor. Alternatif Spot veri adresleri de denendi. Başka bir ağda tekrar dene. Ayrıntı: "+lastError);
         }
         throw new Exception("Binance yedek adreslerinin hiçbiri yanıt vermedi. İnternet/DNS/VPN bağlantısını kontrol et. Ayrıntı: "+lastError);
