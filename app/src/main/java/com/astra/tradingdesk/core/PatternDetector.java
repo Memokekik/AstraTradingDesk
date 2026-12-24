@@ -104,7 +104,7 @@ public final class PatternDetector {
     private static double similarity(double diff,double tolerance){return Math.max(0,100.0-diff/Math.max(0.0001,tolerance)*100.0);}
     private static double[] closeFromMid(double[] h,double[] l){double[] c=new double[h.length];for(int i=0;i<c.length;i++)c[i]=(h[i]+l[i])/2;return c;}
     private static void validate(double[] h,double[] l,double[] c,double tol,double swing){
-        if(h==null||l==null||c==null||h.length!=l.length||h.length!=c.length||h.length<20||!Double.isFinite(tol)||tol<=0||tol>5||!Double.isFinite(swing)||swing<=0||swing>20)throw new IllegalArgumentException("Formasyon girdileri geçersiz.");
+        if(h==null||l==null||c==null||h.length!=l.length||h.length!=c.length||h.length<19||!Double.isFinite(tol)||tol<=0||tol>5||!Double.isFinite(swing)||swing<=0||swing>20)throw new IllegalArgumentException("Formasyon girdileri geçersiz.");
         for(int i=0;i<h.length;i++)if(!Double.isFinite(h[i])||!Double.isFinite(l[i])||!Double.isFinite(c[i])||h[i]<=0||l[i]<=0||c[i]<=0||h[i]<l[i]||c[i]>h[i]||c[i]<l[i])throw new IllegalArgumentException("Mum verisi geçersiz.");
     }
 }
