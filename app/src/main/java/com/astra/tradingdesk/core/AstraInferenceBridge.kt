@@ -3,7 +3,11 @@ package com.astra.tradingdesk.core
 import android.content.Context
 import com.arm.aichat.AiChat
 import com.arm.aichat.InferenceEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 /**
  * Small Java-friendly bridge around the official llama.cpp Android binding.
@@ -13,6 +17,12 @@ class AstraInferenceBridge(context: Context) {
     private val engine: InferenceEngine = AiChat.getInferenceEngine(context.applicationContext)
 
     suspend fun loadModel(path: String) {
+        val initial = withTimeout(120_000L) {
+            engine.state.first {
+                it == InferenceEngine.State.Initialized || it is InferenceEngine.State.Error
+            }
+        }
+        if (initial is InferenceEngine.State.Error) throw initial.exception
         engine.loadModel(path)
         engine.setSystemPrompt(
             "Sen ASTRA adlı Türkçe finansal piyasa yardımcı ajanısın. " +
@@ -30,7 +40,14 @@ class AstraInferenceBridge(context: Context) {
         return engine.sendUserPrompt(prompt, maxTokens).toList().joinToString("")
     }
 
-    fun isReady(): Boolean = engine.state.value is InferenceEngine.State.ModelReady
+    fun isReady(): Boolean = engine.state.value == InferenceEngine.State.ModelReady
+
+    fun loadModelBlocking(path: String) {
+        runBlocking(Dispatchers.IO) { loadModel(path) }
+    }
+
+    fun askBlocking(prompt: String, maxTokens: Int): String =
+        runBlocking(Dispatchers.Default) { ask(prompt, maxTokens) }
 
     fun destroy() {
         engine.destroy()
