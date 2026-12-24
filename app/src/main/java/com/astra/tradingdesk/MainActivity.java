@@ -6,6 +6,7 @@ import com.astra.tradingdesk.core.PaperTradingEngine;
 import com.astra.tradingdesk.core.PatternDetector;
 import com.astra.tradingdesk.core.PriceActionAnalysis;
 import com.astra.tradingdesk.core.SmartMoneyAnalysis;
+import com.astra.tradingdesk.core.BacktestEngine;
 
 import android.app.*;
 import android.os.*;
@@ -92,7 +93,7 @@ public class MainActivity extends Activity {
         HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","AstraTradingDesk/1.0");
         int code=c.getResponseCode();InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();BufferedReader r=new BufferedReader(new InputStreamReader(is));StringBuilder s=new StringBuilder();String z;while((z=r.readLine())!=null)s.append(z);r.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code);return s.toString();
     }
-    private void render(){content.removeAllViews();switch(page){case "PİYASA":marketPage();break;case "TARAMA":scanPage();break;case "İZLEME":watchPage();break;case "SİNYAL":signalPage();break;case "RİSK":riskPage();break;case "DEMO":paperPage();break;}}
+    private void render(){content.removeAllViews();switch(page){case "PİYASA":marketPage();break;case "TARAMA":scanPage();break;case "İZLEME":watchPage();break;case "SİNYAL":signalPage();break;case "RİSK":riskPage();break;case "DEMO":paperPage();break;case "BACKTEST":backtestPage();break;}}
     private LinearLayout statTile(String label,String value,int color){
         LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setPadding(dp(12),dp(11),dp(12),dp(11));tile.setBackground(rounded(PANEL,Color.rgb(31,47,68)));
         tile.addView(txt(label,9,MUTED,true));TextView v=txt(value,16,color,true);v.setPadding(0,dp(5),0,0);tile.addView(v);return tile;
@@ -160,6 +161,7 @@ public class MainActivity extends Activity {
         LinearLayout pick=card();String[] frames={"15m","1h","4h","1d"};
         for(String f:frames){Button b=button(f);b.setOnClickListener(v->{interval=f;render();});pick.addView(b);}content.addView(pick);
         Button choose=button("PARİTE SEÇ");choose.setOnClickListener(v->{page="PİYASA";render();});content.addView(choose);
+        Button backtest=button("STRATEJİ BACKTESTİ");backtest.setOnClickListener(v->{page="BACKTEST";render();});content.addView(backtest);
         Button scan=button(scanBusy?"TARAMA DEVAM EDİYOR…":"HACME GÖRE İLK 20 COİNİ TARA");
         scan.setEnabled(!scanBusy);scan.setOnClickListener(v->scanTopCoins());content.addView(scan);
         if(!scanResults.isEmpty()){heading("TARAMA SONUÇLARI");for(String item:scanResults)content.addView(txt(item,12,WHITE,false));}
@@ -266,6 +268,40 @@ public class MainActivity extends Activity {
             final int score=valid==0?0:total;final int count=valid;final String details=String.join("     •     ",rows);
             runOnUiThread(()->{if(!page.equals("TARAMA")||!selected.equals(symbol)||!interval.equals(activeFrame))return;if(count==0){target.setText("Çoklu zaman dilimi verisi alınamadı.");return;}int avg=score/count;String bias=avg>=4?"POZİTİF EĞİLİM":avg<=-4?"NEGATİF EĞİLİM":"KARMA / NÖTR";target.setText(bias+"  •  Ortalama puan "+avg+"\n"+details+"\nNot: Zaman dilimleri aynı yönde değilse sinyal teyidi zayıflar.");});
         });
+    }
+
+    private void backtestPage(){
+        heading("STRATEJİ LABORATUVARI");
+        content.addView(txt("Binance geçmiş mumları üzerinde long-only spot strateji testi. Sinyal kapanışta hesaplanır, emir sonraki mum açılışında varsayılır.",11,MUTED,false));
+        LinearLayout settings=card();
+        settings.addView(txt("Parite: "+selected,13,CYAN,true));
+        LinearLayout frameRow=new LinearLayout(this);
+        for(String frame:new String[]{"15m","1h","4h","1d"}){Button b=button(frame);b.setOnClickListener(v->{interval=frame;render();});frameRow.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
+        settings.addView(frameRow);
+        settings.addView(txt("Başlangıç: 1.000 USDT | Risk: %1 | Stop: %2 | Hedef: 2R\nKomisyon: %0,10 / taraf | Kayma: %0,05 / taraf\nEMA 9/21 kesişimi + RSI filtresi",11,WHITE,false));
+        content.addView(settings);
+        Button run=button("GEÇMİŞ VERİDE TEST ET");content.addView(run);
+        TextView output=txt("Test başlatılmayı bekliyor.",12,MUTED,false);content.addView(output);
+        run.setOnClickListener(v->{run.setEnabled(false);run.setText("TEST ÇALIŞIYOR…");output.setText("Binance geçmiş mumları indiriliyor…");
+            worker.execute(()->{try{
+                JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+selected+"&interval="+interval+"&limit=1000"));
+                int n=k.length();if(n<100)throw new Exception("Yeterli geçmiş mum bulunamadı.");
+                double[] o=new double[n],h=new double[n],l=new double[n],c=new double[n];
+                for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);o[i]=x.getDouble(1);h[i]=x.getDouble(2);l[i]=x.getDouble(3);c[i]=x.getDouble(4);}
+                int[] signals=new int[n];double fast=c[0],slow=c[0];double af=2.0/10,as=2.0/22;
+                for(int i=1;i<n;i++){double pf=fast,ps=slow;fast=c[i]*af+fast*(1-af);slow=c[i]*as+slow*(1-as);double rsi=backtestRsi(c,i,14);
+                    if(pf<=ps&&fast>slow&&rsi>=45&&rsi<=70)signals[i]=1;
+                    else if(pf>=ps&&fast<slow||rsi>78)signals[i]=-1;
+                }
+                BacktestEngine.Result result=BacktestEngine.run(o,h,l,c,signals,1000,1,2,2,0.10,0.05);
+                String report=String.format(Locale.US,"SONUÇ • %s / %s\nBaşlangıç: %.2f USDT\nBitiş: %.2f USDT\nNet getiri: %.2f%%\nİşlem: %d | Kazanan: %d | Kaybeden: %d\nKazanma oranı: %.1f%%\nProfit factor: %s\nMaksimum düşüş: %.2f%%\nKomisyon ve kayma dahil; aynı mumda stop/hedef çakışırsa stop önce varsayılır.",selected,interval,result.initialCapital,result.finalCapital,result.netReturnPercent,result.trades,result.wins,result.losses,result.winRatePercent,Double.isInfinite(result.profitFactor)?"∞":String.format(Locale.US,"%.2f",result.profitFactor),result.maxDrawdownPercent);
+                runOnUiThread(()->{run.setEnabled(true);run.setText("YENİDEN TEST ET");output.setText(report);});
+            }catch(Exception e){runOnUiThread(()->{run.setEnabled(true);run.setText("TEKRAR DENE");output.setText("Backtest başarısız: "+e.getMessage());});}});
+        });
+    }
+    private double backtestRsi(double[] close,int index,int period){
+        if(index<period)return 50;double gain=0,loss=0;for(int i=index-period+1;i<=index;i++){double d=close[i]-close[i-1];if(d>0)gain+=d;else loss-=d;}
+        if(loss==0)return 100;return 100-(100/(1+gain/loss));
     }
     private void showAnalysis(Analysis a){
         content.removeAllViews();heading(selected+"  /  "+interval.toUpperCase(Locale.ROOT));
