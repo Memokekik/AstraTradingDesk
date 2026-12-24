@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
         TextView logo=txt("ASTRA",25,CYAN,true);logo.setLetterSpacing(0.08f);brand.addView(logo);
         TextView sub=txt("TRADING DESK  /  BINANCE SPOT",9,MUTED,true);brand.addView(sub);
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        TextView live=txt("●  LIVE",10,GREEN,true);live.setPadding(dp(11),dp(7),dp(11),dp(7));live.setBackground(rounded(Color.rgb(10,42,43),GREEN));top.addView(live);
+        Button ai=button("✦ ASTRA AI");ai.setTextSize(10);ai.setPadding(dp(8),0,dp(8),0);ai.setOnClickListener(v->startActivity(new android.content.Intent(this,AgentActivity.class)));top.addView(ai); TextView live=txt("●  LIVE",10,GREEN,true);live.setPadding(dp(8),dp(7),dp(8),dp(7));live.setBackground(rounded(Color.rgb(10,42,43),GREEN));top.addView(live);
         root.addView(top);
         status=txt("Binance bağlantısı hazırlanıyor…",10,MUTED,false);status.setPadding(dp(2),dp(4),0,dp(10));root.addView(status);
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);sc.setVerticalScrollBarEnabled(false);content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,0,0,dp(12));sc.addView(content);
