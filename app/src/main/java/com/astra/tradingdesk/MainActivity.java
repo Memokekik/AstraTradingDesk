@@ -2,6 +2,7 @@ package com.astra.tradingdesk;
 
 import com.astra.tradingdesk.core.TechnicalAnalysis;
 import com.astra.tradingdesk.core.RiskCalculator;
+import com.astra.tradingdesk.core.PaperTradingEngine;
 
 import android.app.*;
 import android.os.*;
@@ -27,6 +28,7 @@ public class MainActivity extends Activity {
     private final HashSet<String> watch=new HashSet<>();
     private android.content.SharedPreferences prefs;
     private final ArrayList<String> signals=new ArrayList<>();
+    private final PaperTradingEngine paper=new PaperTradingEngine();
     private LinearLayout root, content, nav;
     private TextView status;
     private String page="PİYASA", interval="1h", selected="BTCUSDT";
@@ -45,7 +47,7 @@ public class MainActivity extends Activity {
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);content=new LinearLayout(this);content.setOrientation(1);sc.addView(content);
         root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         nav=new LinearLayout(this);nav.setOrientation(0);nav.setPadding(0,8,0,4);root.addView(nav);
-        String[] tabs={"PİYASA","TARAMA","İZLEME","SİNYAL","RİSK"};
+        String[] tabs={"PİYASA","TARAMA","İZLEME","SİNYAL","RİSK","DEMO"};
         for(String t:tabs){Button b=button(t);b.setTextSize(9);b.setPadding(4,8,4,8);b.setOnClickListener(v->{page=t;render();});nav.addView(b,new LinearLayout.LayoutParams(0,48,1));}
         render();
     }
@@ -63,14 +65,14 @@ public class MainActivity extends Activity {
             for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);if(o.optString("symbol").endsWith("USDT"))list.add(o);}
             list.sort((x,y)->Double.compare(y.optDouble("quoteVolume"),x.optDouble("quoteVolume")));
             ArrayList<JSONObject> top=new ArrayList<>(list.subList(0,Math.min(500,list.size())));
-            runOnUiThread(()->{tickers.clear();tickers.addAll(top);busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
+            runOnUiThread(()->{tickers.clear();tickers.addAll(top);for(JSONObject item:top){try{paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice"));}catch(Exception ignored){}}busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
         }catch(Exception e){runOnUiThread(()->{busy=false;status.setText("Bağlantı hatası: "+e.getMessage());});}});
     }
     private String get(String path)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","AstraTradingDesk/1.0");
         int code=c.getResponseCode();InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();BufferedReader r=new BufferedReader(new InputStreamReader(is));StringBuilder s=new StringBuilder();String z;while((z=r.readLine())!=null)s.append(z);r.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code);return s.toString();
     }
-    private void render(){content.removeAllViews();switch(page){case "PİYASA":marketPage();break;case "TARAMA":scanPage();break;case "İZLEME":watchPage();break;case "SİNYAL":signalPage();break;case "RİSK":riskPage();break;}}
+    private void render(){content.removeAllViews();switch(page){case "PİYASA":marketPage();break;case "TARAMA":scanPage();break;case "İZLEME":watchPage();break;case "SİNYAL":signalPage();break;case "RİSK":riskPage();break;case "DEMO":paperPage();break;}}
     private void marketPage(){
         heading("PİYASA ÖZETİ");
         LinearLayout stats=card();JSONObject btc=find("BTCUSDT"),eth=find("ETHUSDT");
@@ -128,6 +130,46 @@ public class MainActivity extends Activity {
     }
     private void watchPage(){heading("İZLEME LİSTEM");if(watch.isEmpty()){content.addView(txt("Henüz coin eklenmedi. Piyasa veya analiz ekranından ekleyebilirsin.",12,MUTED,false));return;}for(String s:new ArrayList<>(watch)){JSONObject o=find(s);if(o!=null)content.addView(tickerRow(o));else content.addView(txt(s,13,WHITE,true));}}
     private void signalPage(){heading("SON SİNYALLER");content.addView(txt("Sinyaller yalnızca uygulama açıkken güncellenir. Bildirim izni/arka plan servisi bu sürümde henüz etkin değil.",10,MUTED,false));if(signals.isEmpty())content.addView(txt("Henüz analiz sinyali oluşmadı. Tarama ekranından analiz başlat.",12,MUTED,false));for(String s:signals){LinearLayout c=card();c.addView(txt(s,12,WHITE,true));content.addView(c);}}
+    private void paperPage(){
+        heading("DEMO / SANAL İŞLEM");
+        content.addView(txt("Yalnızca sanal portföy. Binance'e emir gönderilmez; gerçek bakiye kullanılmaz.",10,MUTED,false));
+        LinearLayout form=card();
+        EditText symbol=field("Parite (örn. BTCUSDT)");symbol.setText(selected);
+        EditText qty=field("Miktar (coin)");EditText entry=field("Giriş fiyatı");EditText stop=field("Stop fiyatı");EditText target=field("Kâr hedefi");
+        form.addView(symbol);form.addView(qty);form.addView(entry);form.addView(stop);form.addView(target);
+        Button open=button("SANAL POZİSYON AÇ");form.addView(open);
+        TextView feedback=txt("Örnek: giriş 100, stop 97, hedef 106.",11,CYAN,false);form.addView(feedback);
+        open.setOnClickListener(v->{try{
+            String pair=symbol.getText().toString().trim().toUpperCase(Locale.ROOT);
+            double q=Double.parseDouble(qty.getText().toString()),en=Double.parseDouble(entry.getText().toString());
+            double sl=Double.parseDouble(stop.getText().toString()),tp=Double.parseDouble(target.getText().toString());
+            PaperTradingEngine.Position p=paper.openLong(pair,q,en,sl,tp,0.1);
+            feedback.setText("Demo pozisyon açıldı: "+p.symbol+" • "+fmt.format(p.quantity)+" adet");
+            render();
+        }catch(Exception ex){feedback.setText("Bilgileri kontrol et. Long işlemde stop girişin altında, hedef üstünde olmalı.");}});
+        content.addView(form);
+        heading("SANAL PORTFÖY");
+        line(content,"Gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
+        boolean any=false;
+        for(PaperTradingEngine.Position p:paper.getPositions()){
+            any=true;LinearLayout c=card();
+            c.addView(txt(p.symbol+"  •  "+(p.isClosed()?"KAPALI":"AÇIK"),13,p.isClosed()?MUTED:CYAN,true));
+            line(c,"Giriş / anlık",fmt.format(p.entryPrice)+" / "+fmt.format(p.getMarkPrice()),WHITE);
+            line(c,"Miktar",fmt.format(p.quantity),WHITE);
+            line(c,"Stop / hedef",fmt.format(p.stopPrice)+" / "+fmt.format(p.targetPrice),WHITE);
+            if(p.isClosed())line(c,p.getExitReason()+" net P/L",fmt.format(p.getRealizedPnl())+" USDT",p.getRealizedPnl()>=0?GREEN:RED);
+            else{
+                line(c,"Tahmini net P/L",fmt.format(p.getUnrealizedPnl())+" USDT",p.getUnrealizedPnl()>=0?GREEN:RED);
+                Button close=button("GÜNCEL FİYATTAN KAPAT");
+                close.setOnClickListener(v->{JSONObject t=find(p.symbol);if(t==null){feedback.setText("Güncel fiyat henüz alınmadı.");return;}try{paper.close(p,t.optDouble("lastPrice"));render();}catch(Exception ex){feedback.setText("Pozisyon kapatılamadı.");}});
+                c.addView(close);
+            }
+            content.addView(c);
+        }
+        if(!any)content.addView(txt("Henüz demo pozisyon yok. Yukarıdan sanal işlem açabilirsin.",12,MUTED,false));
+        Button refresh=button("FİYATLARI YENİLE");refresh.setOnClickListener(v->loadTickers());content.addView(refresh);
+    }
+
     private void riskPage(){
         heading("RİSK / POZİSYON HESAPLAYICI");LinearLayout c=card();
         EditText balance=field("Toplam bakiye (USDT)");EditText risk=field("İşlem başına risk (%)");EditText entry=field("Giriş fiyatı");EditText stop=field("Stop fiyatı");
