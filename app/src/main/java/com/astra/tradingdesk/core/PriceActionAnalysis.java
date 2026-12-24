@@ -36,10 +36,10 @@ public final class PriceActionAnalysis {
         int n=close.length, last=n-1;
         double atr=atr(high,low,close,14);
         int from=Math.max(0,n-60);
-        double support=Double.POSITIVE_INFINITY, resistance=Double.NEGATIVE_INFINITY;
+        double support=Double.NEGATIVE_INFINITY, resistance=Double.POSITIVE_INFINITY;
         for(int i=from;i<last;i++) {
-            if(isPivotLow(low,i,2,2)) support=Math.min(support,low[i]);
-            if(isPivotHigh(high,i,2,2)) resistance=Math.max(resistance,high[i]);
+            if(isPivotLow(low,i,2,2)&&low[i]<close[last]) support=Math.max(support,low[i]);
+            if(isPivotHigh(high,i,2,2)&&high[i]>close[last]) resistance=Math.min(resistance,high[i]);
         }
         if(!Double.isFinite(support)) support=min(low,from,last);
         if(!Double.isFinite(resistance)) resistance=max(high,from,last);
