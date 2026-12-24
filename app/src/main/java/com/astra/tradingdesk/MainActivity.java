@@ -5,6 +5,7 @@ import com.astra.tradingdesk.core.RiskCalculator;
 import com.astra.tradingdesk.core.PaperTradingEngine;
 import com.astra.tradingdesk.core.PatternDetector;
 import com.astra.tradingdesk.core.PriceActionAnalysis;
+import com.astra.tradingdesk.core.SmartMoneyAnalysis;
 
 import android.app.*;
 import android.os.*;
@@ -192,7 +193,7 @@ public class MainActivity extends Activity {
         if(row.contains("• SAT •"))return 1;
         return 0;
     }
-    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;double[] opens,highs,lows,closes,volumes;String verdict,reason,pattern,structure,candleSignal,event;int score;}
+    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;double[] opens,highs,lows,closes,volumes;String verdict,reason,pattern,structure,candleSignal,event;SmartMoneyAnalysis.Result smc;int score;}
     private Analysis analyze(JSONArray k)throws Exception{
         // Binance son mum henüz açık olabilir; yalnızca kapanmış mumları kullan.
         int n=k.length()-1;
@@ -206,12 +207,13 @@ public class MainActivity extends Activity {
         PriceActionAnalysis.Result pa=PriceActionAnalysis.analyze(o,high,low,c,vol);
         a.atr=pa.atr;a.support=pa.support;a.resistance=pa.resistance;
         a.structure=pa.structure;a.candleSignal=pa.candleSignal;a.event=pa.event;
+        a.smc=SmartMoneyAnalysis.analyze(o,high,low,c,vol);
         PatternDetector.Result pattern=PatternDetector.detect(high,low,1.5,3.0);
         int patternScore=0;
         a.pattern=pattern==null?"Belirgin çift tepe/dip yok":pattern.name+" • "+pattern.bias+" • benzerlik %"+String.format(Locale.US,"%.2f",pattern.similarityPercent);
         if(pattern!=null)patternScore="NEGATİF".equals(pattern.bias)?-2:2;
-        a.score=r.score+pa.score+patternScore;
-        ArrayList<String> why=new ArrayList<>(r.reasons);why.addAll(pa.reasons);
+        a.score=r.score+pa.score+patternScore+a.smc.score;
+        ArrayList<String> why=new ArrayList<>(r.reasons);why.addAll(pa.reasons);why.addAll(a.smc.reasons);
         if(pattern!=null)why.add(pattern.name+" formasyonu "+pattern.bias+" puan etkisi oluşturdu");
         boolean overbought=r.rsi14>=80;
         boolean overextended=r.lastPrice>r.bollingerUpper;
@@ -269,6 +271,14 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams chartParams=new LinearLayout.LayoutParams(-1,dp(270));chartParams.setMargins(0,0,0,dp(10));content.addView(chart,chartParams);
         heading("ÇOKLU ZAMAN DİLİMİ");
         LinearLayout mtf=card();TextView mtfText=txt("15m / 1h / 4h / 1d verileri karşılaştırılıyor…",11,MUTED,false);mtf.addView(mtfText);content.addView(mtf);loadMultiTimeframe(mtfText,selected,interval);
+        heading("SMART MONEY CONCEPTS");
+        LinearLayout smcCard=card();
+        line(smcCard,"Yapı / kırılım",a.smc.structure,a.smc.score>=0?GREEN:RED);
+        line(smcCard,"Likidite",a.smc.liquidity,CYAN);
+        line(smcCard,"Order block",a.smc.orderBlock,WHITE);
+        line(smcCard,"Fair Value Gap",a.smc.fairValueGap,WHITE);
+        line(smcCard,"SMC puanı",String.format(Locale.US,"%+d",a.smc.score),a.smc.score>0?GREEN:a.smc.score<0?RED:CYAN);
+        content.addView(smcCard);
         heading("PRICE ACTION");
         LinearLayout paCard=card();
         line(paCard,"Piyasa yapısı",a.structure,WHITE);
