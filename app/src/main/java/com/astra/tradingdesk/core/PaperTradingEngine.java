@@ -68,4 +68,34 @@ public final class PaperTradingEngine {
     private static boolean positive(double v){return Double.isFinite(v)&&v>0;}
     public synchronized List<Position> getPositions(){return Collections.unmodifiableList(new ArrayList<>(positions));}
     public synchronized double getRealizedTotal(){return realizedTotal;}
+
+    /** Compact local snapshot for SharedPreferences; no account or exchange credentials are stored. */
+    public synchronized String exportState() {
+        StringBuilder out=new StringBuilder();
+        for(Position p:positions) {
+            if(out.length()>0)out.append("\\n");
+            out.append(p.symbol).append('|').append(p.quantity).append('|').append(p.entryPrice).append('|')
+                    .append(p.stopPrice).append('|').append(p.targetPrice).append('|').append(p.feeRate).append('|')
+                    .append(p.markPrice).append('|').append(p.closed).append('|').append(p.realizedPnl).append('|')
+                    .append(p.exitReason);
+        }
+        return out.toString();
+    }
+
+    public synchronized void restoreState(String snapshot) {
+        positions.clear();realizedTotal=0;
+        if(snapshot==null||snapshot.trim().isEmpty())return;
+        for(String row:snapshot.split("\\n")) {
+            try {
+                String[] v=row.split("\\|",-1);
+                if(v.length!=10)continue;
+                Position p=new Position(v[0],Double.parseDouble(v[1]),Double.parseDouble(v[2]),
+                        Double.parseDouble(v[3]),Double.parseDouble(v[4]),Double.parseDouble(v[5]));
+                p.markPrice=Double.parseDouble(v[6]);p.closed=Boolean.parseBoolean(v[7]);
+                p.realizedPnl=Double.parseDouble(v[8]);p.exitReason=v[9];
+                if(!positive(p.quantity)||!positive(p.entryPrice)||!positive(p.markPrice))continue;
+                positions.add(p);if(p.closed)realizedTotal+=p.realizedPnl;
+            } catch(Exception ignored) { /* Ignore malformed local records, keep valid ones. */ }
+        }
+    }
 }
