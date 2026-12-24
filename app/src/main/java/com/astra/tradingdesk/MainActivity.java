@@ -13,6 +13,7 @@ import android.os.*;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
@@ -95,14 +96,60 @@ public class MainActivity extends Activity {
         int code=c.getResponseCode();InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();BufferedReader r=new BufferedReader(new InputStreamReader(is));StringBuilder s=new StringBuilder();String z;while((z=r.readLine())!=null)s.append(z);r.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code);return s.toString();
     }
     private void render(){content.removeAllViews();switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;default:homePage();break;}}
+    /** Animated IRIS scanner: a stylized eye with rotating red scan rings. */
+    private class IrisScanView extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF oval=new RectF();
+        private boolean scanning=false;
+        private final long started=SystemClock.uptimeMillis();
+        IrisScanView(android.content.Context context){super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        void setScanning(boolean value){scanning=value;invalidate();}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            float cx=getWidth()/2f,cy=getHeight()/2f;
+            float unit=dp(1),base=Math.min(getWidth()*0.31f,getHeight()*0.40f);
+            long elapsed=SystemClock.uptimeMillis()-started;
+            float phase=(elapsed%2400L)/2400f;
+            float pulse=(float)(0.5+0.5*Math.sin(elapsed/420.0));
+            p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(13,8,18));canvas.drawCircle(cx,cy,base*1.30f,p);
+            p.setStyle(Paint.Style.STROKE);
+            for(int i=0;i<4;i++){
+                float wave=(phase+i*0.25f)%1f;
+                float radius=base*(0.72f+wave*0.68f);
+                p.setColor(Color.argb((int)(scanning?170*(1-wave):75*(1-wave)),255,28,55));
+                p.setStrokeWidth((scanning?2.0f:1.1f)*unit);canvas.drawCircle(cx,cy,radius,p);
+            }
+            p.setColor(Color.argb(scanning?220:130,255,35,62));p.setStrokeWidth(2.2f*unit);
+            oval.set(cx-base*1.17f,cy-base*1.17f,cx+base*1.17f,cy+base*1.17f);
+            canvas.drawArc(oval,(elapsed/8f)%360f,scanning?105:65,false,p);
+            canvas.drawArc(oval,(elapsed/8f+180f)%360f,scanning?55:30,false,p);
+            p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(40,8,20));canvas.drawCircle(cx,cy,base*0.63f,p);
+            p.setStyle(Paint.Style.STROKE);p.setColor(Color.rgb(255,54,78));p.setStrokeWidth(2.4f*unit);
+            oval.set(cx-base*0.55f,cy-base*0.29f,cx+base*0.55f,cy+base*0.29f);canvas.drawOval(oval,p);
+            p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(190,12,42));canvas.drawCircle(cx,cy,base*0.25f,p);
+            p.setColor(Color.rgb(12,4,12));canvas.drawCircle(cx,cy,base*0.13f,p);
+            p.setColor(Color.argb((int)(130+100*pulse),255,70,88));canvas.drawCircle(cx-base*0.07f,cy-base*0.08f,base*0.045f,p);
+            if(scanning){
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.5f*unit);p.setColor(Color.argb(150,255,35,60));
+                canvas.drawLine(cx-base*1.45f,cy,cx+base*1.45f,cy,p);
+                canvas.drawLine(cx,cy-base*1.45f,cx,cy+base*1.45f,p);
+            }
+            postInvalidateDelayed(scanning?32:70);
+        }
+    }
+
     private void homePage(){
         LinearLayout intro=card();intro.setPadding(dp(18),dp(18),dp(18),dp(18));
-        intro.addView(txt("PİYASAYI SENİN İÇİN ANALİZ EDEYİM",10,CYAN,true));
-        TextView headline=txt("En güçlü 10\nSpot fırsatını bul.",25,WHITE,true);headline.setPadding(0,dp(10),0,dp(8));intro.addView(headline);
-        intro.addView(txt("Binance USDT pariteleri • 1 saatlik kapanmış mumlar • Teknik analiz + Price Action + SMC + formasyonlar",12,MUTED,false));content.addView(intro);
-        View space=new View(this);content.addView(space,new LinearLayout.LayoutParams(1,dp(18)));
-        Button scan=button(scanBusy?"YAPAY ZEKÂ TARIYOR…":"✦  YAPAY ZEKÂ İLE TARA");scan.setTextSize(16);scan.setTypeface(Typeface.DEFAULT,Typeface.BOLD);scan.setTextColor(BG);scan.setBackground(rounded(CYAN,0));scan.setMinHeight(dp(64));scan.setEnabled(!scanBusy);scan.setOnClickListener(v->scanOneHourMarket());content.addView(scan);
-        TextView hint=txt("Tarama tamamlandığında en uygun 10 coin burada listelenecek. Bir coine dokunarak detaylı grafiğini açabilirsin.",11,MUTED,false);hint.setPadding(dp(4),dp(12),dp(4),dp(18));content.addView(hint);
+        intro.addView(txt("ASTRA YAPAY ZEKÂ ASİSTANI",10,RED,true));
+        TextView headline=txt("Piyasayı IRIS analiz etsin.",24,WHITE,true);headline.setPadding(0,dp(10),0,dp(8));intro.addView(headline);
+        intro.addView(txt("Binance Spot • 1 saatlik kapanmış mumlar • Price Action + SMC + formasyon analizi",12,MUTED,false));content.addView(intro);
+        View space=new View(this);content.addView(space,new LinearLayout.LayoutParams(1,dp(8)));
+        IrisScanView iris=new IrisScanView(this);iris.setScanning(scanBusy);iris.setOnClickListener(v->{if(!scanBusy)scanOneHourMarket();});
+        iris.setContentDescription("IRIS yapay zekâ taramasını başlat");
+        content.addView(iris,new LinearLayout.LayoutParams(-1,dp(238)));
+        TextView irisName=txt("I R I S",18,RED,true);irisName.setGravity(Gravity.CENTER);irisName.setLetterSpacing(0.24f);content.addView(irisName);
+        TextView irisState=txt(scanBusy?"PİYASA TARAMASI SÜRÜYOR":"BAŞLAMAK İÇİN IRIS'E DOKUN",10,MUTED,true);irisState.setGravity(Gravity.CENTER);irisState.setPadding(0,dp(5),0,dp(14));content.addView(irisState);
+        TextView hint=txt("IRIS, en yüksek hacimli 60 USDT paritesini tarar ve en güçlü 10 adayı sıralar.",11,MUTED,false);hint.setGravity(Gravity.CENTER);hint.setPadding(dp(4),0,dp(4),dp(18));content.addView(hint);
         LinearLayout quick=card();line(quick,"Piyasa","Binance Spot",WHITE);line(quick,"Zaman dilimi","1 Saat",CYAN);line(quick,"Tarama evreni","En yüksek hacimli 60 uygun USDT paritesi",WHITE);line(quick,"Emir modu","Sadece analiz • Otomatik emir yok",GREEN);content.addView(quick);
         if(!scanCandidates.isEmpty()){heading("SON TARAMA");for(int i=0;i<Math.min(3,scanCandidates.size());i++)content.addView(candidateRow(scanCandidates.get(i),i+1));TextView more=txt("İlk 10 sonucu görüntüle →",12,CYAN,true);more.setPadding(dp(4),dp(10),0,dp(8));more.setOnClickListener(v->{page="SONUÇLAR";render();});content.addView(more);}
     }
@@ -195,7 +242,7 @@ public class MainActivity extends Activity {
     // Scans the highest-volume USDT spot pairs on CLOSED 1h candles. Runs every five minutes while app is open.
     private void scanOneHourMarket(){
         if(scanBusy)return;
-        scanBusy=true;scanCandidates.clear();scanResults.clear();page="SONUÇLAR";render();
+        scanBusy=true;scanCandidates.clear();scanResults.clear();page="PİYASA";render();
         if(tickers.isEmpty()){
             worker.execute(()->{try{JSONArray a=new JSONArray(get("/api/v3/ticker/24hr"));ArrayList<JSONObject> list=new ArrayList<>();for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String s=o.optString("symbol");if(s.endsWith("USDT")&&!isStablecoinPair(s))list.add(o);}list.sort((x,y)->Double.compare(y.optDouble("quoteVolume"),x.optDouble("quoteVolume")));runOnUiThread(()->{tickers.clear();tickers.addAll(list);scanBusy=false;scanOneHourMarket();});}catch(Exception e){runOnUiThread(()->{scanBusy=false;status.setText("Binance verisi alınamadı: "+e.getMessage());render();});}});
             return;
@@ -214,7 +261,7 @@ public class MainActivity extends Activity {
             }
             Collections.sort(found,(x,y)->{int rankX="AL".equals(x.verdict)?2:"BEKLE".equals(x.verdict)?1:0;int rankY="AL".equals(y.verdict)?2:"BEKLE".equals(y.verdict)?1:0;if(rankX!=rankY)return Integer.compare(rankY,rankX);return Integer.compare(y.score,x.score);});
             ArrayList<ScanCandidate> top=new ArrayList<>(found.subList(0,Math.min(10,found.size())));
-            runOnUiThread(()->{scanCandidates.clear();scanCandidates.addAll(top);scanResults.clear();for(ScanCandidate x:top)scanResults.add(x.symbol+" • "+x.verdict+" • puan "+x.score);scanBusy=false;status.setText("Tarama tamamlandı • "+found.size()+" parite analiz edildi • en iyi 10 sıralandı");render();});
+            runOnUiThread(()->{scanCandidates.clear();scanCandidates.addAll(top);scanResults.clear();for(ScanCandidate x:top)scanResults.add(x.symbol+" • "+x.verdict+" • puan "+x.score);scanBusy=false;page="SONUÇLAR";status.setText("IRIS taramayı tamamladı • "+found.size()+" parite analiz edildi • en iyi 10 sıralandı");render();});
         });
     }
 
