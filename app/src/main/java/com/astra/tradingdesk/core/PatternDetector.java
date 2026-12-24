@@ -80,8 +80,8 @@ public final class PatternDetector {
         int impulseStart=Math.max(from,n-24),conStart=Math.max(impulseStart+5,n-10);
         if(n-conStart>=5){
             double impulse=(close[conStart-1]-close[impulseStart])/close[impulseStart]*100;
-            double rangeHigh=max(high,conStart,n),rangeLow=min(low,conStart,n);
-            double priorHigh=max(high,impulseStart,conStart),priorLow=min(low,impulseStart,conStart);
+            double rangeHigh=rangeMax(high,conStart,n),rangeLow=rangeMin(low,conStart,n);
+            double priorHigh=rangeMax(high,impulseStart,conStart),priorLow=rangeMin(low,impulseStart,conStart);
             double contraction=(rangeHigh-rangeLow)/Math.max(1e-12,priorHigh-priorLow);
             if(Math.abs(impulse)>=4&&contraction<0.75){
                 String bias=impulse>0?"POZİTİF":"NEGATİF";
@@ -99,9 +99,8 @@ public final class PatternDetector {
     private static boolean pivotLow(double[] a,int i){return a[i]<a[i-1]&&a[i]<=a[i+1]&&a[i]<a[i-2]&&a[i]<=a[i+2];}
     private static double min(double[] a,int x,int y){double v=Double.MAX_VALUE;for(int i=x+1;i<y;i++)v=Math.min(v,a[i]);return v==Double.MAX_VALUE?a[x]:v;}
     private static double max(double[] a,int x,int y){double v=-Double.MAX_VALUE;for(int i=x+1;i<y;i++)v=Math.max(v,a[i]);return v==-Double.MAX_VALUE?a[x]:v;}
-    private static double min(double[] a,int from,int to,boolean ignored){return min(a,from,to);}
-    private static double min(double[] a,int from,int to){double v=Double.MAX_VALUE;for(int i=from;i<to;i++)v=Math.min(v,a[i]);return v;}
-    private static double max(double[] a,int from,int to){double v=-Double.MAX_VALUE;for(int i=from;i<to;i++)v=Math.max(v,a[i]);return v;}
+    private static double rangeMin(double[] a,int from,int to){double v=Double.MAX_VALUE;for(int i=from;i<to;i++)v=Math.min(v,a[i]);return v;}
+    private static double rangeMax(double[] a,int from,int to){double v=-Double.MAX_VALUE;for(int i=from;i<to;i++)v=Math.max(v,a[i]);return v;}
     private static double similarity(double diff,double tolerance){return Math.max(0,100.0-diff/Math.max(0.0001,tolerance)*100.0);}
     private static double[] closeFromMid(double[] h,double[] l){double[] c=new double[h.length];for(int i=0;i<c.length;i++)c[i]=(h[i]+l[i])/2;return c;}
     private static void validate(double[] h,double[] l,double[] c,double tol,double swing){
