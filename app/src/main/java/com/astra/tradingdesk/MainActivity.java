@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
     private final Runnable refreshLoop=new Runnable(){public void run(){loadTickers();handler.postDelayed(this,30000);}};
     private final Runnable autoScanLoop=new Runnable(){public void run(){scanOneHourMarket();handler.postDelayed(this,300000);}};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);handler.postDelayed(autoScanLoop,45000);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);}
     private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable rounded(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
     private void buildShell(){
@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
         if(scanBusy)return;
         scanBusy=true;scanCandidates.clear();scanResults.clear();page="SONUÇLAR";render();
         if(tickers.isEmpty()){
-            worker.execute(()->{try{JSONArray a=new JSONArray(get("/api/v3/ticker/24hr"));ArrayList<JSONObject> list=new ArrayList<>();for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String s=o.optString("symbol");if(s.endsWith("USDT")&&!isStablecoinPair(s))list.add(o);}list.sort((x,y)->Double.compare(y.optDouble("quoteVolume"),x.optDouble("quoteVolume")));runOnUiThread(()->{tickers.clear();tickers.addAll(list);scanOneHourMarket();});}catch(Exception e){runOnUiThread(()->{scanBusy=false;status.setText("Binance verisi alınamadı: "+e.getMessage());render();});}});
+            worker.execute(()->{try{JSONArray a=new JSONArray(get("/api/v3/ticker/24hr"));ArrayList<JSONObject> list=new ArrayList<>();for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String s=o.optString("symbol");if(s.endsWith("USDT")&&!isStablecoinPair(s))list.add(o);}list.sort((x,y)->Double.compare(y.optDouble("quoteVolume"),x.optDouble("quoteVolume")));runOnUiThread(()->{tickers.clear();tickers.addAll(list);scanBusy=false;scanOneHourMarket();});}catch(Exception e){runOnUiThread(()->{scanBusy=false;status.setText("Binance verisi alınamadı: "+e.getMessage());render();});}});
             return;
         }
         ArrayList<JSONObject> candidates=new ArrayList<>(tickers.subList(0,Math.min(60,tickers.size())));
