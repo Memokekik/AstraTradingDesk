@@ -11,12 +11,12 @@ import java.io.File;
 
 /** Downloads and tracks the optional offline Turkish GGUF model in app-specific storage. */
 public final class AstraModelManager {
-    public static final String MODEL_NAME = "Qwen3.5-2B.Q4_K_M.gguf";
+    public static final String MODEL_NAME = "qwen2.5-1.5b-instruct-q4_k_m.gguf";
     private static final String MODEL_URL =
-            "https://huggingface.co/Tuguberk/Qwen3.5-2B-Turkish-SFT/resolve/main/Qwen3.5-2B.Q4_K_M.gguf";
+            "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf";
     private static final String PREFS = "astra_local_model";
     private static final String KEY_DOWNLOAD_ID = "download_id";
-    private static final long MIN_FREE_BYTES = 2_200_000_000L;
+    private static final long MIN_FREE_BYTES = 1_700_000_000L;
 
     private final Context context;
     private final DownloadManager manager;
@@ -37,10 +37,10 @@ public final class AstraModelManager {
 
     public AstraModelManager(Context context) {
         this.context = context.getApplicationContext();
-        this.manager = (DownloadManager) this.context.getSystemService(Context.DOWNLOAD_SERVICE);
+        this.manager = (DownloadManager) this.context.getSystemService(Context.DOWNLOAD_SERVICE);\n        removeIncompatibleLegacyModel();
     }
 
-    public long startDownload() {
+    private void removeIncompatibleLegacyModel() {\n        File base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);\n        if (base == null) return;\n        File legacy = new File(new File(base, "ASTRA"), "Qwen3.5-2B.Q4_K_M.gguf");\n        if (legacy.exists()) legacy.delete();\n    }\n\n    public long startDownload() {
         Status current = getStatus();
         if (current.downloaded) return -1L;
         if (current.active) return getSavedId();
@@ -49,12 +49,12 @@ public final class AstraModelManager {
         if (base == null) throw new IllegalStateException("Uygulama depolama alanına erişemiyor.");
         StatFs stat = new StatFs(base.getAbsolutePath());
         if (stat.getAvailableBytes() < MIN_FREE_BYTES) {
-            throw new IllegalStateException("Model için en az 2,2 GB boş alan gerekli.");
+            throw new IllegalStateException("Yeni model için en az 1,7 GB boş alan gerekli.");
         }
 
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(MODEL_URL));
         request.setTitle("ASTRA Türkçe yapay zekâ modeli");
-        request.setDescription("Qwen3.5-2B Türkçe modeli indiriliyor (yaklaşık 1,5 GB).");
+        request.setDescription("Qwen2.5-1.5B çok dilli Türkçe destekli model indiriliyor (yaklaşık 1,12 GB).");
         request.setMimeType("application/octet-stream");
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
         request.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI | DownloadManager.Request.NETWORK_MOBILE);
