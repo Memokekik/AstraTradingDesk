@@ -44,18 +44,29 @@ public class MainActivity extends Activity {
     private final Runnable refreshLoop=new Runnable(){public void run(){loadTickers();handler.postDelayed(this,30000);}};
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);}
+    private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
+    private GradientDrawable rounded(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
     private void buildShell(){
-        root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(16,16,16,8);setContentView(root);
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setOrientation(0);
-        TextView logo=txt("ASTRA",23,CYAN,true);top.addView(logo);
-        TextView sub=txt("  TRADING DESK  /  SPOT",10,MUTED,true);top.addView(sub);root.addView(top);
-        status=txt("Binance bağlantısı hazırlanıyor…",10,MUTED,false);status.setPadding(0,5,0,12);root.addView(status);
-        ScrollView sc=new ScrollView(this);sc.setFillViewport(true);content=new LinearLayout(this);content.setOrientation(1);sc.addView(content);
+        root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(dp(16),dp(8),dp(16),dp(6));setContentView(root);
+        root.setOnApplyWindowInsetsListener((v,insets)->{root.setPadding(dp(16),insets.getSystemWindowInsetTop()+dp(8),dp(16),insets.getSystemWindowInsetBottom()+dp(6));return insets;});
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setOrientation(0);top.setPadding(0,dp(5),0,dp(7));
+        LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);
+        TextView logo=txt("ASTRA",25,CYAN,true);logo.setLetterSpacing(0.08f);brand.addView(logo);
+        TextView sub=txt("TRADING DESK  /  BINANCE SPOT",9,MUTED,true);brand.addView(sub);
+        top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        TextView live=txt("●  LIVE",10,GREEN,true);live.setPadding(dp(11),dp(7),dp(11),dp(7));live.setBackground(rounded(Color.rgb(10,42,43),GREEN));top.addView(live);
+        root.addView(top);
+        status=txt("Binance bağlantısı hazırlanıyor…",10,MUTED,false);status.setPadding(dp(2),dp(4),0,dp(10));root.addView(status);
+        ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);sc.setVerticalScrollBarEnabled(false);content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,0,0,dp(12));sc.addView(content);
         root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-        nav=new LinearLayout(this);nav.setOrientation(0);nav.setPadding(0,8,0,4);root.addView(nav);
+        nav=new LinearLayout(this);nav.setOrientation(0);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(3),dp(5),dp(3),dp(3));nav.setBackground(rounded(PANEL,Color.rgb(31,47,68)));root.addView(nav);
         String[] tabs={"PİYASA","TARAMA","İZLEME","SİNYAL","RİSK","DEMO"};
-        for(String t:tabs){Button b=button(t);b.setTextSize(9);b.setPadding(4,8,4,8);b.setOnClickListener(v->{page=t;render();});nav.addView(b,new LinearLayout.LayoutParams(0,48,1));}
+        for(String t:tabs){TextView b=txt(t,9,t.equals(page)?CYAN:MUTED,true);b.setGravity(Gravity.CENTER);b.setPadding(dp(2),dp(12),dp(2),dp(12));if(t.equals(page))b.setBackground(rounded(Color.rgb(8,48,57),0));b.setOnClickListener(v->{page=t;render();buildNavSelection();});nav.addView(b,new LinearLayout.LayoutParams(0,dp(43),1));}
         render();
+    }
+    private void buildNavSelection(){
+        if(nav==null)return;String[] tabs={"PİYASA","TARAMA","İZLEME","SİNYAL","RİSK","DEMO"};nav.removeAllViews();
+        for(String t:tabs){TextView b=txt(t,9,t.equals(page)?CYAN:MUTED,true);b.setGravity(Gravity.CENTER);b.setPadding(dp(2),dp(12),dp(2),dp(12));if(t.equals(page))b.setBackground(rounded(Color.rgb(8,48,57),0));b.setOnClickListener(v->{page=t;render();buildNavSelection();});nav.addView(b,new LinearLayout.LayoutParams(0,dp(43),1));}
     }
     private TextView txt(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private Button button(String s){Button b=new Button(this);b.setText(s);b.setTextColor(CYAN);b.setAllCaps(false);b.setBackgroundColor(PANEL);return b;}
@@ -92,11 +103,17 @@ public class MainActivity extends Activity {
         Button ref=button("ŞİMDİ YENİLE");ref.setOnClickListener(v->loadTickers());content.addView(ref);
     }
     private LinearLayout tickerRow(JSONObject o){
-        LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(9,13,9,13);
+        LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(10),dp(11),dp(10),dp(11));
         String sym=o.optString("symbol"),base=sym.replace("USDT","");double ch=o.optDouble("priceChangePercent");
-        TextView a=txt(base,13,WHITE,true),b=txt(fmt.format(o.optDouble("lastPrice")),11,WHITE,false),c=txt(String.format(Locale.US,"%+.2f%%",ch),11,ch>=0?GREEN:RED,true);
-        r.addView(a,new LinearLayout.LayoutParams(0,-2,1));r.addView(b,new LinearLayout.LayoutParams(0,-2,1.2f));r.addView(c);
-        r.setOnClickListener(v->{selected=sym;page="TARAMA";render();});return r;
+        LinearLayout identity=new LinearLayout(this);identity.setOrientation(1);
+        TextView a=txt(base,14,WHITE,true);TextView pair=txt("USDT SPOT",9,MUTED,false);identity.addView(a);identity.addView(pair);
+        TextView b=txt(fmt.format(o.optDouble("lastPrice")),12,WHITE,true);b.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        TextView c=txt(String.format(Locale.US,"%+.2f%%",ch),11,ch>=0?GREEN:RED,true);c.setGravity(Gravity.CENTER);
+        c.setPadding(dp(8),dp(6),dp(8),dp(6));c.setBackground(rounded(ch>=0?Color.rgb(8,48,42):Color.rgb(55,22,36),0));
+        r.addView(identity,new LinearLayout.LayoutParams(0,-2,1.0f));r.addView(b,new LinearLayout.LayoutParams(0,-2,1.25f));r.addView(c);
+        View divider=new View(this);divider.setBackgroundColor(Color.rgb(26,37,54));
+        LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.addView(r);wrap.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
+        wrap.setOnClickListener(v->{selected=sym;page="TARAMA";render();buildNavSelection();});return wrap;
     }
     private JSONObject find(String s){for(JSONObject o:tickers)if(s.equals(o.optString("symbol")))return o;return null;}
     private void scanPage(){
