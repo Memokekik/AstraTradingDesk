@@ -1,0 +1,27 @@
+package com.astra.tradingdesk.core;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class PaperTradingEngineTest {
+    @Test public void targetClosesPositionAndIncludesFees() {
+        PaperTradingEngine e=new PaperTradingEngine();
+        PaperTradingEngine.Position p=e.openLong("BTCUSDT",0.01,100000,98000,103000,0.1);
+        assertTrue(e.updatePrice("BTCUSDT",103000).contains(p));
+        assertTrue(p.isClosed());
+        assertEquals("HEDEF",p.getExitReason());
+        assertEquals((3000*0.01)-((100000+103000)*0.01*0.001),p.getRealizedPnl(),0.000001);
+    }
+    @Test public void stopClosesPosition() {
+        PaperTradingEngine e=new PaperTradingEngine();
+        PaperTradingEngine.Position p=e.openLong("ETHUSDT",1,3000,2900,3200,0);
+        e.updatePrice("ETHUSDT",2899);
+        assertTrue(p.isClosed());
+        assertEquals("STOP",p.getExitReason());
+        assertEquals(-101,p.getRealizedPnl(),0.000001);
+    }
+    @Test(expected=IllegalArgumentException.class)
+    public void rejectsInvalidLongRiskLevels() {
+        new PaperTradingEngine().openLong("BTCUSDT",1,100,110,120,0.1);
+    }
+}
