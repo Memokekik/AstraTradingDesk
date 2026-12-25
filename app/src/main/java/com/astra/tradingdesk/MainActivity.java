@@ -132,45 +132,77 @@ public class MainActivity extends Activity {
         throw new Exception("Binance yedek adreslerinin hiçbiri yanıt vermedi. İnternet/DNS/VPN bağlantısını kontrol et. Ayrıntı: "+lastError);
     }
     private void render(){content.removeAllViews();switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;case "PORTFÖY":paperPage();break;case "PERFORMANS":backtestPage();break;case "RİSK":riskPage();break;case "SİNYALLER":signalPage();break;case "PİYASA":default:homePage();break;}}
-    /** Animated IRIS scanner: a stylized eye with rotating red scan rings. */
+    /** Animated cosmic IRIS avatar with a Bitcoin chest emblem. */
     private class IrisScanView extends View {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF oval=new RectF();
+        private final RectF r=new RectF();
         private boolean scanning=false;
         private final long started=SystemClock.uptimeMillis();
         IrisScanView(android.content.Context context){super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
         void setScanning(boolean value){scanning=value;invalidate();}
+        private void fill(Canvas c,int color){p.setStyle(Paint.Style.FILL);p.setColor(color);p.clearShadowLayer();}
+        private void stroke(int color,float width){p.setStyle(Paint.Style.STROKE);p.setColor(color);p.setStrokeWidth(width);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.clearShadowLayer();}
         @Override protected void onDraw(Canvas canvas){
             super.onDraw(canvas);
-            float cx=getWidth()/2f,cy=getHeight()/2f;
-            float unit=dp(1),base=Math.min(getWidth()*0.31f,getHeight()*0.40f);
-            long elapsed=SystemClock.uptimeMillis()-started;
-            float phase=(elapsed%2400L)/2400f;
-            float pulse=(float)(0.5+0.5*Math.sin(elapsed/420.0));
-            p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(13,8,18));canvas.drawCircle(cx,cy,base*1.30f,p);
-            p.setStyle(Paint.Style.STROKE);
-            for(int i=0;i<4;i++){
-                float wave=(phase+i*0.25f)%1f;
-                float radius=base*(0.72f+wave*0.68f);
-                p.setColor(Color.argb((int)(scanning?170*(1-wave):75*(1-wave)),255,28,55));
-                p.setStrokeWidth((scanning?2.0f:1.1f)*unit);canvas.drawCircle(cx,cy,radius,p);
+            float w=getWidth(),h=getHeight(),u=dp(1);
+            float pulse=(float)(0.5+0.5*Math.sin((SystemClock.uptimeMillis()-started)/430.0));
+            float t=(SystemClock.uptimeMillis()-started)/1000f;
+            float cx=w/2f,cy=h/2f;
+            fill(canvas,Color.rgb(10,8,27));canvas.drawCircle(cx,cy,Math.min(w,h)*0.47f,p);
+            stroke(Color.argb(95,145,75,255),1.2f*u);
+            canvas.drawCircle(cx,cy,Math.min(w,h)*0.43f,p);
+            stroke(Color.argb(scanning?170:85,80,210,255),1.0f*u);
+            r.set(cx-h*.39f,cy-h*.39f,cx+h*.39f,cy+h*.39f);canvas.drawArc(r,(t*24)%360,scanning?105:65,false,p);
+            // Star field
+            for(int i=0;i<22;i++){
+                float x=cx+(float)Math.sin(i*12.31)*w*.39f;
+                float y=cy+(float)Math.cos(i*7.17)*h*.39f;
+                fill(canvas,Color.argb(90+(i%4)*35,150,125,255));
+                canvas.drawCircle(x,y,(i%3+1)*.65f*u,p);
             }
-            p.setColor(Color.argb(scanning?220:130,255,35,62));p.setStrokeWidth(2.2f*unit);
-            oval.set(cx-base*1.17f,cy-base*1.17f,cx+base*1.17f,cy+base*1.17f);
-            canvas.drawArc(oval,(elapsed/8f)%360f,scanning?105:65,false,p);
-            canvas.drawArc(oval,(elapsed/8f+180f)%360f,scanning?55:30,false,p);
-            p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(40,8,20));canvas.drawCircle(cx,cy,base*0.63f,p);
-            p.setStyle(Paint.Style.STROKE);p.setColor(Color.rgb(255,54,78));p.setStrokeWidth(2.4f*unit);
-            oval.set(cx-base*0.55f,cy-base*0.29f,cx+base*0.55f,cy+base*0.29f);canvas.drawOval(oval,p);
-            p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(190,12,42));canvas.drawCircle(cx,cy,base*0.25f,p);
-            p.setColor(Color.rgb(12,4,12));canvas.drawCircle(cx,cy,base*0.13f,p);
-            p.setColor(Color.argb((int)(130+100*pulse),255,70,88));canvas.drawCircle(cx-base*0.07f,cy-base*0.08f,base*0.045f,p);
+            canvas.save();
+            canvas.translate(cx,cy);
+            float scale=Math.min(w/230f,h/150f);
+            canvas.scale(scale,scale);
+            // Floating cosmic humanoid silhouette
+            fill(canvas,Color.rgb(13,10,34));
+            p.setShadowLayer(16*u,0,0,Color.argb(145,125,55,255));
+            r.set(-43,-3,43,78);canvas.drawRoundRect(r,25,25,p);
+            p.clearShadowLayer();
+            // shoulders and arms
+            fill(canvas,Color.rgb(18,13,48));
+            r.set(-76,2,-35,51);canvas.drawRoundRect(r,18,18,p);
+            r.set(35,2,76,51);canvas.drawRoundRect(r,18,18,p);
+            r.set(-40,42,40,91);canvas.drawRoundRect(r,17,17,p);
+            // Head / helmet
+            fill(canvas,Color.rgb(16,12,43));
+            p.setShadowLayer(13*u,0,0,Color.argb(170,112,67,255));
+            r.set(-34,-65,34,8);canvas.drawRoundRect(r,28,28,p);
+            p.clearShadowLayer();
+            // Cosmic contour
+            stroke(Color.rgb(159,112,255),2.1f*u);r.set(-34,-65,34,8);canvas.drawRoundRect(r,28,28,p);
+            stroke(Color.argb(210,70,220,255),1.5f*u);
+            canvas.drawLine(-25,-5,-36,40,p);canvas.drawLine(25,-5,36,40,p);
+            // Eyes
+            fill(canvas,Color.rgb(174,111,255));p.setShadowLayer(9*u,0,0,Color.rgb(158,76,255));
+            r.set(-23,-34,-5,-25);canvas.drawRoundRect(r,5,5,p);
+            r.set(5,-34,23,-25);canvas.drawRoundRect(r,5,5,p);p.clearShadowLayer();
+            // Chest plate and Bitcoin mark
+            fill(canvas,Color.rgb(26,18,64));r.set(-24,20,24,59);canvas.drawRoundRect(r,9,9,p);
+            stroke(Color.rgb(91,220,255),1.3f*u);canvas.drawRoundRect(r,9,9,p);
+            p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.create("sans-serif-black",Typeface.BOLD));
+            p.setTextAlign(Paint.Align.CENTER);p.setTextSize(27);p.setColor(Color.rgb(255,190,75));
+            p.setShadowLayer(10*u,0,0,Color.rgb(255,151,40));canvas.drawText("₿",0,49,p);p.clearShadowLayer();
+            // Moving energy veins
+            stroke(Color.argb(110+(int)(100*pulse),190,112,255),1.1f*u);
+            canvas.drawLine(-17,5,-10,15,p);canvas.drawLine(17,5,10,15,p);
+            canvas.restore();
             if(scanning){
-                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.5f*unit);p.setColor(Color.argb(150,255,35,60));
-                canvas.drawLine(cx-base*1.45f,cy,cx+base*1.45f,cy,p);
-                canvas.drawLine(cx,cy-base*1.45f,cx,cy+base*1.45f,p);
+                stroke(Color.argb(150,120,225,255),1.2f*u);
+                float y=cy-h*.35f+(float)((t*38)%(h*.7f));
+                canvas.drawLine(cx-h*.36f,y,cx+h*.36f,y,p);
             }
-            postInvalidateDelayed(scanning?32:70);
+            postInvalidateDelayed(scanning?32:65);
         }
     }
 
