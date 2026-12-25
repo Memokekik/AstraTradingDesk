@@ -100,6 +100,11 @@ public class AgentActivity extends Activity {
     private void submit(){
         String q=input.getText().toString().trim();if(q.isEmpty()||working)return;
         input.setText("");addMessage("SEN",q,true);
+        String normalized=q.toLowerCase(Locale.ROOT);
+        if(normalized.contains("öğrenme")||normalized.contains("ogrenme")||normalized.contains("performans")){
+            addMessage("IRIS / ÖĞRENME",learningJournal.getSummary(),false);
+            return;
+        }
         AstraAgentEngine.Request request=AstraAgentEngine.understand(q);
         switch(request.intent){
             case HELP:
