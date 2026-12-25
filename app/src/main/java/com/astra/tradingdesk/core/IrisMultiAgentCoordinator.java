@@ -1,0 +1,94 @@
+package com.astra.tradingdesk.core;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+/** Local-first multi-agent fan-out. Agents only advise; they cannot submit orders. */
+public final class IrisMultiAgentCoordinator {
+    public interface LocalAgent { String generate(String prompt) throws Exception; }
+    public static final class AgentReply {
+        public final String id, role, text;
+        public final boolean success;
+        AgentReply(String id, String role, String text, boolean success) {
+            this.id=id; this.role=role; this.text=text; this.success=success;
+        }
+    }
+    public static final class Result {
+        public final List<AgentReply> replies;
+        public final String consensus;
+        Result(List<AgentReply> replies, String consensus) {
+            this.replies=Collections.unmodifiableList(replies); this.consensus=consensus;
+        }
+        public String format() {
+            StringBuilder out=new StringBuilder("IRIS ÇOKLU AJAN RAPORU\n");
+            for (AgentReply r:replies) {
+                out.append("\n[").append(r.id).append(" • ").append(r.role).append("] ");
+                out.append(r.success?r.text:"Yanıt alınamadı: "+r.text).append("\n");
+            }
+            out.append("\n").append(consensus);
+            return out.toString();
+        }
+    }
+
+    private final List<IrisAiProvider> providers;
+    private final LocalAgent local;
+    public IrisMultiAgentCoordinator(List<IrisAiProvider> providers, LocalAgent local) {
+        this.providers=new ArrayList<>(providers); this.local=local;
+    }
+
+    public Result analyze(String prompt) {
+        ExecutorService pool=Executors.newFixedThreadPool(Math.max(1, providers.size()+1));
+        ArrayList<Future<AgentReply>> futures=new ArrayList<>();
+        try {
+            if (local!=null) futures.add(pool.submit(() -> {
+                try { return new AgentReply("QWEN-LOCAL","Ana koordinatör",safe(local.generate(prompt)),true); }
+                catch(Exception e) { return new AgentReply("QWEN-LOCAL","Ana koordinatör",message(e),false); }
+            }));
+            for (IrisAiProvider provider:providers) {
+                if (provider==null || !provider.isConfigured()) continue;
+                futures.add(pool.submit(() -> {
+                    try { return new AgentReply(provider.id(),provider.role(),safe(provider.generate(prompt)),true); }
+                    catch(Exception e) { return new AgentReply(provider.id(),provider.role(),message(e),false); }
+                }));
+            }
+            ArrayList<AgentReply> replies=new ArrayList<>();
+            for(Future<AgentReply> f:futures) {
+                try { replies.add(f.get(28,TimeUnit.SECONDS)); }
+                catch(Exception e) { f.cancel(true); replies.add(new AgentReply("AJAN","Zaman aşımı","28 saniye içinde yanıt alınamadı.",false)); }
+            }
+            return new Result(replies,buildConsensus(replies));
+        } finally { pool.shutdownNow(); }
+    }
+
+    private static String safe(String value) {
+        if(value==null || value.trim().isEmpty()) throw new IllegalStateException("Boş yanıt.");
+        String s=value.trim(); return s.length()>5000?s.substring(0,5000)+"…":s;
+    }
+    private static String message(Exception e) {
+        String s=e.getMessage(); if(s==null || s.trim().isEmpty()) s=e.getClass().getSimpleName();
+        return s.length()>350?s.substring(0,350):s;
+    }
+    private static String buildConsensus(List<AgentReply> replies) {
+        int al=0,sat=0,bekle=0,ok=0;
+        for(AgentReply r:replies) if(r.success) {
+            ok++; String s=r.text.toUpperCase(Locale.ROOT);
+            if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*AL\\b.*")) al++;
+            else if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*SAT\\b.*")) sat++;
+            else if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*BEKLE\\b.*")) bekle++;
+        }
+        if(ok==0) return "Uzlaşı: Ajanlardan yanıt alınamadı. Yerel analiz/araç çıktısını kullan.";
+        if(al+sat+bekle==0) return "Uzlaşı: Standart KARAR: AL/SAT/BEKLE etiketi bulunmadı; metinler bağımsız görüş olarak sunuldu, otomatik çoğunluk oyu üretilmedi.";
+        int max=Math.max(al,Math.max(sat,bekle));
+        String vote=max==al?"AL":max==sat?"SAT":"BEKLE";
+        boolean tie=(al==sat&&al==max)||(al==bekle&&al==max)||(sat==bekle&&sat==max);
+        if(tie) return "Uzlaşı: Görüşler eşit/karışık (AL "+al+", SAT "+sat+", BEKLE "+bekle+"). Otomatik karar yok.";
+        return "Ajan oylaması: "+vote+" (AL "+al+", SAT "+sat+", BEKLE "+bekle+"). Bu yalnızca metin etiketlerinin sayımıdır; doğrulanmış olasılık veya işlem emri değildir.";
+    }
+}
