@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private String autoDemoDay="";
     private double autoDemoDayStart=0;
     private String autoDemoStatus="Henüz demo taraması yapılmadı.";
-    private LinearLayout root, content, nav;
+    private LinearLayout root, content, nav, topBar;
     private TextView status;
     private String page="PİYASA", interval="1h", selected="BTCUSDT", marketFilter="TÜMÜ";
     private EditText search;
@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
     private void buildShell(){
         root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(dp(18),dp(8),dp(18),dp(8));setContentView(root);
         root.setOnApplyWindowInsetsListener((v,insets)->{root.setPadding(dp(18),insets.getSystemWindowInsetTop()+dp(8),dp(18),insets.getSystemWindowInsetBottom()+dp(8));return insets;});
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(0,dp(8),0,dp(14));
+        topBar=new LinearLayout(this);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(0,dp(8),0,dp(14));LinearLayout top=topBar;
         LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);
         TextView logo=txt("IRIS",27,Color.rgb(177,116,255),true);logo.setLetterSpacing(0.10f);brand.addView(logo);
         brand.addView(txt("TRADING INTELLIGENCE  /  BINANCE SPOT",9,MUTED,true));
@@ -144,109 +144,169 @@ public class MainActivity extends Activity {
         }
         throw new Exception("Binance yedek adreslerinin hiçbiri yanıt vermedi. İnternet/DNS/VPN bağlantısını kontrol et. Ayrıntı: "+lastError);
     }
-    private void render(){content.removeAllViews();switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;case "PORTFÖY":paperPage();break;case "PERFORMANS":backtestPage();break;case "RİSK":riskPage();break;case "SİNYALLER":signalPage();break;case "PİYASA":default:homePage();break;}}
+    private void render(){content.removeAllViews();if(topBar!=null)topBar.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);if(status!=null)status.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;case "PORTFÖY":paperPage();break;case "PERFORMANS":backtestPage();break;case "RİSK":riskPage();break;case "SİNYALLER":signalPage();break;case "PİYASA":default:homePage();break;}}
     /** Original IRIS cosmic humanoid: starfield skin, angular silver markings and Bitcoin core. */
     private class IrisScanView extends View {
-        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r=new RectF();
-        private boolean scanning=false;
-        private final long started=SystemClock.uptimeMillis();
-        IrisScanView(android.content.Context context){super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
-        void setScanning(boolean value){scanning=value;invalidate();}
-        private void fill(Canvas c,int color){p.setStyle(Paint.Style.FILL);p.setColor(color);p.clearShadowLayer();p.setPathEffect(null);}
-        private void stroke(int color,float width){p.setStyle(Paint.Style.STROKE);p.setColor(color);p.setStrokeWidth(width);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.clearShadowLayer();p.setPathEffect(null);}
-        private void polygon(Canvas c,float... xy){android.graphics.Path path=new android.graphics.Path();path.moveTo(xy[0],xy[1]);for(int i=2;i<xy.length;i+=2)path.lineTo(xy[i],xy[i+1]);path.close();c.drawPath(path,p);}
-        @Override protected void onDraw(Canvas canvas){
-            super.onDraw(canvas);
-            float w=getWidth(),h=getHeight(),u=dp(1);
-            float pulse=(float)(0.5+0.5*Math.sin((SystemClock.uptimeMillis()-started)/430.0));
-            float t=(SystemClock.uptimeMillis()-started)/1000f,cx=w/2f,cy=h/2f;
-            fill(canvas,Color.rgb(4,7,15));canvas.drawCircle(cx,cy,Math.min(w,h)*.47f,p);
-            stroke(Color.argb(75,80,255,190),1.1f*u);canvas.drawCircle(cx,cy,Math.min(w,h)*.43f,p);
-            stroke(Color.argb(scanning?190:90,60,235,210),1.1f*u);
-            r.set(cx-h*.39f,cy-h*.39f,cx+h*.39f,cy+h*.39f);canvas.drawArc(r,(t*24)%360,scanning?110:65,false,p);
-            // Distant stars around the figure
-            for(int i=0;i<34;i++){float x=cx+(float)Math.sin(i*12.31)*w*.40f;float y=cy+(float)Math.cos(i*7.17)*h*.40f;fill(canvas,Color.argb(85+(i%4)*38,190,220,235));canvas.drawCircle(x,y,(i%3+1)*.58f*u,p);}
-            canvas.save();canvas.translate(cx,cy);
-            float scale=Math.min(w/230f,h/155f);canvas.scale(scale,scale);
-            // Dark, athletic silhouette with a subtle green cosmic aura
-            fill(canvas,Color.rgb(3,8,13));p.setShadowLayer(19*u,0,0,Color.argb(125,0,255,145));
-            r.set(-39,-8,39,83);canvas.drawRoundRect(r,18,18,p);p.clearShadowLayer();
-            // Legs and arms: angular anatomy rather than rounded robot cylinders
-            fill(canvas,Color.rgb(5,11,17));
-            polygon(canvas,-34,63,-8,66,-13,116,-27,120,-39,88);
-            polygon(canvas,8,66,34,63,39,88,27,120,13,116);
-            polygon(canvas,-61,-1,-38,-10,-31,35,-43,61,-58,42);
-            polygon(canvas,38,-10,61,-1,58,42,43,61,31,35);
-            // Torso and shoulders
-            fill(canvas,Color.rgb(6,12,18));
-            polygon(canvas,-34,-11,-57,-3,-47,20,-39,15,-31,54,-22,70,22,70,31,54,39,15,47,20,57,-3,34,-11,18,-17,-18,-17);
-            // Silver-white celestial armor markings
-            fill(canvas,Color.rgb(195,213,218));
-            polygon(canvas,-56,0,-43,-7,-38,5,-48,17);
-            polygon(canvas,56,0,43,-7,38,5,48,17);
-            polygon(canvas,-29,42,-22,49,-18,67,-27,62);
-            polygon(canvas,29,42,22,49,18,67,27,62);
-            // Head: sleek faceless alien mask
-            fill(canvas,Color.rgb(4,10,16));p.setShadowLayer(15*u,0,0,Color.argb(145,0,255,150));
-            polygon(canvas,-27,-69,-16,-82,16,-82,27,-69,23,-34,12,-22,-12,-22,-23,-34);p.clearShadowLayer();
-            stroke(Color.rgb(180,205,210),1.5f*u);polygon(canvas,-27,-69,-16,-82,16,-82,27,-69,23,-34,12,-22,-12,-22,-23,-34);
-            // Bright emerald eyes
-            fill(canvas,Color.rgb(80,255,165));p.setShadowLayer(11*u,0,0,Color.rgb(0,255,125));
-            polygon(canvas,-20,-56,-6,-52,-16,-46);
-            polygon(canvas,20,-56,6,-52,16,-46);p.clearShadowLayer();
-            // White star points scattered over head, chest and limbs
-            for(int i=0;i<27;i++){float x=(float)Math.sin(i*19.7)*54f;float y=(float)Math.cos(i*8.3)*70f;fill(canvas,Color.argb(150+(i%3)*35,220,235,238));canvas.drawCircle(x,y,(i%3==0?1.25f:.72f)*u,p);}
-            // Chest reactor with the requested Bitcoin insignia
-            fill(canvas,Color.rgb(8,24,26));p.setShadowLayer(12*u,0,0,Color.argb(165,0,255,145));
-            r.set(-20,7,20,43);canvas.drawRoundRect(r,8,8,p);p.clearShadowLayer();
-            stroke(Color.rgb(91,255,184),1.35f*u);canvas.drawRoundRect(r,8,8,p);
-            p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.create("sans-serif-black",Typeface.BOLD));p.setTextAlign(Paint.Align.CENTER);p.setTextSize(25);p.setColor(Color.rgb(255,190,74));p.setShadowLayer(9*u,0,0,Color.rgb(255,145,35));canvas.drawText("₿",0,34,p);p.clearShadowLayer();
-            // Fine luminous energy seams
-            stroke(Color.argb(100+(int)(110*pulse),95,255,185),1.15f*u);
-            canvas.drawLine(-35,19,-27,31,p);canvas.drawLine(35,19,27,31,p);
-            canvas.restore();
-            if(scanning){stroke(Color.argb(155,90,255,190),1.25f*u);float y=cy-h*.35f+(float)((t*38)%(h*.7f));canvas.drawLine(cx-h*.36f,y,cx+h*.36f,y,p);}
-            postInvalidateDelayed(scanning?32:100);
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final RectF r=new RectF();private boolean scanning=false;private final long started=SystemClock.uptimeMillis();
+        IrisScanView(android.content.Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}void setScanning(boolean v){scanning=v;invalidate();}
+        private void fill(Canvas c,int color){p.setStyle(Paint.Style.FILL);p.setColor(color);p.clearShadowLayer();}
+        private void stroke(int color,float width){p.setStyle(Paint.Style.STROKE);p.setColor(color);p.setStrokeWidth(width);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.clearShadowLayer();}
+        private void poly(Canvas c,float... a){android.graphics.Path path=new android.graphics.Path();path.moveTo(a[0],a[1]);for(int i=2;i<a.length;i+=2)path.lineTo(a[i],a[i+1]);path.close();c.drawPath(path,p);}
+        @Override protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight(),u=dp(1),t=(SystemClock.uptimeMillis()-started)/1000f,pulse=(float)(.5+.5*Math.sin(t*3.2)),cx=w/2,cy=h/2;
+            fill(c,Color.rgb(5,5,19));c.drawRect(0,0,w,h,p);stroke(Color.argb(100,135,65,255),u);r.set(cx-h*.43f,cy-h*.48f,cx+h*.43f,cy+h*.48f);c.drawArc(r,(t*20)%360,scanning?190:90,false,p);
+            for(int i=0;i<24;i++){fill(c,Color.argb(70+(i%4)*35,170,150,255));c.drawCircle((float)(cx+Math.sin(i*12.3)*w*.46),(float)(cy+Math.cos(i*7.1)*h*.45),u*(i%2+0.4f),p);}
+            c.save();c.translate(cx,cy);float s=Math.min(w/220f,h/190f);c.scale(s,s);
+            // Metallic shoulder armour and neck, matching the approved violet android portrait.
+            fill(c,Color.rgb(12,14,31));p.setShadowLayer(12,0,0,Color.argb(150,111,45,255));poly(c,-96,92,-78,50,-45,31,-24,47,24,47,47,31,80,50,98,92);p.clearShadowLayer();
+            fill(c,Color.rgb(32,37,68));poly(c,-87,88,-72,54,-43,39,-28,59,28,59,43,39,72,54,87,88);
+            fill(c,Color.rgb(12,14,30));poly(c,-25,18,-23,54,-35,69,-22,82,22,82,35,69,23,54,25,18);
+            // Helmet shell and circular audio modules.
+            fill(c,Color.rgb(15,17,39));p.setShadowLayer(14,0,0,Color.rgb(115,48,255));r.set(-58,-94,58,43);c.drawRoundRect(r,48,48,p);p.clearShadowLayer();
+            stroke(Color.rgb(175,155,255),2);r.set(-58,-94,58,43);c.drawRoundRect(r,48,48,p);
+            fill(c,Color.rgb(28,25,57));r.set(-86,-51,-42,13);c.drawOval(r,p);r.set(42,-51,86,13);c.drawOval(r,p);
+            stroke(Color.rgb(188,94,255),3);r.set(-80,-45,-48,7);c.drawArc(r,0,360,false,p);r.set(48,-45,80,7);c.drawArc(r,0,360,false,p);
+            // Face plate with a softly lit silver-violet finish.
+            fill(c,Color.rgb(178,184,220));poly(c,-39,-69,-25,-83,22,-83,40,-65,36,-17,25,12,0,27,-25,12,-37,-19);
+            stroke(Color.rgb(230,225,255),1.4f);poly(c,-39,-69,-25,-83,22,-83,40,-65,36,-17,25,12,0,27,-25,12,-37,-19);
+            // Violet eyes and brows.
+            stroke(Color.rgb(65,48,112),4);c.drawLine(-31,-49,-8,-54,p);c.drawLine(8,-54,31,-49,p);
+            fill(c,Color.rgb(182,95,255));p.setShadowLayer(9,0,0,Color.rgb(175,65,255));poly(c,-28,-39,-7,-35,-18,-28);poly(c,28,-39,7,-35,18,-28);p.clearShadowLayer();
+            fill(c,Color.rgb(245,226,255));c.drawCircle(-18,-34,2,p);c.drawCircle(18,-34,2,p);
+            stroke(Color.rgb(108,94,144),1.3f);c.drawLine(0,-28,-4,-5,p);c.drawLine(-12,5,0,9,p);c.drawLine(0,9,12,5,p);
+            // Lotus mark on the forehead, as in the reference image.
+            p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.create("serif",Typeface.BOLD));p.setTextAlign(Paint.Align.CENTER);p.setTextSize(18);p.setColor(Color.rgb(170,80,255));p.setShadowLayer(8,0,0,Color.rgb(160,60,255));c.drawText("✿",0,-62,p);p.clearShadowLayer();
+            stroke(Color.argb(100+(int)(120*pulse),190,105,255),1.2f);c.drawLine(-49,-75,-58,-52,p);c.drawLine(49,-75,58,-52,p);
+            c.restore();if(scanning){stroke(Color.argb(180,195,105,255),1.4f);float y=(t*42)%(h+20)-10;c.drawLine(0,y,w,y,p);}postInvalidateDelayed(scanning?32:90);
         }
     }
 
+    
+
     private void homePage(){
-        // IRIS neon command dashboard: live values are sourced from the existing Binance/paper engines.
-        LinearLayout hero=card();hero.setPadding(dp(16),dp(16),dp(16),dp(16));
-        GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(35,12,78),Color.rgb(12,20,48),Color.rgb(7,12,24)});heroBg.setCornerRadius(dp(20));heroBg.setStroke(dp(1),Color.rgb(116,54,255));hero.setBackground(heroBg);
-        LinearLayout brandRow=new LinearLayout(this);brandRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView mark=txt("✦",30,Color.rgb(190,95,255),true);brandRow.addView(mark);
-        LinearLayout brandText=new LinearLayout(this);brandText.setOrientation(1);brandText.setPadding(dp(9),0,0,0);
-        brandText.addView(txt("IRIS",24,WHITE,true));brandText.addView(txt("AI TRADING ASSISTANT",9,CYAN,true));brandRow.addView(brandText,new LinearLayout.LayoutParams(0,-2,1));
-        brandRow.addView(txt("● CANLI",10,GREEN,true));hero.addView(brandRow);
-        TextView slogan=txt("Piyasayı takip etme, piyasayı anla.",17,WHITE,true);slogan.setPadding(0,dp(18),0,dp(5));hero.addView(slogan);
-        hero.addView(txt("Binance Spot  •  Gerçek zamanlı piyasa verisi  •  Demo işlem modu",10,MUTED,false));
-        IrisScanView iris=new IrisScanView(this);iris.setScanning(scanBusy);LinearLayout.LayoutParams irisP=new LinearLayout.LayoutParams(-1,dp(150));irisP.topMargin=dp(8);hero.addView(iris,irisP);
-        TextView assistant=txt(scanBusy?"PİYASA ANALİZ EDİLİYOR":"IRIS ANALİZ İÇİN HAZIR",10,CYAN,true);assistant.setGravity(Gravity.CENTER);hero.addView(assistant);
-        Button start=button("✦  YAPAY ZEKÂ ANALİZİ BAŞLAT");start.setTextColor(WHITE);start.setBackground(rounded(Color.rgb(74,24,160),Color.rgb(174,87,255)));LinearLayout.LayoutParams startP=new LinearLayout.LayoutParams(-1,dp(50));startP.topMargin=dp(12);hero.addView(start,startP);start.setOnClickListener(v->{if(!scanBusy)scanOneHourMarket();});
-        content.addView(hero);
-        heading("PİYASA ÖZETİ");
-        JSONObject btc=find("BTCUSDT"),eth=find("ETHUSDT");
-        LinearLayout prices=new LinearLayout(this);prices.setOrientation(0);
-        LinearLayout b=statTile("BITCOIN / USDT",btc==null?"—":fmt.format(btc.optDouble("lastPrice")),CYAN);
-        LinearLayout e=statTile("ETHEREUM / USDT",eth==null?"—":fmt.format(eth.optDouble("lastPrice")),CYAN);
-        prices.addView(b,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,-2,1);ep.setMargins(dp(8),0,0,0);prices.addView(e,ep);content.addView(prices);
-        heading("PİYASA TARAMASI");
-        LinearLayout scan=card();line(scan,"Tarama evreni","60 yüksek hacimli USDT paritesi",WHITE);line(scan,"Zaman dilimi","1 saatlik kapanmış mum",CYAN);line(scan,"Sıralama","En güçlü 10 aday",GREEN);
-        Button see=button("TARAMA SONUÇLARINI AÇ  →");scan.addView(see);see.setOnClickListener(v->{page="SONUÇLAR";render();});content.addView(scan);
-        if(!scanCandidates.isEmpty()){for(int i=0;i<Math.min(3,scanCandidates.size());i++)content.addView(candidateRow(scanCandidates.get(i),i+1));}
-        heading("PORTFÖY VE DEMO İŞLEMLER");
-        LinearLayout portfolio=card();line(portfolio,"Demo gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
-        line(portfolio,"İşlem modu","SANAL • Gerçek emir gönderilmez",CYAN);
-        Button paperButton=button("DEMO PORTFÖYÜNÜ AÇ  →");portfolio.addView(paperButton);paperButton.setOnClickListener(v->{page="PORTFÖY";render();});content.addView(portfolio);
-        heading("IRIS ANALİZ ARAÇLARI");
-        LinearLayout tools=card();
-        String[][] actions={{"Grafikler ve teknik analiz","TARAMA"},{"Performans / geriye dönük test","PERFORMANS"},{"Stratejiler ve risk hesaplama","RİSK"},{"Son sinyaller ve bildirimler","SİNYALLER"},{"IRIS ile sesli sohbet","AJAN"}};
-        for(String[] action:actions){TextView item=txt("✧  "+action[0]+"   →",12,WHITE,true);item.setPadding(dp(4),dp(12),dp(4),dp(12));tools.addView(item);View divider=new View(this);divider.setBackgroundColor(Color.rgb(37,48,76));tools.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));item.setOnClickListener(v->{if(action[1].equals("AJAN"))startActivity(new android.content.Intent(this,AgentActivity.class));else if(action[1].equals("RİSK")){page="RİSK";render();}else if(action[1].equals("SİNYALLER")){page="SİNYALLER";render();}else if(action[1].equals("PERFORMANS")){page="PERFORMANS";render();}else{page="TARAMA";render();}});}
-        content.addView(tools);
-        TextView disclaimer=txt("IRIS puanları teknik değerlendirmedir; başarı olasılığı veya getiri garantisi değildir.",9,MUTED,false);disclaimer.setPadding(dp(4),dp(12),dp(4),0);content.addView(disclaimer);
+        int screenDp=(int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
+        boolean wide=screenDp>=700;
+        if(wide){
+            LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setGravity(Gravity.TOP);
+            LinearLayout side=dashboardSidebar();
+            row.addView(side,new LinearLayout.LayoutParams(dp(176),-1));
+            LinearLayout center=dashboardCenter(true);
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1f);cp.setMargins(dp(8),0,dp(8),0);row.addView(center,cp);
+            LinearLayout right=dashboardRight();
+            row.addView(right,new LinearLayout.LayoutParams(dp(224),-2));
+            content.addView(row);
+        }else{
+            LinearLayout brand=new LinearLayout(this);brand.setGravity(Gravity.CENTER_VERTICAL);brand.setPadding(dp(4),dp(4),dp(4),dp(10));
+            TextView logo=txt("✿  IRIS",25,Color.rgb(190,125,255),true);brand.addView(logo,new LinearLayout.LayoutParams(0,-2,1));
+            TextView live=txt("● SİSTEM AKTİF",9,GREEN,true);brand.addView(live);content.addView(brand);
+            HorizontalScrollView navScroll=new HorizontalScrollView(this);navScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout navRow=new LinearLayout(this);navRow.setOrientation(0);
+            String[][] items={{"⌂ Ana Panel","PİYASA"},{"⌕ Tarama","SONUÇLAR"},{"▥ Grafik","TARAMA"},{"◉ Demo","PORTFÖY"},{"▣ Portföy","PORTFÖY"},{"◷ Geçmiş","PERFORMANS"},{"⚙ Ayarlar","RİSK"},{"ⓘ Hakkında","SİNYALLER"}};
+            for(String[] item:items){TextView chip=txt(item[0],10,item[1].equals("PİYASA")?WHITE:MUTED,true);chip.setPadding(dp(11),dp(10),dp(11),dp(10));chip.setBackground(rounded(item[1].equals("PİYASA")?Color.rgb(66,25,140):PANEL,item[1].equals("PİYASA")?Color.rgb(160,90,255):0));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(0,0,dp(6),0);navRow.addView(chip,p);chip.setOnClickListener(v->{page=item[1];render();});}
+            navScroll.addView(navRow);content.addView(navScroll);
+            content.addView(dashboardCenter(false));
+            content.addView(dashboardRight());
+        }
+        content.addView(dashboardFooter());
     }
+
+    private LinearLayout dashboardSidebar(){
+        LinearLayout side=card();side.setPadding(dp(12),dp(14),dp(12),dp(12));
+        TextView lotus=txt("✿",54,Color.rgb(174,83,255),true);lotus.setGravity(Gravity.CENTER);side.addView(lotus);
+        TextView logo=txt("IRIS",30,WHITE,true);logo.setGravity(Gravity.CENTER);side.addView(logo);
+        TextView sub=txt("Akıllı Trading Asistanı",10,MUTED,true);sub.setGravity(Gravity.CENTER);side.addView(sub);
+        TextView slogan=txt("“Analiz Et • Keşfet • İşlem Yap”",9,MUTED,false);slogan.setGravity(Gravity.CENTER);slogan.setPadding(0,dp(12),0,dp(14));side.addView(slogan);
+        String[][] items={{"⌂","Ana Panel","PİYASA"},{"⌕","Tarama Motoru","SONUÇLAR"},{"▥","Grafik Analiz","TARAMA"},{"◉","Demo Trader","PORTFÖY"},{"▣","Portföy","PORTFÖY"},{"◷","Geçmiş İşlemler","PERFORMANS"},{"⚙","Ayarlar","RİSK"},{"ⓘ","Hakkında","SİNYALLER"}};
+        for(String[] item:items){
+            LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(7),dp(11),dp(5),dp(11));
+            boolean active=page.equals(item[2]);r.setBackground(rounded(active?Color.rgb(58,20,128):Color.TRANSPARENT,active?Color.rgb(153,82,255):0));
+            TextView icon=txt(item[0],18,active?Color.rgb(205,160,255):MUTED,true);r.addView(icon);
+            TextView label=txt(item[1],10,active?WHITE:MUTED,true);label.setPadding(dp(8),0,0,0);r.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+            side.addView(r);r.setOnClickListener(v->{page=item[2];render();});
+        }
+        View spacer=new View(this);side.addView(spacer,new LinearLayout.LayoutParams(1,dp(12)));
+        TextView version=txt("∞",35,Color.rgb(185,89,255),true);version.setGravity(Gravity.CENTER);side.addView(version);
+        TextView footer=txt("IRIS v2.0.0\nBy ASTRA Team\nDaha Akıllı Bir Yarın İçin...",9,MUTED,false);footer.setGravity(Gravity.CENTER);side.addView(footer);
+        return side;
+    }
+
+    private LinearLayout dashboardCenter(boolean wide){
+        LinearLayout center=new LinearLayout(this);center.setOrientation(1);
+        LinearLayout hero=card();hero.setPadding(dp(12),dp(10),dp(12),dp(10));
+        GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(25,12,60),Color.rgb(10,15,36),Color.rgb(7,12,24)});heroBg.setCornerRadius(dp(16));heroBg.setStroke(dp(1),Color.rgb(103,55,190));hero.setBackground(heroBg);
+        LinearLayout heroRow=new LinearLayout(this);heroRow.setGravity(Gravity.CENTER_VERTICAL);
+        IrisScanView avatar=new IrisScanView(this);LinearLayout.LayoutParams avp=new LinearLayout.LayoutParams(wide?dp(132):dp(148),wide?dp(142):dp(158));heroRow.addView(avatar,avp);
+        LinearLayout identity=new LinearLayout(this);identity.setOrientation(1);identity.setPadding(dp(10),0,0,0);
+        identity.addView(txt("IRIS",wide?30:34,WHITE,true));
+        identity.addView(txt("Yapay Zekâ Destekli\nProfesyonel Trading Asistanı",wide?12:14,MUTED,true));
+        TextView state=txt("● Sistem Aktif",10,GREEN,true);state.setPadding(0,dp(8),0,0);identity.addView(state);
+        identity.addView(txt("Son tarama: "+(scanCandidates.isEmpty()?"Henüz yapılmadı":"Tamamlandı"),9,MUTED,false));
+        heroRow.addView(identity,new LinearLayout.LayoutParams(0,-2,1));hero.addView(heroRow);
+        TextView greeting=txt("Merhaba! Piyasa verilerini analiz etmeye hazırım.",10,Color.rgb(205,180,255),false);greeting.setPadding(dp(4),dp(5),0,dp(6));hero.addView(greeting);
+        Button scan=button("✦  YAPAY ZEKÂ ANALİZİNİ BAŞLAT");scan.setTextColor(WHITE);scan.setBackground(rounded(Color.rgb(91,31,180),Color.rgb(178,100,255)));hero.addView(scan);scan.setOnClickListener(v->{if(!scanBusy)scanOneHourMarket();});
+        center.addView(hero);
+        PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),1000.0);
+        double equity=1000.0+paper.getRealizedTotal();for(PaperTradingEngine.Position p:paper.getPositions())if(!p.isClosed())equity+=p.getUnrealizedPnl();
+        LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(7),0,dp(7));
+        String[][] metric={{"Toplam Bakiye",fmt.format(equity)+" USDT",CYAN+""},{"Günlük Kâr/Zarar",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN+"":RED+""},{"Başarı Oranı",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent),Color.rgb(190,100,255)+""},{"Maks. Düşüş",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.maxDrawdownPercent),stats.maxDrawdownPercent>5?RED+"":CYAN+""}};
+        for(int i=0;i<metric.length;i++){int color=i==0?CYAN:(i==1?(paper.getRealizedTotal()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)mp.setMargins(dp(5),0,0,0);metrics.addView(tile,mp);}
+        center.addView(metrics);
+        LinearLayout scanPanel=card();
+        LinearLayout scanHead=new LinearLayout(this);scanHead.setGravity(Gravity.CENTER_VERTICAL);scanHead.addView(txt("⌕  Akıllı Tarama Sonuçları",wide?13:15,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));scanHead.addView(txt("1s Zaman Dilimi",9,CYAN,true));scanPanel.addView(scanHead);
+        scanPanel.addView(txt("En iyi 10 aday • 1 saatlik kapanmış mumlar • puanlar olasılık değildir",8,MUTED,false));
+        if(scanCandidates.isEmpty())scanPanel.addView(txt("Henüz sonuç yok. Yapay zekâ analizini başlat.",10,MUTED,false));
+        else for(int i=0;i<Math.min(5,scanCandidates.size());i++){ScanCandidate c=scanCandidates.get(i);LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(7),0,dp(7));r.addView(txt(String.valueOf(i+1),10,MUTED,true));TextView symbol=txt(c.symbol.replace("USDT",""),11,WHITE,true);symbol.setPadding(dp(8),0,0,0);r.addView(symbol,new LinearLayout.LayoutParams(0,-2,1));r.addView(txt(String.valueOf(c.score)+" puan",9,CYAN,true));TextView verdict=txt(c.verdict,9,c.verdict.equals("AL")?GREEN:(c.verdict.equals("SAT")?RED:Color.rgb(90,170,255)),true);verdict.setPadding(dp(7),dp(4),dp(7),dp(4));verdict.setBackground(rounded(PANEL,0));r.addView(verdict);scanPanel.addView(r);View line=new View(this);line.setBackgroundColor(Color.rgb(37,43,70));scanPanel.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));}
+        Button all=button("TÜM FIRSATLARI GÖR  →");scanPanel.addView(all);all.setOnClickListener(v->{page="SONUÇLAR";render();});center.addView(scanPanel);
+        LinearLayout demo=card();LinearLayout demoHead=new LinearLayout(this);demoHead.setGravity(Gravity.CENTER_VERTICAL);demoHead.addView(txt("✧  IRIS Demo Trader",13,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));TextView active=txt(autoDemoEnabled?"● AKTİF":"● DURDURULDU",9,autoDemoEnabled?GREEN:MUTED,true);demoHead.addView(active);demo.addView(demoHead);
+        demo.addView(txt("Otonom işlem modu piyasayı tarar ve yalnızca sanal portföyde işlem yapar.",9,MUTED,false));
+        LinearLayout statsRow=new LinearLayout(this);statsRow.setGravity(Gravity.CENTER_VERTICAL);
+        String[][] demoStats={{"Toplam İşlem",String.valueOf(stats.closedTrades)},{"Kazanan",String.valueOf(stats.wins)},{"Kaybeden",String.valueOf(stats.losses)},{"Başarı Oranı",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent)}};
+        for(int i=0;i<demoStats.length;i++){LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setPadding(dp(5),dp(8),dp(5),dp(8));tile.addView(txt(demoStats[i][0],8,MUTED,false));tile.addView(txt(demoStats[i][1],13,i==1?GREEN:(i==2?RED:WHITE),true));statsRow.addView(tile,new LinearLayout.LayoutParams(0,-2,1));}
+        demo.addView(statsRow);
+        Button toggle=button(autoDemoEnabled?"Ⅱ  DEMO TRADER'I DURDUR":"▶  DEMO TRADER'I BAŞLAT");toggle.setTextColor(WHITE);toggle.setBackground(rounded(Color.rgb(83,26,174),Color.rgb(172,91,255)));demo.addView(toggle);toggle.setOnClickListener(v->toggleAutoDemo());
+        demo.addView(txt("Sanal bakiye 1.000 USDT • işlem başına %1 risk • günlük %3 zarar limiti • gerçek emir gönderimi kapalı.",8,MUTED,false));
+        center.addView(demo);
+        return center;
+    }
+
+    private LinearLayout dashboardRight(){
+        LinearLayout right=new LinearLayout(this);right.setOrientation(1);
+        PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),1000.0);
+        LinearLayout performance=card();performance.addView(txt("▥  Portföy Performansı",13,WHITE,true));
+        LinearLayout periods=new LinearLayout(this);periods.setGravity(Gravity.CENTER);for(String period:new String[]{"1G","1H","1A","1Y"}){TextView t=txt(period,9,period.equals("1H")?WHITE:MUTED,true);t.setGravity(Gravity.CENTER);t.setPadding(dp(8),dp(7),dp(8),dp(7));if(period.equals("1H"))t.setBackground(rounded(Color.rgb(68,24,140),Color.rgb(145,75,255)));periods.addView(t,new LinearLayout.LayoutParams(0,-2,1));}performance.addView(periods);
+        IrisPerformanceView graph=new IrisPerformanceView(this);performance.addView(graph,new LinearLayout.LayoutParams(-1,dp(108)));
+        performance.addView(txt(String.format(Locale.US,"%+.2f USDT",paper.getRealizedTotal()),19,paper.getRealizedTotal()>=0?GREEN:RED,true));
+        performance.addView(txt("Gerçekleşen net demo P/L",8,MUTED,false));
+        performance.addView(txt("Başarı: "+(stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent))+"  •  Kâr faktörü: "+(Double.isInfinite(stats.profitFactor)?"∞":String.format(Locale.US,"%.2f",stats.profitFactor)),8,MUTED,false));
+        right.addView(performance);
+        LinearLayout active=card();LinearLayout ah=new LinearLayout(this);ah.setGravity(Gravity.CENTER_VERTICAL);ah.addView(txt("●  Aktif İşlemler (Demo)",12,WHITE,true));active.addView(ah);
+        int openCount=0;for(PaperTradingEngine.Position p:paper.getPositions())if(!p.isClosed()){openCount++;LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(0,dp(7),0,dp(7));row.addView(txt(p.symbol+"  •  LONG",10,GREEN,true));row.addView(txt("Giriş: "+fmt.format(p.entryPrice)+"  |  Güncel: "+fmt.format(p.getMarkPrice()),8,MUTED,false));row.addView(txt("K/Z: "+String.format(Locale.US,"%+.2f USDT",p.getUnrealizedPnl()),9,p.getUnrealizedPnl()>=0?GREEN:RED,true));active.addView(row);}}
+        if(openCount==0)active.addView(txt("Açık demo işlemi bulunmuyor.",9,MUTED,false));
+        Button see=button("TÜMÜNÜ GÖR  ›");active.addView(see);see.setOnClickListener(v->{page="PORTFÖY";render();});right.addView(active);
+        LinearLayout history=card();LinearLayout hh=new LinearLayout(this);hh.setGravity(Gravity.CENTER_VERTICAL);hh.addView(txt("▥  Son İşlem Geçmişi",12,WHITE,true));history.addView(hh);
+        ArrayList<PaperTradingEngine.Position> closed=new ArrayList<>();for(PaperTradingEngine.Position p:paper.getPositions())if(p.isClosed())closed.add(p);Collections.sort(closed,(a,b)->Long.compare(b.getClosedSequence(),a.getClosedSequence()));
+        if(closed.isEmpty())history.addView(txt("Henüz kapanmış demo işlem yok.",9,MUTED,false));
+        else for(int i=0;i<Math.min(5,closed.size());i++){PaperTradingEngine.Position p=closed.get(i);history.addView(txt((p.getRealizedPnl()>=0?"↑ ":"↓ ")+p.symbol+"    "+String.format(Locale.US,"%+.2f USDT",p.getRealizedPnl()),9,p.getRealizedPnl()>=0?GREEN:RED,true));}
+        Button allHistory=button("TÜM GEÇMİŞ  ›");history.addView(allHistory);allHistory.setOnClickListener(v->{page="PORTFÖY";render();});right.addView(history);
+        return right;
+    }
+
+    private LinearLayout dashboardFooter(){
+        LinearLayout footer=card();footer.setOrientation(0);footer.setGravity(Gravity.CENTER_VERTICAL);footer.setPadding(dp(10),dp(9),dp(10),dp(9));
+        String[][] items={{"♢","Güvenli Risk\nYönetimi"},{"✧","Gelişmiş AI\nAnalizi"},{"ϟ","Otonom Demo\nTrader"},{"▥","Detaylı\nRaporlama"},{"➤","Sürekli\nÖğrenme"}};
+        for(String[] item:items){LinearLayout unit=new LinearLayout(this);unit.setGravity(Gravity.CENTER_VERTICAL);TextView icon=txt(item[0],18,Color.rgb(180,100,255),true);unit.addView(icon);TextView label=txt(item[1],8,MUTED,true);label.setPadding(dp(4),0,dp(5),0);unit.addView(label);footer.addView(unit,new LinearLayout.LayoutParams(0,-2,1));}
+        return footer;
+    }
+
+    private class IrisPerformanceView extends View{
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        IrisPerformanceView(android.content.Context c){super(c);}
+        @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight();paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));paint.setColor(Color.rgb(37,52,75));for(int i=1;i<4;i++)canvas.drawLine(0,h*i/4,w,h*i/4,paint);
+            ArrayList<PaperTradingEngine.Position> done=new ArrayList<>();for(PaperTradingEngine.Position p:paper.getPositions())if(p.isClosed())done.add(p);Collections.sort(done,(a,b)->Long.compare(a.getClosedSequence(),b.getClosedSequence()));
+            paint.setColor(Color.rgb(0,235,170));paint.setStrokeWidth(dp(2));paint.setStyle(Paint.Style.STROKE);android.graphics.Path path=new android.graphics.Path();double equity=0;int count=Math.max(2,done.size());for(int i=0;i<count;i++){if(i<done.size())equity+=done.get(i).getRealizedPnl();float x=done.size()<=1?w/2:(float)i*w/(done.size()-1);float y=(float)(h*.75-equity/Math.max(20,Math.abs(paper.getRealizedTotal())+30)*h*.55);y=Math.max(dp(5),Math.min(h-dp(5),y));if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}canvas.drawPath(path,paint);
+        }
+    }
+
+    
     private class ScanCandidate{String symbol,verdict,pattern,reason;double price,change,volumeRatio,rsi;int score;Analysis analysis;}
     private LinearLayout candidateRow(ScanCandidate item,int rank){
         LinearLayout card=card();card.setOrientation(0);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(dp(12),dp(12),dp(12),dp(12));
