@@ -24,7 +24,6 @@ import com.astra.tradingdesk.core.SmartMoneyAnalysis;
 import com.astra.tradingdesk.core.PatternDetector;
 import com.astra.tradingdesk.core.AstraModelManager;
 import com.astra.tradingdesk.core.AstraInferenceBridge;
-import com.astra.tradingdesk.core.IrisCloudAiClient;
 import com.astra.tradingdesk.core.IrisLearningJournal;
 import com.astra.tradingdesk.core.IrisPaperTradingBook;
 import java.io.BufferedReader;
@@ -52,7 +51,6 @@ public class AgentActivity extends Activity {
     private static final int AUDIO_PERMISSION=7402;
     private boolean working=false;
     private AstraModelManager modelManager;
-    private IrisCloudAiClient cloudAi;
     private AstraInferenceBridge inferenceBridge;
     private IrisLearningJournal learningJournal;
     private IrisPaperTradingBook paperTradingBook;
@@ -61,18 +59,15 @@ public class AgentActivity extends Activity {
     private String modelError=null;
     private TextView modelStatus;
     private Button modelButton;
-    private Button cloudButton;
     private final Runnable modelRefresh = new Runnable() { public void run() { refreshModelStatus(); main.postDelayed(this, 1000); } };
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
-        cloudAi=new IrisCloudAiClient(this);
         LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(8)); root.setBackgroundColor(BG); setContentView(root);
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=text("IRIS AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        cloudButton=new Button(this);cloudButton.setText(cloudAi.isConfigured()?"GPT ●":"GPT +");cloudButton.setTextSize(10);cloudButton.setAllCaps(false);cloudButton.setTextColor(CYAN);cloudButton.setBackground(shape(PANEL,Color.rgb(48,91,112)));header.addView(cloudButton);cloudButton.setOnClickListener(v->showCloudSettings());
-        TextView mode=text("HİBRİT AI",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
+        TextView mode=text("YEREL AI • ÜCRETSİZ",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
         TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
         modelManager=new AstraModelManager(this);
@@ -84,7 +79,7 @@ public class AgentActivity extends Activity {
         TextView modelTitle=text("TÜRKÇE YEREL DİL MODELİ",11,CYAN,true); modelTop.addView(modelTitle,new LinearLayout.LayoutParams(0,-2,1));
         modelButton=new Button(this); modelButton.setText("İNDİR • ~1.1 GB"); modelButton.setTextSize(10); modelButton.setAllCaps(false); modelButton.setTextColor(CYAN); modelButton.setBackground(shape(BG,0)); modelTop.addView(modelButton); modelPanel.addView(modelTop);
         modelStatus=text("Qwen2.5-1.5B • Türkçe destekli cihaz içi model",10,MUTED,false); modelStatus.setPadding(0,dp(5),0,0); modelPanel.addView(modelStatus);
-        TextView modelInfo=text("Ücretsiz GGUF model + llama.cpp yerel motoru. İndirildikten sonra model telefonda çalışır. İstersen GPT bulutunu da bağlayıp hibrit kullanabilirsin.",9,MUTED,false);modelInfo.setPadding(0,dp(3),0,0);modelPanel.addView(modelInfo);
+        TextView modelInfo=text("Ücretsiz GGUF model + llama.cpp yerel motoru. İndirildikten sonra model telefonda belleğe yüklenir; internet yalnızca piyasa verisi içindir.",9,MUTED,false);modelInfo.setPadding(0,dp(3),0,0);modelPanel.addView(modelInfo);
         root.addView(modelPanel,new LinearLayout.LayoutParams(-1,-2));
         modelButton.setOnClickListener(v->{if(modelManager.getStatus().downloaded){loadLocalModel();return;}try{long id=modelManager.startDownload();if(id>0)Toast.makeText(this,"Model indirme kuyruğa alındı.",Toast.LENGTH_LONG).show();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});
         scroll=new ScrollView(this); scroll.setFillViewport(true); messages=new LinearLayout(this); messages.setOrientation(1); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -94,7 +89,7 @@ public class AgentActivity extends Activity {
         voice=new Button(this);voice.setText("🎙");voice.setTextSize(18);voice.setTextColor(RED);voice.setAllCaps(false);voice.setBackground(shape(PANEL,0));composer.addView(voice,new LinearLayout.LayoutParams(dp(48),dp(50)));
         send=new Button(this); send.setText("GÖNDER"); send.setTextColor(CYAN); send.setAllCaps(false); send.setBackground(shape(PANEL,0)); composer.addView(send); root.addView(composer);
         send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
-        addMessage("IRIS","Ben IRIS. Yerel Qwen modelim cihazında çalışır. İstersen GPT bulut bağlantısını ekleyerek daha güçlü yorumlama da kullanabilirim. Piyasa verileri Binance Spot'tan, emirler ise yalnızca demo ortamından gelir.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”, “demo portföy”.",false);
+        addMessage("IRIS","Ben IRIS. Ücretsiz yerel Qwen modelim cihazında çalışır. Piyasa verileri Binance Spot'tan, emirler ise yalnızca demo ortamından gelir.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”, “demo portföy”.",false);
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
@@ -121,8 +116,8 @@ public class AgentActivity extends Activity {
         switch(request.intent){
             case HELP:
                 if(isHelpRequest(q)) addMessage("IRIS","Komutlar: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”. Model indirildikten sonra genel sorularını da yerel Türkçe yapay zekâ yanıtlar. Gerçek emir gönderilmez.",false);
-                else if(modelReady||cloudAi.isConfigured()) runTool("Hibrit yapay zekâ yanıt hazırlıyor…",()->"Ek piyasa verisi istenmedi.",q);
-                else addMessage("IRIS","Genel sohbet için ücretsiz yerel modeli indir veya GPT bulut bağlantısını ayarla. Piyasa taraması ve analiz komutları yine kullanılabilir.",false);
+                else if(modelReady) runTool("Yerel yapay zekâ yanıt hazırlıyor…",()->"Ek piyasa verisi istenmedi.",q);
+                else addMessage("IRIS","Genel sohbet için ücretsiz yerel modeli indir. Piyasa taraması ve analiz komutları yine kullanılabilir.",false);
                 break;
             case MARKET_STATUS: runTool("Piyasa özeti hazırlanıyor…",()->marketStatus(),q);break;
             case SCAN_1H: speak("Coinler taranıyor. Binance Spot piyasasında uygun sonuçları inceliyorum.");runTool("Coinler taranıyor… Binance Spot verileri alınıyor; teknik analiz, Price Action, SMC ve formasyonlar değerlendiriliyor.",()->scanMarket(""),q);break;
@@ -141,7 +136,7 @@ public class AgentActivity extends Activity {
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
     private void runTool(String waiting,Job job,String userQuery){
         working=true;send.setEnabled(false);addMessage("IRIS / GÖREV",waiting,false);
-        worker.execute(()->{String result;try{String raw=job.run();String prompt="Kullanıcının isteği: "+userQuery+"\n\nIRIS araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai="";String provider="";if(cloudAi.isConfigured()){try{ai=cloudAi.askBlocking(prompt);provider="GPT BULUT";}catch(Exception cloudError){if(modelReady){ai=inferenceBridge.askBlocking(prompt,320);provider="YEREL QWEN (GPT bağlantısı başarısız; yerel yedek kullanıldı)";}else{provider="GPT bağlantısı başarısız";ai="Bulut yanıtı alınamadı: "+cloudError.getMessage();}}}else if(modelReady){ai=inferenceBridge.askBlocking(prompt,320);provider="YEREL QWEN";}result=raw+(ai.isEmpty()?"":"\n\nIRIS YORUMU • "+provider+"\n"+ai); }catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / SONUÇ",out,false);speak(out);});});
+        worker.execute(()->{String result;try{String raw=job.run();String prompt="Kullanıcının isteği: "+userQuery+"\n\nIRIS araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai="";if(modelReady){ai=inferenceBridge.askBlocking(prompt,320);}result=raw+(ai.isEmpty()?"":"\n\nIRIS YORUMU • YEREL QWEN\n"+ai); }catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / SONUÇ",out,false);speak(out);});});
     }
     private String get(String path)throws Exception{
         String lastError="Bağlantı kurulamadı";boolean restricted=false;
@@ -231,18 +226,6 @@ public class AgentActivity extends Activity {
         if(row.contains("• KARAR SAT •"))return 100;
         return 0;
     }
-    private void showCloudSettings(){
-        LinearLayout form=new LinearLayout(this);form.setOrientation(1);form.setPadding(dp(18),dp(8),dp(18),0);
-        TextView note=text("OpenAI API kullanımı ChatGPT aboneliğinden ayrıdır ve ayrıca ücretlendirilebilir. Mobil uygulamada anahtar kullanımı kişisel test içindir; üretim uygulamasında sunucu tarafı proxy ve secret manager tercih edilmelidir.",10,MUTED,false);form.addView(note);
-        EditText key=new EditText(this);key.setSingleLine(true);key.setHint("OpenAI API anahtarı");key.setInputType(129);key.setTextColor(WHITE);key.setHintTextColor(MUTED);form.addView(key);
-        EditText model=new EditText(this);model.setSingleLine(true);model.setHint("Model adı");model.setText(cloudAi.getModel());model.setTextColor(WHITE);model.setHintTextColor(MUTED);form.addView(model);
-        new android.app.AlertDialog.Builder(this).setTitle("IRIS • GPT BULUT BAĞLANTISI").setView(form)
-            .setPositiveButton("KAYDET",(dialog,which)->{try{String entered=key.getText().toString().trim();if(!entered.isEmpty())cloudAi.saveApiKey(entered);cloudAi.setModel(model.getText().toString());cloudButton.setText(cloudAi.isConfigured()?"GPT ●":"GPT +");Toast.makeText(this,cloudAi.isConfigured()?"GPT bağlantı ayarları kaydedildi.":"Model ayarı kaydedildi; API anahtarı bekleniyor.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Ayar kaydedilemedi: "+e.getMessage(),Toast.LENGTH_LONG).show();}})
-            .setNegativeButton("ANAHTARI SİL",(dialog,which)->{cloudAi.clearApiKey();cloudButton.setText("GPT +");Toast.makeText(this,"GPT anahtarı cihazdan silindi.",Toast.LENGTH_SHORT).show();})
-            .setNeutralButton("KAPAT",null).show();
-    }
-
-
     private void refreshModelStatus(){
         if(modelManager==null||modelStatus==null)return;
         AstraModelManager.Status s=modelManager.getStatus();
