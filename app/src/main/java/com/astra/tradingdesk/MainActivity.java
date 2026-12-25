@@ -644,12 +644,13 @@ public class MainActivity extends Activity {
             opportunities.add(new AutoPaperTrader.Opportunity(c.symbol,c.verdict,c.score,price,c.analysis.atr));
         }
         double equity=1000.0+paper.getRealizedTotal();
+        double dailyLoss=paper.getRealizedTotal()-autoDemoDayStart;
         for(PaperTradingEngine.Position p:paper.getPositions()){
-            if(!p.isClosed())equity+=p.getUnrealizedPnl();
+            if(!p.isClosed()){equity+=p.getUnrealizedPnl();dailyLoss+=p.getUnrealizedPnl();}
         }
         try{
             AutoPaperTrader.Result result=AutoPaperTrader.execute(paper,opportunities,equity,equity,
-                    paper.getRealizedTotal()-autoDemoDayStart,1000.0,1.0,3.0,3,0.30,0.1);
+                    dailyLoss,1000.0,1.0,3.0,3,0.30,0.1);
             prefs.edit().putString("paper_state",paper.exportState()).apply();
             if(result.opened>0)status.setText("IRIS OTONOM DEMO • "+result.opened+" sanal pozisyon açıldı • "+result.skipped+" fırsat atlandı");
             else if(!result.messages.isEmpty())status.setText("IRIS OTONOM DEMO • "+result.messages.get(0));
