@@ -26,18 +26,17 @@ public final class PaperPerformanceStats {
         List<PaperTradingEngine.Position> closed=new ArrayList<>();
         for(PaperTradingEngine.Position p:positions)if(p!=null&&p.isClosed())closed.add(p);
         Collections.sort(closed, Comparator.comparingLong(PaperTradingEngine.Position::getClosedSequence));
-        int wins=0,losses=0;double grossProfit=0,grossLoss=0,net=0,avgWinSum=0,avgLossSum=0;
+        int wins=0,losses=0,count=0;double grossProfit=0,grossLoss=0,net=0,avgWinSum=0,avgLossSum=0;
         double equity=startingCapital,peak=startingCapital,maxDd=0;
         for(PaperTradingEngine.Position p:closed) {
             double pnl=p.getRealizedPnl();
             if(!Double.isFinite(pnl))continue;
-            net+=pnl;equity+=pnl;
+            count++;net+=pnl;equity+=pnl;
             if(pnl>0){wins++;grossProfit+=pnl;avgWinSum+=pnl;}
             else if(pnl<0){losses++;grossLoss+=-pnl;avgLossSum+=pnl;}
             peak=Math.max(peak,equity);
             if(peak>0)maxDd=Math.max(maxDd,(peak-equity)/peak*100.0);
         }
-        int count=wins+losses;
         double winRate=count==0?0:wins*100.0/count;
         double avgWin=wins==0?0:avgWinSum/wins;
         double avgLoss=losses==0?0:avgLossSum/losses;
