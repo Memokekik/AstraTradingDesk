@@ -10,6 +10,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
 import android.text.InputType;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -39,6 +43,10 @@ public class AgentActivity extends Activity {
     private ScrollView scroll;
     private EditText input;
     private Button send;
+    private Button voice;
+    private TextToSpeech tts;
+    private static final int VOICE_REQUEST=7401;
+    private static final int AUDIO_PERMISSION=7402;
     private boolean working=false;
     private AstraModelManager modelManager;
     private AstraInferenceBridge inferenceBridge;
@@ -57,6 +65,7 @@ public class AgentActivity extends Activity {
         TextView title=text("IRIS AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView mode=text("ÜCRETSİZ / CİHAZ İÇİ",9,GREEN,true); header.addView(mode); root.addView(header);
         TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
+        tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
         modelManager=new AstraModelManager(this);
         inferenceBridge=new AstraInferenceBridge(this);
         LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
@@ -71,8 +80,9 @@ public class AgentActivity extends Activity {
         LinearLayout composer=new LinearLayout(this); composer.setGravity(Gravity.CENTER_VERTICAL); composer.setPadding(0,dp(8),0,0);
         input=new EditText(this); input.setSingleLine(true); input.setTextColor(WHITE); input.setHintTextColor(MUTED); input.setHint("IRIS'e görev ver…"); input.setTextSize(14); input.setPadding(dp(12),dp(10),dp(12),dp(10)); input.setBackground(shape(PANEL,Color.rgb(40,58,78))); input.setImeOptions(EditorInfo.IME_ACTION_SEND); input.setInputType(InputType.TYPE_CLASS_TEXT);
         composer.addView(input,new LinearLayout.LayoutParams(0,dp(50),1));
+        voice=new Button(this);voice.setText("🎙");voice.setTextSize(18);voice.setTextColor(RED);voice.setAllCaps(false);voice.setBackground(shape(PANEL,0));composer.addView(voice,new LinearLayout.LayoutParams(dp(48),dp(50)));
         send=new Button(this); send.setText("GÖNDER"); send.setTextColor(CYAN); send.setAllCaps(false); send.setBackground(shape(PANEL,0)); composer.addView(send); root.addView(composer);
-        send.setOnClickListener(v->submit()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
+        send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
         addMessage("IRIS","Ben IRIS. Ücretli API kullanmıyorum. İsteklerini cihazda yorumlar, Binance'in ücretsiz Spot verileri ve uygulamadaki teknik analiz motoruyla görevleri yürütürüm.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”.",false);
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
@@ -95,15 +105,23 @@ public class AgentActivity extends Activity {
                 else addMessage("IRIS","Genel sohbet için önce ücretsiz Türkçe modeli indirip yüklemelisin. Şimdilik “1 saatlik piyasayı tara”, “BTC analiz et” ve “Piyasa durumu” komutları kullanılabilir.",false);
                 break;
             case MARKET_STATUS: runTool("Piyasa özeti hazırlanıyor…",()->marketStatus(),q);break;
-            case SCAN_1H: runTool("İlk 12 yüksek hacimli USDT Spot paritesi kapanmış 1 saatlik mumlarla taranıyor…",()->scanMarket(""),q);break;
+            case SCAN_1H: speak("Coinler taranıyor. Binance Spot piyasasında uygun sonuçları inceliyorum.");runTool("Coinler taranıyor… Binance Spot verileri alınıyor; teknik analiz, Price Action, SMC ve formasyonlar değerlendiriliyor.",()->scanMarket(""),q);break;
             case ANALYZE_SYMBOL: runTool(request.symbol+" için kapanmış 1 saatlik mumlar analiz ediliyor…",()->scanMarket(request.symbol),q);break;
         }
     }
     private interface Job { String run() throws Exception; }
+    private void speak(String message){if(tts!=null){String safe=message==null?"":message;if(safe.length()>900)safe=safe.substring(0,900);tts.speak(safe,TextToSpeech.QUEUE_FLUSH,null,"iris_voice");}}
+    private void startVoiceInput(){
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},AUDIO_PERMISSION);return;}
+        try{Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"tr-TR");intent.putExtra(RecognizerIntent.EXTRA_PROMPT,"IRIS'e söyle…");startActivityForResult(intent,VOICE_REQUEST);}
+        catch(Exception e){addMessage("IRIS","Bu cihazda sesli tanıma hizmeti kullanılamıyor: "+e.getMessage(),false);}
+    }
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==AUDIO_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();else if(requestCode==AUDIO_PERMISSION)addMessage("IRIS","Sesli komut için mikrofon izni gerekli. İstersen yazılı sohbeti kullanabilirsin.",false);}
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==VOICE_REQUEST&&resultCode==RESULT_OK&&data!=null){ArrayList<String> results=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(results!=null&&!results.isEmpty()){input.setText(results.get(0));submit();}}}
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
     private void runTool(String waiting,Job job,String userQuery){
         working=true;send.setEnabled(false);addMessage("IRIS / GÖREV",waiting,false);
-        worker.execute(()->{String result;try{String raw=job.run();if(modelReady){String prompt="Kullanıcının isteği: "+userQuery+"\n\nIRIS araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai=inferenceBridge.askBlocking(prompt,320);result=raw+"\\n\\nIRIS'IN YORUMU\\n"+ai;}else result=raw;}catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / SONUÇ",out,false);});});
+        worker.execute(()->{String result;try{String raw=job.run();if(modelReady){String prompt="Kullanıcının isteği: "+userQuery+"\n\nIRIS araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai=inferenceBridge.askBlocking(prompt,320);result=raw+"\\n\\nIRIS'IN YORUMU\\n"+ai;}else result=raw;}catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / SONUÇ",out,false);speak(out);});});
     }
     private String get(String path)throws Exception{
         String lastError="Bağlantı kurulamadı";boolean restricted=false;
@@ -199,5 +217,5 @@ public class AgentActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();main.post(modelRefresh);}
     @Override protected void onPause(){main.removeCallbacks(modelRefresh);super.onPause();}
-    @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
+    @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();if(tts!=null){tts.stop();tts.shutdown();}if(inferenceBridge!=null)inferenceBridge.destroy();}
 }
