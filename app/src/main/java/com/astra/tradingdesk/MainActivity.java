@@ -3,6 +3,7 @@ package com.astra.tradingdesk;
 import com.astra.tradingdesk.core.TechnicalAnalysis;
 import com.astra.tradingdesk.core.RiskCalculator;
 import com.astra.tradingdesk.core.PaperTradingEngine;
+import com.astra.tradingdesk.core.PaperPerformanceStats;
 import com.astra.tradingdesk.core.PatternDetector;
 import com.astra.tradingdesk.core.PriceActionAnalysis;
 import com.astra.tradingdesk.core.SmartMoneyAnalysis;
@@ -647,6 +648,15 @@ public class MainActivity extends Activity {
         content.addView(form);
         heading("SANAL PORTFÖY");
         line(content,"Gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
+        PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),1000.0);
+        heading("IRIS PERFORMANS ANALİZİ");
+        line(content,"Kapanan işlem / kazanma oranı",stats.closedTrades+" / "+String.format(Locale.US,"%.1f%%",stats.winRatePercent),CYAN);
+        line(content,"Kazanç / kayıp",stats.wins+" / "+stats.losses,WHITE);
+        line(content,"Ortalama kazanç",fmt.format(stats.averageWin)+" USDT",GREEN);
+        line(content,"Ortalama kayıp",fmt.format(stats.averageLoss)+" USDT",RED);
+        line(content,"Kâr faktörü",Double.isInfinite(stats.profitFactor)?"∞":String.format(Locale.US,"%.2f",stats.profitFactor),CYAN);
+        line(content,"İşlem başı beklenti",fmt.format(stats.expectancy)+" USDT",stats.expectancy>=0?GREEN:RED);
+        line(content,"Maksimum düşüş (1000 USDT baz)",String.format(Locale.US,"%.2f%%",stats.maxDrawdownPercent),stats.maxDrawdownPercent>5?RED:CYAN);
         boolean any=false;
         for(PaperTradingEngine.Position p:paper.getPositions()){
             any=true;LinearLayout c=card();
