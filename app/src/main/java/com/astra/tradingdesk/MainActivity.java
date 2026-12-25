@@ -10,6 +10,7 @@ import com.astra.tradingdesk.core.SmartMoneyAnalysis;
 import com.astra.tradingdesk.core.BacktestEngine;
 import com.astra.tradingdesk.core.IrisScanEngine;
 import com.astra.tradingdesk.core.AutoPaperTrader;
+import com.astra.tradingdesk.core.IrisLearningJournal;
 
 import android.app.*;
 import android.os.*;
@@ -44,6 +45,7 @@ public class MainActivity extends Activity {
     private final ArrayList<ScanCandidate> scanCandidates=new ArrayList<>();
     private boolean scanBusy=false;
     private final PaperTradingEngine paper=new PaperTradingEngine();
+    private IrisLearningJournal learningJournal;
     private boolean autoDemoEnabled=false;
     private String autoDemoDay="";
     private double autoDemoDayStart=0;
@@ -72,7 +74,7 @@ public class MainActivity extends Activity {
         }catch(Exception ignored){}finally{liveFetchBusy=false;if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);}
     private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable rounded(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
     private void buildShell(){
@@ -433,7 +435,7 @@ public class MainActivity extends Activity {
         if(row.contains("• SAT •"))return 1;
         return 0;
     }
-    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;double[] opens,highs,lows,closes,volumes;String verdict,reason,pattern,structure,candleSignal,event;IrisScanEngine.Result core;SmartMoneyAnalysis.Result smc;List<PatternDetector.Result> patterns=Collections.emptyList();int score;}
+    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;double[] opens,highs,lows,closes,volumes;long[] candleCloseTimes;String verdict,reason,pattern,structure,candleSignal,event;IrisScanEngine.Result core;SmartMoneyAnalysis.Result smc;List<PatternDetector.Result> patterns=Collections.emptyList();int score;}
     // Binance kline index 6 is close time (milliseconds). Keep a candle only after it has closed.
     private int closedKlineCount(JSONArray klines)throws Exception{
         int count=klines.length();long now=System.currentTimeMillis();
@@ -445,10 +447,10 @@ public class MainActivity extends Activity {
         // Binance son mum henüz açık olabilir; yalnızca kapanmış mumları kullan.
         int n=closedKlineCount(k);
         if(n<60)throw new Exception("Analiz için en az 60 kapanmış mum gerekli.");
-        double[] o=new double[n],c=new double[n],vol=new double[n],high=new double[n],low=new double[n];
-        for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);o[i]=x.getDouble(1);high[i]=x.getDouble(2);low[i]=x.getDouble(3);c[i]=x.getDouble(4);vol[i]=x.getDouble(5);}
+        double[] o=new double[n],c=new double[n],vol=new double[n],high=new double[n],low=new double[n];long[] closeTimes=new long[n];
+        for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);o[i]=x.getDouble(1);high[i]=x.getDouble(2);low[i]=x.getDouble(3);c[i]=x.getDouble(4);vol[i]=x.getDouble(5);closeTimes[i]=x.getLong(6);}
         TechnicalAnalysis.Result r=TechnicalAnalysis.analyze(c,vol);
-        Analysis a=new Analysis();a.opens=o;a.highs=high;a.lows=low;a.closes=c;a.volumes=vol;a.price=r.lastPrice;a.rsi=r.rsi14;a.ema9=r.ema9;a.ema21=r.ema21;a.ema50=r.ema50;
+        Analysis a=new Analysis();a.opens=o;a.highs=high;a.lows=low;a.closes=c;a.volumes=vol;a.candleCloseTimes=closeTimes;a.price=r.lastPrice;a.rsi=r.rsi14;a.ema9=r.ema9;a.ema21=r.ema21;a.ema50=r.ema50;
         a.macd=r.macd;a.signal=r.macdSignal;a.upper=r.bollingerUpper;a.lower=r.bollingerLower;
         a.volRatio=r.volumeRatio;
         PriceActionAnalysis.Result pa=PriceActionAnalysis.analyze(o,high,low,c,vol);
@@ -476,6 +478,7 @@ public class MainActivity extends Activity {
         ArrayList<String> why=new ArrayList<>(a.core.reasons);
         if(pattern!=null)why.add(pattern.name+" • "+pattern.status+" • "+pattern.bias);
         a.reason=String.join(" • ",why);
+        if(learningJournal!=null)learningJournal.observe(symbol,a.verdict,a.closes,a.candleCloseTimes,a.score);
         return a;
     }
     private class CandleChartView extends View{
@@ -749,6 +752,10 @@ public class MainActivity extends Activity {
         line(content,"Kâr faktörü",Double.isInfinite(stats.profitFactor)?"∞":String.format(Locale.US,"%.2f",stats.profitFactor),CYAN);
         line(content,"İşlem başı beklenti",fmt.format(stats.expectancy)+" USDT",stats.expectancy>=0?GREEN:RED);
         line(content,"Maksimum düşüş (1000 USDT baz)",String.format(Locale.US,"%.2f%%",stats.maxDrawdownPercent),stats.maxDrawdownPercent>5?RED:CYAN);
+        LinearLayout learning=card();
+        learning.addView(txt("✧  IRIS ÖĞRENME GÜNLÜĞÜ",12,WHITE,true));
+        learning.addView(txt(learningJournal==null?"Öğrenme günlüğü başlatılıyor…":learningJournal.getSummary(),9,MUTED,false));
+        content.addView(learning);
         boolean any=false;
         for(PaperTradingEngine.Position p:paper.getPositions()){
             any=true;LinearLayout c=card();
