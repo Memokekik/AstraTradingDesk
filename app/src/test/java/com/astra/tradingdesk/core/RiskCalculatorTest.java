@@ -14,4 +14,16 @@ public class RiskCalculatorTest {
     public void rejectsRiskAboveFivePercent() {
         RiskCalculator.calculate(1000,10,100,95,0.1,0.05);
     }
+    @Test public void spotNotionalNeverExceedsAvailableCash() {
+        RiskCalculator.Result r=RiskCalculator.calculate(1000,1,100,99.9,0.1,0.05);
+        assertTrue(r.notional*(1.0+0.1/100.0)<=1000.0001);
+    }
+    @Test(expected=IllegalArgumentException.class)
+    public void rejectsUnreasonableFeeInput() {
+        RiskCalculator.calculate(1000,1,100,95,2.1,0.05);
+    }
+    @Test(expected=IllegalArgumentException.class)
+    public void rejectsUnreasonableSlippageInput() {
+        RiskCalculator.calculate(1000,1,100,95,0.1,5.1);
+    }
 }
