@@ -89,7 +89,7 @@ public class AgentActivity extends Activity {
         voice=new Button(this);voice.setText("🎙");voice.setTextSize(18);voice.setTextColor(RED);voice.setAllCaps(false);voice.setBackground(shape(PANEL,0));composer.addView(voice,new LinearLayout.LayoutParams(dp(48),dp(50)));
         send=new Button(this); send.setText("GÖNDER"); send.setTextColor(CYAN); send.setAllCaps(false); send.setBackground(shape(PANEL,0)); composer.addView(send); root.addView(composer);
         send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
-        addMessage("IRIS","Ben IRIS. Ücretli API kullanmıyorum. İsteklerini cihazda yorumlar, Binance'in ücretsiz Spot verileri ve uygulamadaki teknik analiz motoruyla görevleri yürütürüm.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”.",false);
+        addMessage("IRIS","Ben IRIS. Ücretli API kullanmıyorum. İsteklerini cihazda yorumlar, Binance'in ücretsiz Spot verileri ve uygulamadaki teknik analiz motoruyla görevleri yürütürüm.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”, “demo portföy”.",false);
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
@@ -207,6 +207,7 @@ public class AgentActivity extends Activity {
         StringBuilder out=new StringBuilder(requested.isEmpty()?"1 SAATLİK TARAMA SONUCU\n":"PARİTE ANALİZİ\n");
         for(String row:rows)out.append("• ").append(row).append("\n");
         if(!learningRows.isEmpty()){out.append("\n\nIRIS ÖĞRENME GÜNLÜĞÜ\n");for(String note:learningRows)out.append("• ").append(note).append("\n");}
+        out.append("\n\n").append(paperTradingBook.getSummary());
         out.append("\nYöntem: Teknik analiz + Price Action + SMC + formasyon adayları; yalnızca kapanmış 1 saatlik mumlar. Toplam puan olasılık değildir, tek başına emir sinyali sayılmaz. Tarama en yüksek hacimli 20 uygun USDT Spot paritesiyle sınırlıdır.");
         return out.toString();
     }
