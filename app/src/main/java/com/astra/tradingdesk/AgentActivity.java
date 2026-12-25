@@ -25,6 +25,7 @@ import com.astra.tradingdesk.core.PatternDetector;
 import com.astra.tradingdesk.core.AstraModelManager;
 import com.astra.tradingdesk.core.AstraInferenceBridge;
 import com.astra.tradingdesk.core.IrisLearningJournal;
+import com.astra.tradingdesk.core.IrisPaperTradingBook;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -52,6 +53,7 @@ public class AgentActivity extends Activity {
     private AstraModelManager modelManager;
     private AstraInferenceBridge inferenceBridge;
     private IrisLearningJournal learningJournal;
+    private IrisPaperTradingBook paperTradingBook;
     private volatile boolean modelReady=false;
     private boolean modelLoading=false;
     private String modelError=null;
@@ -71,6 +73,7 @@ public class AgentActivity extends Activity {
         modelManager=new AstraModelManager(this);
         inferenceBridge=new AstraInferenceBridge(this);
         learningJournal=new IrisLearningJournal(this);
+        paperTradingBook=new IrisPaperTradingBook(this);
         LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
         LinearLayout modelTop=new LinearLayout(this); modelTop.setGravity(Gravity.CENTER_VERTICAL);
         TextView modelTitle=text("TÜRKÇE YEREL DİL MODELİ",11,CYAN,true); modelTop.addView(modelTitle,new LinearLayout.LayoutParams(0,-2,1));
@@ -101,6 +104,10 @@ public class AgentActivity extends Activity {
         String q=input.getText().toString().trim();if(q.isEmpty()||working)return;
         input.setText("");addMessage("SEN",q,true);
         String normalized=q.toLowerCase(Locale.ROOT);
+        if(normalized.contains("demo")||normalized.contains("portföy")||normalized.contains("portfoy")){
+            addMessage("IRIS / DEMO PORTFÖY",paperTradingBook.getSummary(),false);
+            return;
+        }
         if(normalized.contains("öğrenme")||normalized.contains("ogrenme")||normalized.contains("performans")){
             addMessage("IRIS / ÖĞRENME",learningJournal.getSummary(),false);
             return;
@@ -192,6 +199,8 @@ public class AgentActivity extends Activity {
                         symbol,verdict,total,a.score,pa.score,smc.score,a.rsi14,a.lastPrice,a.volumeRatio,pa.event,smc.structure,pattern));
                 String learningNote=learningJournal.observe(symbol,verdict,a.lastPrice,total);
                 if(!learningNote.isEmpty())learningRows.add(learningNote);
+                String demoNote=paperTradingBook.observe(symbol,verdict,high,low,close);
+                if(!demoNote.isEmpty())learningRows.add("DEMO • "+demoNote);
             }catch(Exception e){rows.add(symbol+" • veri alınamadı ("+e.getMessage()+")");}
         }
         rows.sort((a,b)->Integer.compare(rank(b),rank(a)));
