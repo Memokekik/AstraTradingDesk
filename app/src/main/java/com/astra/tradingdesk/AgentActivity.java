@@ -24,6 +24,7 @@ import com.astra.tradingdesk.core.SmartMoneyAnalysis;
 import com.astra.tradingdesk.core.PatternDetector;
 import com.astra.tradingdesk.core.AstraModelManager;
 import com.astra.tradingdesk.core.AstraInferenceBridge;
+import com.astra.tradingdesk.core.IrisLearningJournal;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -50,6 +51,7 @@ public class AgentActivity extends Activity {
     private boolean working=false;
     private AstraModelManager modelManager;
     private AstraInferenceBridge inferenceBridge;
+    private IrisLearningJournal learningJournal;
     private volatile boolean modelReady=false;
     private boolean modelLoading=false;
     private String modelError=null;
@@ -68,6 +70,7 @@ public class AgentActivity extends Activity {
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
         modelManager=new AstraModelManager(this);
         inferenceBridge=new AstraInferenceBridge(this);
+        learningJournal=new IrisLearningJournal(this);
         LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
         LinearLayout modelTop=new LinearLayout(this); modelTop.setGravity(Gravity.CENTER_VERTICAL);
         TextView modelTitle=text("TÜRKÇE YEREL DİL MODELİ",11,CYAN,true); modelTop.addView(modelTitle,new LinearLayout.LayoutParams(0,-2,1));
@@ -160,6 +163,7 @@ public class AgentActivity extends Activity {
             for(int i=0;i<Math.min(20,pairs.size());i++)symbols.add(pairs.get(i).optString("symbol"));
         }
         ArrayList<String> rows=new ArrayList<>();
+        ArrayList<String> learningRows=new ArrayList<>();
         for(String symbol:symbols){
             try{
                 JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval=1h&limit=120"));
@@ -181,11 +185,14 @@ public class AgentActivity extends Activity {
                         total<=-4&&!hardBull?"SAT":"BEKLE";
                 rows.add(String.format(Locale.US,"%s • KARAR %s • toplam %+d [TA %+d / PA %+d / SMC %+d] • RSI %.1f • %,.8f USDT • hacim %.2fx • %s • %s • %s",
                         symbol,verdict,total,a.score,pa.score,smc.score,a.rsi14,a.lastPrice,a.volumeRatio,pa.event,smc.structure,pattern));
+                String learningNote=learningJournal.observe(symbol,verdict,a.lastPrice,total);
+                if(!learningNote.isEmpty())learningRows.add(learningNote);
             }catch(Exception e){rows.add(symbol+" • veri alınamadı ("+e.getMessage()+")");}
         }
         rows.sort((a,b)->Integer.compare(rank(b),rank(a)));
         StringBuilder out=new StringBuilder(requested.isEmpty()?"1 SAATLİK TARAMA SONUCU\n":"PARİTE ANALİZİ\n");
         for(String row:rows)out.append("• ").append(row).append("\n");
+        if(!learningRows.isEmpty()){out.append("\n\nIRIS ÖĞRENME GÜNLÜĞÜ\n");for(String note:learningRows)out.append("• ").append(note).append("\n");}
         out.append("\nYöntem: Teknik analiz + Price Action + SMC + formasyon adayları; yalnızca kapanmış 1 saatlik mumlar. Toplam puan olasılık değildir, tek başına emir sinyali sayılmaz. Tarama en yüksek hacimli 20 uygun USDT Spot paritesiyle sınırlıdır.");
         return out.toString();
     }
