@@ -340,18 +340,20 @@ public class MainActivity extends Activity {
         ArrayList<JSONObject> candidates=new ArrayList<>(tickers.subList(0,Math.min(60,tickers.size())));
         worker.execute(()->{
             ArrayList<ScanCandidate> found=new ArrayList<>();
+            int analyzed=0, skipped=0, insufficient=0;
             for(JSONObject ticker:candidates){
                 String symbol=ticker.optString("symbol");
                 try{
                     JSONArray candles=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval=1h&limit=120"));
-                    if(closedKlineCount(candles)<60)continue;
-                    Analysis a=analyze(candles);ScanCandidate item=new ScanCandidate();item.symbol=symbol;item.verdict=a.verdict;item.price=a.price;item.change=ticker.optDouble("priceChangePercent");item.volumeRatio=a.volRatio;item.rsi=a.rsi;item.score=a.score;item.pattern=a.pattern;item.reason=a.reason;item.analysis=a;found.add(item);
-                }catch(Exception ignored){}
+                    if(closedKlineCount(candles)<60){insufficient++;continue;}
+                    Analysis a=analyze(candles);ScanCandidate item=new ScanCandidate();item.symbol=symbol;item.verdict=a.verdict;item.price=a.price;item.change=ticker.optDouble("priceChangePercent");item.volumeRatio=a.volRatio;item.rsi=a.rsi;item.score=a.score;item.pattern=a.pattern;item.reason=a.reason;item.analysis=a;found.add(item);analyzed++;
+                }catch(Exception error){skipped++;}
                 try{Thread.sleep(120);}catch(InterruptedException e){Thread.currentThread().interrupt();break;}
             }
             Collections.sort(found,(x,y)->{int rankX="AL".equals(x.verdict)?2:"BEKLE".equals(x.verdict)?1:0;int rankY="AL".equals(y.verdict)?2:"BEKLE".equals(y.verdict)?1:0;if(rankX!=rankY)return Integer.compare(rankY,rankX);return Integer.compare(y.score,x.score);});
             ArrayList<ScanCandidate> top=new ArrayList<>(found.subList(0,Math.min(10,found.size())));
-            runOnUiThread(()->{scanCandidates.clear();scanCandidates.addAll(top);scanResults.clear();for(ScanCandidate x:top)scanResults.add(x.symbol+" • "+x.verdict+" • puan "+x.score);scanBusy=false;page="SONUÇLAR";status.setText("IRIS taramayı tamamladı • "+found.size()+" parite analiz edildi • en iyi 10 sıralandı");render();});
+            final int analyzedCount=analyzed, skippedCount=skipped, insufficientCount=insufficient;
+            runOnUiThread(()->{scanCandidates.clear();scanCandidates.addAll(top);scanResults.clear();for(ScanCandidate x:top)scanResults.add(x.symbol+" • "+x.verdict+" • puan "+x.score);scanBusy=false;page="SONUÇLAR";status.setText("IRIS taraması • "+analyzedCount+" başarılı • "+insufficientCount+" yetersiz mum • "+skippedCount+" veri hatası • en iyi "+top.size()+" sıralandı");render();});
         });
     }
 
