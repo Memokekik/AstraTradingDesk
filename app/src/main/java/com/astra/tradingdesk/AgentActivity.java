@@ -1,6 +1,7 @@
 package com.astra.tradingdesk;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -26,6 +27,12 @@ import com.astra.tradingdesk.core.AstraModelManager;
 import com.astra.tradingdesk.core.AstraInferenceBridge;
 import com.astra.tradingdesk.core.IrisLearningJournal;
 import com.astra.tradingdesk.core.IrisPaperTradingBook;
+import com.astra.tradingdesk.core.IrisAiProvider;
+import com.astra.tradingdesk.core.IrisProviderKeyStore;
+import com.astra.tradingdesk.core.IrisGeminiProvider;
+import com.astra.tradingdesk.core.IrisGroqProvider;
+import com.astra.tradingdesk.core.IrisOpenRouterProvider;
+import com.astra.tradingdesk.core.IrisMultiAgentCoordinator;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -54,6 +61,8 @@ public class AgentActivity extends Activity {
     private AstraInferenceBridge inferenceBridge;
     private IrisLearningJournal learningJournal;
     private IrisPaperTradingBook paperTradingBook;
+    private IrisProviderKeyStore providerKeys;
+    private android.content.SharedPreferences agentPrefs;
     private volatile boolean modelReady=false;
     private boolean modelLoading=false;
     private String modelError=null;
@@ -74,6 +83,8 @@ public class AgentActivity extends Activity {
         inferenceBridge=new AstraInferenceBridge(this);
         learningJournal=new IrisLearningJournal(this);
         paperTradingBook=new IrisPaperTradingBook(this);
+        providerKeys=new IrisProviderKeyStore(this);
+        agentPrefs=getSharedPreferences("iris_multi_agent_settings",MODE_PRIVATE);
         LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
         LinearLayout modelTop=new LinearLayout(this); modelTop.setGravity(Gravity.CENTER_VERTICAL);
         TextView modelTitle=text("TÜRKÇE YEREL DİL MODELİ",11,CYAN,true); modelTop.addView(modelTitle,new LinearLayout.LayoutParams(0,-2,1));
@@ -104,6 +115,8 @@ public class AgentActivity extends Activity {
         String q=input.getText().toString().trim();if(q.isEmpty()||working)return;
         input.setText("");addMessage("SEN",q,true);
         String normalized=q.toLowerCase(Locale.ROOT);
+        if(normalized.contains("ajan ayar")){showAgentSettings();return;}
+        if(normalized.contains("ajanlarla")||normalized.contains("çoklu ajan")||normalized.contains("coklu ajan")){runMultiAgent(q);return;}
         if(normalized.contains("demo")||normalized.contains("portföy")||normalized.contains("portfoy")){
             addMessage("IRIS / DEMO PORTFÖY",paperTradingBook.getSummary(),false);
             return;
@@ -137,6 +150,39 @@ public class AgentActivity extends Activity {
     private void runTool(String waiting,Job job,String userQuery){
         working=true;send.setEnabled(false);addMessage("IRIS / GÖREV",waiting,false);
         worker.execute(()->{String result;try{String raw=job.run();String prompt="Kullanıcının isteği: "+userQuery+"\n\nIRIS araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai="";if(modelReady){ai=inferenceBridge.askBlocking(prompt,320);}result=raw+(ai.isEmpty()?"":"\n\nIRIS YORUMU • YEREL QWEN\n"+ai); }catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / SONUÇ",out,false);speak(out);});});
+    }
+    private void runMultiAgent(String userQuery){
+        if(!agentPrefs.getBoolean("cloud_context_enabled",false)){
+            addMessage("IRIS","Önce 'ajan ayarları' bölümünden sağlayıcı anahtarlarını girip veri paylaşım iznini açmalısın. Yerel Qwen tek başına çalışmaya devam eder.",false);return;
+        }
+        if(!hasConfiguredRemoteAgent()){
+            addMessage("IRIS","Henüz Gemini, Groq veya OpenRouter anahtarı tanımlı değil. 'ajan ayarları' komutunu aç.",false);return;
+        }
+        runTool("Çoklu ajanlar bağımsız görüş hazırlıyor…",()->marketStatus(),userQuery);
+    }
+    private List<IrisAiProvider> remoteProviders(){
+        return Arrays.asList(new IrisGeminiProvider(providerKeys),new IrisGroqProvider(providerKeys),new IrisOpenRouterProvider(providerKeys));
+    }
+    private boolean hasConfiguredRemoteAgent(){
+        for(IrisAiProvider provider:remoteProviders())if(provider.isConfigured())return true;
+        return false;
+    }
+    private void showAgentSettings(){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(4));
+        TextView note=text("Ücretsiz katman kotaları sağlayıcıya göre değişir. Anahtarlar bu cihazda Android Keystore ile şifrelenir. Anahtarlarını sohbet içinde paylaşma.",11,MUTED,false);panel.addView(note);
+        EditText gemini=secretInput("Gemini API anahtarı"),groq=secretInput("Groq API anahtarı"),router=secretInput("OpenRouter API anahtarı");
+        try{gemini.setText(providerKeys.get("gemini"));groq.setText(providerKeys.get("groq"));router.setText(providerKeys.get("openrouter"));}catch(Exception ignored){}
+        panel.addView(gemini);panel.addView(groq);panel.addView(router);
+        CheckBox consent=new CheckBox(this);consent.setText("Analiz metnini bu sağlayıcılara göndermeye izin veriyorum.");consent.setTextColor(WHITE);consent.setChecked(agentPrefs.getBoolean("cloud_context_enabled",false));panel.addView(consent);
+        TextView privacy=text("İzin kapalıysa bulut servislerine veri gönderilmez. Ücretsiz kota ve veri politikaları değişebilir.",10,MUTED,false);panel.addView(privacy);
+        ScrollView scroller=new ScrollView(this);scroller.addView(panel);
+        new AlertDialog.Builder(this).setTitle("IRIS • ÜCRETSİZ AJANLAR").setView(scroller)
+            .setNegativeButton("KAPAT",null)
+            .setNeutralButton("ANAHTARLARI SİL",(d,w)->{providerKeys.remove("gemini");providerKeys.remove("groq");providerKeys.remove("openrouter");agentPrefs.edit().putBoolean("cloud_context_enabled",false).apply();})
+            .setPositiveButton("KAYDET",(d,w)->{try{providerKeys.put("gemini",gemini.getText().toString());providerKeys.put("groq",groq.getText().toString());providerKeys.put("openrouter",router.getText().toString());agentPrefs.edit().putBoolean("cloud_context_enabled",consent.isChecked()).apply();Toast.makeText(this,"Ajan ayarları kaydedildi.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Kaydedilemedi: "+e.getMessage(),Toast.LENGTH_LONG).show();}}).show();
+    }
+    private EditText secretInput(String hint){
+        EditText field=new EditText(this);field.setSingleLine(true);field.setTextColor(WHITE);field.setHintTextColor(MUTED);field.setHint(hint);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);field.setTextSize(13);return field;
     }
     private String get(String path)throws Exception{
         String lastError="Bağlantı kurulamadı";boolean restricted=false;
