@@ -11,6 +11,7 @@ import com.astra.tradingdesk.core.BacktestEngine;
 import com.astra.tradingdesk.core.IrisScanEngine;
 import com.astra.tradingdesk.core.AutoPaperTrader;
 import com.astra.tradingdesk.core.IrisLearningJournal;
+import com.astra.tradingdesk.core.FuturesSignalEngine;
 
 import android.app.*;
 import android.os.*;
@@ -44,6 +45,9 @@ public class MainActivity extends Activity {
     private final ArrayList<String> scanResults=new ArrayList<>();
     private final ArrayList<ScanCandidate> scanCandidates=new ArrayList<>();
     private boolean scanBusy=false;
+    private boolean quickBusy=false;
+    private String quickInterval="5m";
+    private final ArrayList<FuturesSignalEngine.Result> quickSignals=new ArrayList<>();
     private final PaperTradingEngine paper=new PaperTradingEngine();
     private IrisLearningJournal learningJournal;
     private boolean autoDemoEnabled=false;
@@ -146,7 +150,7 @@ public class MainActivity extends Activity {
         }
         throw new Exception("Binance yedek adreslerinin hiçbiri yanıt vermedi. İnternet/DNS/VPN bağlantısını kontrol et. Ayrıntı: "+lastError);
     }
-    private void render(){content.removeAllViews();if(topBar!=null)topBar.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);if(status!=null)status.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;case "PORTFÖY":paperPage();break;case "PERFORMANS":backtestPage();break;case "RİSK":riskPage();break;case "SİNYALLER":signalPage();break;case "PİYASA":default:homePage();break;}}
+    private void render(){content.removeAllViews();if(topBar!=null)topBar.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);if(status!=null)status.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;case "PORTFÖY":paperPage();break;case "PERFORMANS":backtestPage();break;case "RİSK":riskPage();break;case "SİNYALLER":signalPage();break;case "HIZLI":quickTradePage();break;case "PİYASA":default:homePage();break;}}
     /** Original IRIS cosmic humanoid: starfield skin, angular silver markings and Bitcoin core. */
     private class IrisScanView extends View {
         private final android.graphics.Bitmap portrait=IrisAvatarArt.bitmap();
@@ -231,6 +235,7 @@ public class MainActivity extends Activity {
         TextView greeting=txt("Merhaba! Piyasa verilerini analiz etmeye hazırım.",10,Color.rgb(205,180,255),false);greeting.setPadding(dp(4),dp(5),0,dp(6));hero.addView(greeting);
         Button scan=button("✦  YAPAY ZEKÂ ANALİZİNİ BAŞLAT");scan.setTextColor(WHITE);scan.setBackground(rounded(Color.rgb(91,31,180),Color.rgb(178,100,255)));hero.addView(scan);scan.setOnClickListener(v->{if(!scanBusy)scanOneHourMarket();});
         center.addView(hero);
+        Button quick=button("⚡  HIZLI İŞLEM  •  FUTURES DEMO TARAMA");quick.setTextColor(WHITE);quick.setBackground(rounded(Color.rgb(42,28,92),Color.rgb(174,104,255)));center.addView(quick);quick.setOnClickListener(v->{page="HIZLI";render();});
         PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),1000.0);
         double equity=1000.0+paper.getRealizedTotal();for(PaperTradingEngine.Position p:paper.getPositions())if(!p.isClosed())equity+=p.getUnrealizedPnl();
         String[][] metric={{"Toplam Bakiye",fmt.format(equity)+" USDT"},{"Net Kâr/Zarar",fmt.format(paper.getRealizedTotal())+" USDT"},{"Başarı Oranı",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent)},{"Maks. Düşüş",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.maxDrawdownPercent)}};
@@ -406,6 +411,94 @@ public class MainActivity extends Activity {
             final int analyzedCount=analyzed, skippedCount=skipped, insufficientCount=insufficient;
             runOnUiThread(()->{scanCandidates.clear();scanCandidates.addAll(top);scanResults.clear();for(ScanCandidate x:top)scanResults.add(x.symbol+" • "+x.verdict+" • puan "+x.score);scanBusy=false;if(autoDemoEnabled)executeAutoDemo(top);page="SONUÇLAR";status.setText("IRIS taraması • "+analyzedCount+" başarılı • "+insufficientCount+" yetersiz mum • "+skippedCount+" veri hatası • en iyi "+top.size()+" sıralandı"+(autoDemoEnabled?" • Otonom: "+autoDemoStatus:""));render();});
         });
+    }
+
+
+    private void quickTradePage(){
+        heading("⚡ HIZLI İŞLEM • BINANCE FUTURES");
+        content.addView(txt("USDT-M vadeli piyasa • yalnızca kapanmış mumlarla teknik tarama • emir gönderilmez.",10,MUTED,false));
+        LinearLayout controls=card();
+        LinearLayout modes=new LinearLayout(this);modes.setOrientation(0);
+        for(String tf:new String[]{"1m","5m","15m"}){
+            TextView chip=txt(tf,12,quickInterval.equals(tf)?WHITE:MUTED,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(18),dp(10),dp(18),dp(10));
+            chip.setBackground(rounded(quickInterval.equals(tf)?Color.rgb(72,30,130):BG,quickInterval.equals(tf)?Color.rgb(170,100,255):0));
+            LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);mp.setMargins(0,0,dp(5),0);modes.addView(chip,mp);
+            chip.setOnClickListener(v->{quickInterval=tf;page="HIZLI";render();});
+        }
+        controls.addView(modes);
+        controls.addView(txt("Risk: işlem başına %1 • günlük zarar kesici %3 • önerilen kaldıraç 2x (üst sınır 3x).",10,MUTED,false));
+        Button scan=button(quickBusy?"TARAMA DEVAM EDİYOR…":"⚡ "+quickInterval+" HIZLI TARAMAYI BAŞLAT");
+        controls.addView(scan);scan.setEnabled(!quickBusy);scan.setOnClickListener(v->scanFuturesMarket());content.addView(controls);
+        if(quickBusy)content.addView(txt("Vadeli pariteler analiz ediliyor…",12,CYAN,true));
+        if(quickSignals.isEmpty()){content.addView(txt("Henüz hızlı işlem sinyali yok. Tarama başlatarak LONG ve SHORT adaylarını bul.",12,MUTED,false));return;}
+        heading("EN GÜÇLÜ 10 FIRSAT");
+        for(FuturesSignalEngine.Result r:quickSignals){
+            LinearLayout c=card();
+            int color=r.direction.equals("LONG")?GREEN:RED;
+            line(c,r.symbol+"  •  "+r.direction,r.score+"/7 puan",color);
+            line(c,"Giriş",fmt.format(r.entry)+" USDT",WHITE);
+            line(c,"Stop / hedef",fmt.format(r.stop)+" / "+fmt.format(r.target)+" USDT",WHITE);
+            line(c,"Risk / ödül","1 : "+String.format(Locale.US,"%.2f",r.rewardRisk),CYAN);
+            line(c,"Kaldıraç önerisi","2x (demo)",Color.rgb(190,130,255));
+            line(c,"RSI / hacim oranı",String.format(Locale.US,"%.1f / %.2fx",r.rsi,r.volumeRatio),MUTED);
+            c.addView(txt(r.reason,10,MUTED,false));
+            content.addView(c);
+        }
+        content.addView(txt("Bunlar olasılık garantisi değildir. Ani fiyat boşluğu, fonlama, komisyon ve likidasyon riski nedeniyle gerçek emir özelliği kapalıdır.",10,MUTED,false));
+    }
+
+    private void scanFuturesMarket(){
+        if(quickBusy)return;
+        quickBusy=true;quickSignals.clear();render();
+        worker.execute(()->{
+            ArrayList<FuturesSignalEngine.Result> found=new ArrayList<>();
+            int checked=0,errors=0;
+            try{
+                JSONArray market=new JSONArray(getFutures("/fapi/v1/ticker/24hr"));
+                ArrayList<JSONObject> candidates=new ArrayList<>();
+                for(int i=0;i<market.length();i++){
+                    JSONObject o=market.getJSONObject(i);String sym=o.optString("symbol");
+                    if(sym.endsWith("USDT")&&"TRADING".equals(o.optString("status","TRADING"))
+                            &&!isStablecoinPair(sym)&&o.optDouble("quoteVolume")>=1000000)
+                        candidates.add(o);
+                }
+                candidates.sort((a,b)->Double.compare(b.optDouble("quoteVolume"),a.optDouble("quoteVolume")));
+                int limit=Math.min(35,candidates.size());
+                for(int i=0;i<limit;i++){
+                    String sym=candidates.get(i).optString("symbol");
+                    try{
+                        JSONArray rows=new JSONArray(getFutures("/fapi/v1/klines?symbol="+sym+"&interval="+quickInterval+"&limit=100"));
+                        int n=rows.length();long now=System.currentTimeMillis();
+                        while(n>0&&rows.getJSONArray(n-1).getLong(6)>=now)n--;
+                        if(n<60)continue;
+                        double[] o=new double[n],h=new double[n],l=new double[n],cl=new double[n],vol=new double[n];
+                        for(int j=0;j<n;j++){JSONArray k=rows.getJSONArray(j);o[j]=k.getDouble(1);h[j]=k.getDouble(2);l[j]=k.getDouble(3);cl[j]=k.getDouble(4);vol[j]=k.getDouble(5);}
+                        FuturesSignalEngine.Result r=FuturesSignalEngine.analyze(sym,o,h,l,cl,vol);
+                        if(r!=null)found.add(r);checked++;
+                    }catch(Exception ex){errors++;}
+                    try{Thread.sleep(80);}catch(InterruptedException ex){Thread.currentThread().interrupt();break;}
+                }
+            }catch(Exception ex){errors++;}
+            found.sort((a,b)->Integer.compare(Math.abs(b.score),Math.abs(a.score)));
+            ArrayList<FuturesSignalEngine.Result> top=new ArrayList<>(found.subList(0,Math.min(10,found.size())));
+            final int ok=checked,fail=errors;
+            runOnUiThread(()->{quickSignals.clear();quickSignals.addAll(top);quickBusy=false;page="HIZLI";status.setText("Futures tarama • "+ok+" analiz • "+fail+" veri hatası • "+top.size()+" aday");render();});
+        });
+    }
+
+    private String getFutures(String path)throws Exception{
+        String[] hosts={"https://fapi.binance.com","https://fapi1.binance.com","https://fapi2.binance.com"};
+        String error="Bağlantı kurulamadı";
+        for(String host:hosts){HttpURLConnection c=null;try{
+            c=(HttpURLConnection)new URL(host+path).openConnection();c.setConnectTimeout(6500);c.setReadTimeout(9000);
+            c.setRequestProperty("User-Agent","IRIS-Trading/1.0");int code=c.getResponseCode();
+            InputStream in=(code>=200&&code<300)?c.getInputStream():c.getErrorStream();StringBuilder body=new StringBuilder();
+            if(in!=null){BufferedReader br=new BufferedReader(new InputStreamReader(in,"UTF-8"));String line;while((line=br.readLine())!=null)body.append(line);br.close();}
+            if(code>=200&&code<300)return body.toString();error="HTTP "+code+" "+body;
+            if(code==418||code==429)Thread.sleep(300);
+        }catch(Exception ex){error=ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage();}
+        finally{if(c!=null)c.disconnect();}}
+        throw new Exception("Binance Futures verisi alınamadı: "+error);
     }
 
     private void scanTopCoins(){
