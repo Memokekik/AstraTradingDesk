@@ -86,7 +86,7 @@ public final class IrisPaperTradingBook {
         String factor = Double.isInfinite(stats.profitFactor) ? "∞"
                 : String.format(Locale.US, "%.2f", stats.profitFactor);
         return String.format(Locale.US,
-                "IRIS DEMO PORTFÖYÜ (GERÇEK EMİR YOK)\\nAçık pozisyon: %d/%d\\nKapanan demo işlem: %d\\nGerçekleşen demo K/Z: %+.4f USDT\\nAçık pozisyonların tahmini K/Z: %+.4f USDT\\nKazanma oranı: %.1f%% (%d kazanç / %d kayıp)\\nOrtalama kazanç: %+.4f USDT\\nOrtalama kayıp: %+.4f USDT\\nKâr faktörü: %s\\nİşlem başı beklenti: %+.4f USDT\\nMaksimum düşüş: %.2f%%\\nPerformans başlangıç bakiyesi: 1000.00 USDT\\nSanal işlem başı planlı risk: %.2f USDT\\nAzami pozisyon büyüklüğü: %.2f USDT\\nKomisyon varsayımı: %.2f%% (alış ve satış)",
+                "IRIS DEMO PORTFÖYÜ (GERÇEK EMİR YOK)\nAçık pozisyon: %d/%d\nKapanan demo işlem: %d\nGerçekleşen demo K/Z: %+.4f USDT\nAçık pozisyonların tahmini K/Z: %+.4f USDT\nKazanma oranı: %.1f%% (%d kazanç / %d kayıp)\nOrtalama kazanç: %+.4f USDT\nOrtalama kayıp: %+.4f USDT\nKâr faktörü: %s\nİşlem başı beklenti: %+.4f USDT\nMaksimum düşüş: %.2f%%\nPerformans başlangıç bakiyesi: 1000.00 USDT\nSanal işlem başı planlı risk: %.2f USDT\nAzami pozisyon büyüklüğü: %.2f USDT\nKomisyon varsayımı: %.2f%% (alış ve satış)",
                 open, MAX_OPEN_POSITIONS, stats.closedTrades, engine.getRealizedTotal(), unrealized,
                 stats.winRatePercent, stats.wins, stats.losses, stats.averageWin, stats.averageLoss,
                 factor, stats.expectancy, stats.maxDrawdownPercent,
