@@ -27,7 +27,7 @@ public final class AstraAgentEngine {
                 .replace("Ü","U").replace("Ö","O").replace("Ç","C");
         if (q.isEmpty() || q.contains("YARDIM") || q.contains("NE YAP") || q.equals("HELP"))
             return new Request(Intent.HELP, "");
-        if (q.contains("TARA") || q.contains("FIRSAT") || q.contains("SINYAL") || q.contains("COIN BUL"))
+        if (q.contains("TARA") || q.contains("FIRSAT") || q.contains("SINYAL") || q.contains("COIN BUL") || q.equals("BASLA") || (q.contains("IRIS") && q.contains("BASLA")))
             return new Request(Intent.SCAN_1H, "");
         if (q.contains("PIYASA") || q.contains("BTC") && q.contains("ETH") || q.contains("DURUM"))
             return new Request(Intent.MARKET_STATUS, "");
