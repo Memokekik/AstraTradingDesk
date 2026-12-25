@@ -39,10 +39,14 @@ public final class IrisLearningJournal {
             if (item == null) continue;
             String itemSymbol = item.optString("symbol", "");
             String decision = item.optString("decision", "");
+            long storedCandleTime = item.optLong("candleTime", -1L);
+            long ageMs = storedCandleTime > 0
+                    ? now - storedCandleTime
+                    : System.currentTimeMillis() - item.optLong("time", System.currentTimeMillis());
             if (!item.optBoolean("evaluated", false)
                     && itemSymbol.equalsIgnoreCase(symbol)
                     && ("AL".equals(decision) || "SAT".equals(decision))
-                    && now - item.optLong("candleTime", item.optLong("time", now)) >= HORIZON_MS) {
+                    && ageMs >= HORIZON_MS) {
                 double entry = item.optDouble("price", 0);
                 if (positive(entry)) {
                     double change = (price - entry) / entry * 100.0;
