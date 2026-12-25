@@ -23,8 +23,11 @@ class AstraInferenceBridge(context: Context) {
             }
         }
         if (initial is InferenceEngine.State.Error) throw initial.exception
-        if (initial == InferenceEngine.State.ModelReady) return
-        engine.loadModel(path)
+        if (initial != InferenceEngine.State.ModelReady) {
+            engine.loadModel(path)
+        }
+        // Apply IRIS instructions both after a fresh load and when the engine
+        // was already ready before this call.
         engine.setSystemPrompt(IrisKnowledgeBase.SYSTEM_PROMPT)
     }
 
