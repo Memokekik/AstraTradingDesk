@@ -89,7 +89,7 @@ public final class PaperTradingEngine {
         if(snapshot==null||snapshot.trim().isEmpty())return;
         for(String row:snapshot.split("\\n")) {
             try {
-                String[] v=row.split("\\\\|",-1);
+                String[] v=row.split("\\|",-1);
                 if(v.length!=10||v[0].trim().isEmpty()
                         ||!("true".equalsIgnoreCase(v[7])||"false".equalsIgnoreCase(v[7])))continue;
                 double quantity=Double.parseDouble(v[1]),entry=Double.parseDouble(v[2]);
