@@ -147,36 +147,21 @@ public class MainActivity extends Activity {
     private void render(){content.removeAllViews();if(topBar!=null)topBar.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);if(status!=null)status.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;case "PORTFÖY":paperPage();break;case "PERFORMANS":backtestPage();break;case "RİSK":riskPage();break;case "SİNYALLER":signalPage();break;case "PİYASA":default:homePage();break;}}
     /** Original IRIS cosmic humanoid: starfield skin, angular silver markings and Bitcoin core. */
     private class IrisScanView extends View {
-        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final RectF r=new RectF();private boolean scanning=false;private final long started=SystemClock.uptimeMillis();
-        IrisScanView(android.content.Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}void setScanning(boolean v){scanning=v;invalidate();}
-        private void fill(Canvas c,int color){p.setStyle(Paint.Style.FILL);p.setColor(color);p.clearShadowLayer();}
-        private void stroke(int color,float width){p.setStyle(Paint.Style.STROKE);p.setColor(color);p.setStrokeWidth(width);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.clearShadowLayer();}
-        private void poly(Canvas c,float... a){android.graphics.Path path=new android.graphics.Path();path.moveTo(a[0],a[1]);for(int i=2;i<a.length;i+=2)path.lineTo(a[i],a[i+1]);path.close();c.drawPath(path,p);}
-        @Override protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight(),u=dp(1),t=(SystemClock.uptimeMillis()-started)/1000f,pulse=(float)(.5+.5*Math.sin(t*3.2)),cx=w/2,cy=h/2;
-            fill(c,Color.rgb(5,5,19));c.drawRect(0,0,w,h,p);stroke(Color.argb(100,135,65,255),u);r.set(cx-h*.43f,cy-h*.48f,cx+h*.43f,cy+h*.48f);c.drawArc(r,(t*20)%360,scanning?190:90,false,p);
-            for(int i=0;i<24;i++){fill(c,Color.argb(70+(i%4)*35,170,150,255));c.drawCircle((float)(cx+Math.sin(i*12.3)*w*.46),(float)(cy+Math.cos(i*7.1)*h*.45),u*(i%2+0.4f),p);}
-            c.save();c.translate(cx,cy);float s=Math.min(w/220f,h/190f);c.scale(s,s);
-            // Metallic shoulder armour and neck, matching the approved violet android portrait.
-            fill(c,Color.rgb(12,14,31));p.setShadowLayer(12,0,0,Color.argb(150,111,45,255));poly(c,-96,92,-78,50,-45,31,-24,47,24,47,47,31,80,50,98,92);p.clearShadowLayer();
-            fill(c,Color.rgb(32,37,68));poly(c,-87,88,-72,54,-43,39,-28,59,28,59,43,39,72,54,87,88);
-            fill(c,Color.rgb(12,14,30));poly(c,-25,18,-23,54,-35,69,-22,82,22,82,35,69,23,54,25,18);
-            // Helmet shell and circular audio modules.
-            fill(c,Color.rgb(15,17,39));p.setShadowLayer(14,0,0,Color.rgb(115,48,255));r.set(-58,-94,58,43);c.drawRoundRect(r,48,48,p);p.clearShadowLayer();
-            stroke(Color.rgb(175,155,255),2);r.set(-58,-94,58,43);c.drawRoundRect(r,48,48,p);
-            fill(c,Color.rgb(28,25,57));r.set(-86,-51,-42,13);c.drawOval(r,p);r.set(42,-51,86,13);c.drawOval(r,p);
-            stroke(Color.rgb(188,94,255),3);r.set(-80,-45,-48,7);c.drawArc(r,0,360,false,p);r.set(48,-45,80,7);c.drawArc(r,0,360,false,p);
-            // Face plate with a softly lit silver-violet finish.
-            fill(c,Color.rgb(178,184,220));poly(c,-39,-69,-25,-83,22,-83,40,-65,36,-17,25,12,0,27,-25,12,-37,-19);
-            stroke(Color.rgb(230,225,255),1.4f);poly(c,-39,-69,-25,-83,22,-83,40,-65,36,-17,25,12,0,27,-25,12,-37,-19);
-            // Violet eyes and brows.
-            stroke(Color.rgb(65,48,112),4);c.drawLine(-31,-49,-8,-54,p);c.drawLine(8,-54,31,-49,p);
-            fill(c,Color.rgb(182,95,255));p.setShadowLayer(9,0,0,Color.rgb(175,65,255));poly(c,-28,-39,-7,-35,-18,-28);poly(c,28,-39,7,-35,18,-28);p.clearShadowLayer();
-            fill(c,Color.rgb(245,226,255));c.drawCircle(-18,-34,2,p);c.drawCircle(18,-34,2,p);
-            stroke(Color.rgb(108,94,144),1.3f);c.drawLine(0,-28,-4,-5,p);c.drawLine(-12,5,0,9,p);c.drawLine(0,9,12,5,p);
-            // Lotus mark on the forehead, as in the reference image.
-            p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.create("serif",Typeface.BOLD));p.setTextAlign(Paint.Align.CENTER);p.setTextSize(18);p.setColor(Color.rgb(170,80,255));p.setShadowLayer(8,0,0,Color.rgb(160,60,255));c.drawText("✿",0,-62,p);p.clearShadowLayer();
-            stroke(Color.argb(100+(int)(120*pulse),190,105,255),1.2f);c.drawLine(-49,-75,-58,-52,p);c.drawLine(49,-75,58,-52,p);
-            c.restore();if(scanning){stroke(Color.argb(180,195,105,255),1.4f);float y=(t*42)%(h+20)-10;c.drawLine(0,y,w,y,p);}postInvalidateDelayed(scanning?32:90);
+        private final android.graphics.Bitmap portrait=IrisAvatarArt.bitmap();
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        private final RectF rect=new RectF();
+        private boolean scanning=false;private final long started=SystemClock.uptimeMillis();
+        IrisScanView(android.content.Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        void setScanning(boolean v){scanning=v;invalidate();}
+        @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight(),t=(SystemClock.uptimeMillis()-started)/1000f,u=dp(1);
+            p.setShader(new android.graphics.LinearGradient(0,0,w,h,Color.rgb(7,5,24),Color.rgb(22,9,52),android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h,p);p.setShader(null);
+            canvas.save();android.graphics.Path clip=new android.graphics.Path();rect.set(0,0,w,h);clip.addRoundRect(rect,dp(13),dp(13),android.graphics.Path.Direction.CW);canvas.clipPath(clip);
+            if(portrait!=null){float side=Math.min(w,h);rect.set((w-side)/2,(h-side)/2,(w+side)/2,(h+side)/2);canvas.drawBitmap(portrait,null,rect,p);}
+            canvas.restore();
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(u);p.setColor(Color.argb(135,160,86,255));rect.set(u,u,w-u,h-u);canvas.drawRoundRect(rect,dp(13),dp(13),p);
+            p.setColor(Color.argb(scanning?220:95,198,116,255));p.setStrokeWidth(dp(2));rect.set(dp(4),dp(4),w-dp(4),h-dp(4));canvas.drawArc(rect,(t*32)%360,scanning?135:72,false,p);
+            if(scanning){p.setColor(Color.argb(130,205,145,255));p.setStrokeWidth(dp(1));float y=(t*36)%(h+dp(12))-dp(6);canvas.drawLine(0,y,w,y,p);}
+            postInvalidateDelayed(scanning?32:120);
         }
     }
 
