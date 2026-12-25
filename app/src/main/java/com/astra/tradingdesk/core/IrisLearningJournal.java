@@ -157,9 +157,9 @@ public final class IrisLearningJournal {
             worstNet = Math.min(worstNet, net);
 
             int strength = Math.abs(item.optInt("score", 0));
-            if (strength < 4) {
+            if (strength < 30) {
                 weakN++; weakNet += net; if (net > 0) weakWins++;
-            } else if (strength < 8) {
+            } else if (strength < 40) {
                 mediumN++; mediumNet += net; if (net > 0) mediumWins++;
             } else {
                 strongN++; strongNet += net; if (net > 0) strongWins++;
