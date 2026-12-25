@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     private final FuturesPaperTradingEngine futuresPaper=new FuturesPaperTradingEngine();
     private String futuresDay="";
     private double futuresDayStart=0;
+    private boolean futuresPriceBusy=false;
     private IrisLearningJournal learningJournal;
     private boolean autoDemoEnabled=false;
     private String autoDemoDay="";
@@ -69,6 +70,7 @@ public class MainActivity extends Activity {
     private long liveOpenTime=-1L;
     private final DecimalFormat fmt=new DecimalFormat("#,##0.########");
     private final Runnable refreshLoop=new Runnable(){public void run(){loadTickers();handler.postDelayed(this,30000);}};
+    private final Runnable futuresPriceLoop=new Runnable(){public void run(){if(!page.equals("HIZLI")||futuresPaper.getOpenCount()==0)return;refreshFuturesDemoPrices();handler.postDelayed(this,15000);}};
     private final Runnable autoScanLoop=new Runnable(){public void run(){scanOneHourMarket();handler.postDelayed(this,300000);}};
     private final Runnable liveChartLoop=new Runnable(){public void run(){
         if(liveChart==null||!page.equals("TARAMA")||!selected.equals(liveSymbol)||liveFetchBusy)return;
@@ -153,7 +155,7 @@ public class MainActivity extends Activity {
         }
         throw new Exception("Binance yedek adreslerinin hiçbiri yanıt vermedi. İnternet/DNS/VPN bağlantısını kontrol et. Ayrıntı: "+lastError);
     }
-    private void render(){content.removeAllViews();if(topBar!=null)topBar.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);if(status!=null)status.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;case "PORTFÖY":paperPage();break;case "PERFORMANS":backtestPage();break;case "RİSK":riskPage();break;case "SİNYALLER":signalPage();break;case "HIZLI":quickTradePage();break;case "PİYASA":default:homePage();break;}}
+    private void render(){if(!page.equals("HIZLI"))handler.removeCallbacks(futuresPriceLoop);content.removeAllViews();if(topBar!=null)topBar.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);if(status!=null)status.setVisibility(page.equals("PİYASA")?View.GONE:View.VISIBLE);switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;case "PORTFÖY":paperPage();break;case "PERFORMANS":backtestPage();break;case "RİSK":riskPage();break;case "SİNYALLER":signalPage();break;case "HIZLI":quickTradePage();break;case "PİYASA":default:homePage();break;}}
     /** Original IRIS cosmic humanoid: starfield skin, angular silver markings and Bitcoin core. */
     private class IrisScanView extends View {
         private final android.graphics.Bitmap portrait=IrisAvatarArt.bitmap();
@@ -473,6 +475,7 @@ public class MainActivity extends Activity {
             content.addView(pc);
         }
         content.addView(txt("Demo simülasyonudur. Fonlama ödemeleri henüz modellenmiyor; gerçek emir gönderilmez ve kaldıraç kâr garantisi değildir.",10,MUTED,false));
+        handler.removeCallbacks(futuresPriceLoop);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);
     }
 
     private void ensureFuturesDay(){
@@ -486,16 +489,17 @@ public class MainActivity extends Activity {
         ensureFuturesDay();int opened=0;ArrayList<String> messages=new ArrayList<>();
         for(FuturesSignalEngine.Result signal:quickSignals){
             if(opened>=5||futuresPaper.getOpenCount()>=5)break;
-            FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(signal,futuresEquity(),futuresDailyPnl(),5,0.5,3,2.0,0.05,0.05,30);
+            FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(signal,futuresEquity(),futuresDailyPnl(),5,0.2,3,2.0,0.05,0.05,50);
             if(result.opened())opened++;messages.add(result.message);
         }
         saveFuturesPaper();status.setText(opened+" yeni demo pozisyon açıldı • "+String.join(" | ",messages));render();
     }
     private void refreshFuturesDemoPrices(){
+        if(futuresPriceBusy)return;
         ArrayList<FuturesPaperTradingEngine.Position> open=new ArrayList<>();
         for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(!p.isClosed())open.add(p);
         if(open.isEmpty()){status.setText("Güncellenecek açık Futures pozisyonu yok.");return;}
-        status.setText("Futures demo fiyatları güncelleniyor…");
+        futuresPriceBusy=true;status.setText("Futures demo fiyatları güncelleniyor…");
         worker.execute(()->{
             int updated=0,closed=0;
             for(FuturesPaperTradingEngine.Position p:open)try{
@@ -503,7 +507,7 @@ public class MainActivity extends Activity {
                 List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,quote.optDouble("price"));
                 updated++;closed+=done.size();
             }catch(Exception ignored){}
-            saveFuturesPaper();final int u=updated,c=closed;
+            saveFuturesPaper();final int u=updated,c=closed;futuresPriceBusy=false;
             runOnUiThread(()->{status.setText(u+" Futures fiyatı güncellendi • "+c+" pozisyon stop/hedef ile kapandı.");if(page.equals("HIZLI"))render();});
         });
     }
@@ -938,5 +942,5 @@ public class MainActivity extends Activity {
         content.addView(txt("Hesaplama komisyon, kayma ve ani fiyat boşluklarını içermez. Pozisyon miktarı tek başına güvenli işlem anlamına gelmez.",10,MUTED,false));
     }
     private EditText field(String hint){EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setInputType(8194);return e;}
-    @Override protected void onDestroy(){super.onDestroy();handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(liveChartLoop);worker.shutdownNow();}
+    @Override protected void onDestroy(){super.onDestroy();handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(liveChartLoop);handler.removeCallbacks(futuresPriceLoop);worker.shutdownNow();}
 }
