@@ -3,6 +3,8 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def releaseStoreFile = System.getenv('ASTRA_KEYSTORE_FILE')
+
 android {
     namespace 'com.astra.tradingdesk'
     compileSdk 36
@@ -14,6 +16,24 @@ android {
         versionCode 3
         versionName '1.2.0'
         ndk { abiFilters 'arm64-v8a' }
+    }
+    signingConfigs {
+        release {
+            if (releaseStoreFile) {
+                storeFile file(releaseStoreFile)
+                storePassword System.getenv('ASTRA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ASTRA_KEY_ALIAS')
+                keyPassword System.getenv('ASTRA_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (releaseStoreFile) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
