@@ -1,0 +1,72 @@
+name: IRIS 1.3.0 Release
+
+on:
+  push:
+    branches: [ "release/iris-1.3.0" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    env:
+      ASTRA_RELEASE_KEYSTORE_BASE64: ${{ secrets.ASTRA_RELEASE_KEYSTORE_BASE64 }}
+      ASTRA_RELEASE_STORE_PASSWORD: ${{ secrets.ASTRA_RELEASE_STORE_PASSWORD }}
+      ASTRA_RELEASE_KEY_ALIAS: ${{ secrets.ASTRA_RELEASE_KEY_ALIAS }}
+      ASTRA_RELEASE_KEY_PASSWORD: ${{ secrets.ASTRA_RELEASE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 'latest'
+          packages: 'platform-tools'
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "ndk;29.0.13113456" "cmake;3.31.6"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Run unit tests
+        run: gradle --no-daemon testDebugUnitTest
+      - name: Build debug verification APK
+        run: gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iris-1.3.0-debug-verification
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Prepare private release keystore
+        if: ${{ env.ASTRA_RELEASE_KEYSTORE_BASE64 != '' && env.ASTRA_RELEASE_STORE_PASSWORD != '' && env.ASTRA_RELEASE_KEY_ALIAS != '' && env.ASTRA_RELEASE_KEY_PASSWORD != '' }}
+        env:
+          ASTRA_KEYSTORE_PATH: ${{ runner.temp }}/iris-release.jks
+        run: |
+          printf '%s' "$ASTRA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$ASTRA_KEYSTORE_PATH"
+          test -s "$ASTRA_KEYSTORE_PATH"
+      - name: Build signed release APK
+        if: ${{ env.ASTRA_RELEASE_KEYSTORE_BASE64 != '' && env.ASTRA_RELEASE_STORE_PASSWORD != '' && env.ASTRA_RELEASE_KEY_ALIAS != '' && env.ASTRA_RELEASE_KEY_PASSWORD != '' }}
+        env:
+          ASTRA_KEYSTORE_PATH: ${{ runner.temp }}/iris-release.jks
+        run: gradle --no-daemon assembleRelease
+      - name: Upload signed release APK
+        if: ${{ env.ASTRA_RELEASE_KEYSTORE_BASE64 != '' && env.ASTRA_RELEASE_STORE_PASSWORD != '' && env.ASTRA_RELEASE_KEY_ALIAS != '' && env.ASTRA_RELEASE_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: iris-1.3.0-release-signed
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+      - name: Explain release signing setup
+        if: ${{ env.ASTRA_RELEASE_KEYSTORE_BASE64 == '' || env.ASTRA_RELEASE_STORE_PASSWORD == '' || env.ASTRA_RELEASE_KEY_ALIAS == '' || env.ASTRA_RELEASE_KEY_PASSWORD == '' }}
+        run: |
+          echo "::warning::Signed release APK skipped: configure all four ASTRA_RELEASE_* repository Actions secrets."
+          {
+            echo "## Release signing is not configured"
+            echo "Unit tests and the debug verification APK completed. A signed release APK was not produced."
+            echo "Configure ASTRA_RELEASE_KEYSTORE_BASE64, ASTRA_RELEASE_STORE_PASSWORD, ASTRA_RELEASE_KEY_ALIAS and ASTRA_RELEASE_KEY_PASSWORD in repository Actions secrets, then rerun this workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
