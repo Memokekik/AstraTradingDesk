@@ -46,11 +46,13 @@ public final class IrisLearningJournal {
                 double entry = item.optDouble("price", 0);
                 double change = (price - entry) / entry * 100.0;
                 double directional = "AL".equals(decision) ? change : -change;
-                item.put("evaluated", true);
-                item.put("returnPct", change);
-                item.put("directionalPct", directional);
-                item.put("evaluatedAt", now);
-                evaluatedNow++;
+                try {
+                    item.put("evaluated", true);
+                    item.put("returnPct", change);
+                    item.put("directionalPct", directional);
+                    item.put("evaluatedAt", now);
+                    evaluatedNow++;
+                } catch (org.json.JSONException ignored) { }
             }
             if (item.optBoolean("evaluated", false)
                     && ("AL".equals(item.optString("decision")) || "SAT".equals(item.optString("decision")))) {
