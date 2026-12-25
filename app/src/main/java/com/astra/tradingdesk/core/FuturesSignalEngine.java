@@ -37,6 +37,9 @@ public final class FuturesSignalEngine {
         if(stop<=0||target<=0)return null;
         return new Result(symbol,isLong?"LONG":"SHORT",score,entry,stop,target,1.8,rsi,vr,atr,why.toString());
     }
+    static Result testSignal(String symbol,String direction,double entry,double stop,double target){
+        return new Result(symbol,direction,4,entry,stop,target,1.8,55,1.5,1,"test");
+    }
     private static double ema(double[] x,int p){double a=2.0/(p+1),v=x[0];for(int i=1;i<x.length;i++)v=a*x[i]+(1-a)*v;return v;}
     private static double rsi(double[] x,int p){double g=0,l=0;for(int i=x.length-p;i<x.length;i++){double d=x[i]-x[i-1];g+=Math.max(0,d);l+=Math.max(0,-d);}if(l==0)return g==0?50:100;return 100-100/(1+g/l);}
     private static double atr(double[] h,double[] l,double[] c,int p){double sum=0;for(int i=c.length-p;i<c.length;i++)sum+=Math.max(h[i]-l[i],Math.max(Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1])));return sum/p;}
