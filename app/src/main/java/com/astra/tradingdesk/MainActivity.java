@@ -8,6 +8,7 @@ import com.astra.tradingdesk.core.PatternDetector;
 import com.astra.tradingdesk.core.PriceActionAnalysis;
 import com.astra.tradingdesk.core.SmartMoneyAnalysis;
 import com.astra.tradingdesk.core.BacktestEngine;
+import com.astra.tradingdesk.core.IrisScanEngine;
 
 import android.app.*;
 import android.os.*;
@@ -377,7 +378,7 @@ public class MainActivity extends Activity {
         if(row.contains("• SAT •"))return 1;
         return 0;
     }
-    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;double[] opens,highs,lows,closes,volumes;String verdict,reason,pattern,structure,candleSignal,event;SmartMoneyAnalysis.Result smc;List<PatternDetector.Result> patterns=Collections.emptyList();int score;}
+    private static class Analysis{double price,rsi,ema9,ema21,ema50,macd,signal,upper,lower,volRatio,atr,support,resistance;double[] opens,highs,lows,closes,volumes;String verdict,reason,pattern,structure,candleSignal,event;IrisScanEngine.Result core;SmartMoneyAnalysis.Result smc;List<PatternDetector.Result> patterns=Collections.emptyList();int score;}
     // Binance kline index 6 is close time (milliseconds). Keep a candle only after it has closed.
     private int closedKlineCount(JSONArray klines)throws Exception{
         int count=klines.length();long now=System.currentTimeMillis();
@@ -413,19 +414,11 @@ public class MainActivity extends Activity {
             a.pattern=summary.toString();
             if(pattern.confirmed)patternScore="NEGATİF".equals(pattern.bias)?-2:"POZİTİF".equals(pattern.bias)?2:0;
         }
-        a.score=r.score+pa.score+patternScore+a.smc.score;
-        ArrayList<String> why=new ArrayList<>(r.reasons);why.addAll(pa.reasons);why.addAll(a.smc.reasons);
-        if(pattern!=null)why.add(pattern.name+" • "+pattern.status+" • "+pattern.bias+(pattern.confirmed?" teyitli formasyon puana dahil edildi":" henüz puana dahil edilmedi"));
-        boolean overbought=r.rsi14>=80;
-        boolean overextended=r.lastPrice>r.bollingerUpper;
-        boolean hardBear=pattern!=null&&"NEGATİF".equals(pattern.bias)&&pa.score<=0;
-        boolean hardBull=pattern!=null&&"POZİTİF".equals(pattern.bias)&&pa.score>=0;
-        if(overbought)why.add("RSI 80 üzerinde: yeni AL için aşırı alım filtresi");
-        if(overextended)why.add("Fiyat üst Bollinger bandı üzerinde: kovalamaca riski");
-        if(hardBear)why.add("Negatif formasyon ve zayıf Price Action: AL engellendi");
-        if(hardBull)why.add("Pozitif formasyon ve güçlü Price Action: SAT engellendi");
-        a.verdict=(a.score>=4&&!overbought&&!(overextended&&!pa.bullishBreakout)&&!hardBear)?"AL":
-                (a.score<=-4&&!hardBull)?"SAT":"BEKLE";
+        a.core=IrisScanEngine.analyze("IRISUSDT",o,high,low,c,vol);
+        a.score=a.core.score;
+        a.verdict=a.core.verdict;
+        ArrayList<String> why=new ArrayList<>(a.core.reasons);
+        if(pattern!=null)why.add(pattern.name+" • "+pattern.status+" • "+pattern.bias);
         a.reason=String.join(" • ",why);
         return a;
     }
