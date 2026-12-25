@@ -104,6 +104,12 @@ public class MainActivity extends Activity {
             for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String symbol=o.optString("symbol");if(symbol.endsWith("USDT")&&!isStablecoinPair(symbol))list.add(o);}
             list.sort((x,y)->Double.compare(y.optDouble("quoteVolume"),x.optDouble("quoteVolume")));
             ArrayList<JSONObject> top=new ArrayList<>(list.subList(0,Math.min(500,list.size())));
+            HashSet<String> included=new HashSet<>();for(JSONObject item:top)included.add(item.optString("symbol"));
+            for(PaperTradingEngine.Position position:paper.getPositions()){
+                if(position.isClosed()||included.contains(position.symbol))continue;
+                try{JSONObject quote=new JSONObject(get("/api/v3/ticker/price?symbol="+position.symbol));paper.updatePrice(position.symbol,quote.optDouble("price"));}
+                catch(Exception ignored){/* Keep position open; retry on next refresh. */}
+            }
             runOnUiThread(()->{tickers.clear();tickers.addAll(top);for(JSONObject item:top){try{paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice"));}catch(Exception ignored){}}prefs.edit().putString("paper_state",paper.exportState()).apply();busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
         }catch(Exception e){runOnUiThread(()->{busy=false;status.setText("Bağlantı hatası: "+e.getMessage());});}});
     }
@@ -668,7 +674,7 @@ public class MainActivity extends Activity {
         content.addView(txt("Yalnızca sanal portföy. Binance'e emir gönderilmez; gerçek bakiye kullanılmaz.",10,MUTED,false));
         LinearLayout auto=card();
         line(auto,"IRIS otonom demo",autoDemoEnabled?"AÇIK":"KAPALI",autoDemoEnabled?GREEN:CYAN);
-        auto.addView(txt("1.000 USDT sanal sermaye • işlem başına %1 risk • günlük %3 zarar durdurma • en fazla 3 açık pozisyon • pozisyon başına en fazla %30 sermaye. Yalnızca AL puanı 22+ olan adaylar değerlendirilir.",10,MUTED,false));
+        auto.addView(txt("1.000 USDT sanal sermaye • işlem başına %1 risk • günlük %3 zarar durdurma • en fazla 3 açık pozisyon • toplam açık pozisyon büyüklüğü en fazla %30 sermaye. Yalnızca AL puanı 22+ olan adaylar değerlendirilir.",10,MUTED,false));
         Button autoButton=button(autoDemoEnabled?"OTONOM DEMO'YU DURDUR":"OTONOM DEMO'YU BAŞLAT");auto.addView(autoButton);autoButton.setOnClickListener(v->toggleAutoDemo());
         content.addView(auto);
         LinearLayout form=card();
