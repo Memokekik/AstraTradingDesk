@@ -8,6 +8,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ASTRA_KEYSTORE_BASE64: ${{ secrets.ASTRA_KEYSTORE_BASE64 }}
+      ASTRA_KEYSTORE_PASSWORD: ${{ secrets.ASTRA_KEYSTORE_PASSWORD }}
+      ASTRA_KEY_ALIAS: ${{ secrets.ASTRA_KEY_ALIAS }}
+      ASTRA_KEY_PASSWORD: ${{ secrets.ASTRA_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,12 +30,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Prepare signing key
+        shell: bash
+        run: |
+          test -n "$ASTRA_KEYSTORE_BASE64" || (echo "ASTRA_KEYSTORE_BASE64 gizli bilgisi eksik" && exit 1)
+          test -n "$ASTRA_KEYSTORE_PASSWORD" || (echo "ASTRA_KEYSTORE_PASSWORD gizli bilgisi eksik" && exit 1)
+          test -n "$ASTRA_KEY_ALIAS" || (echo "ASTRA_KEY_ALIAS gizli bilgisi eksik" && exit 1)
+          test -n "$ASTRA_KEY_PASSWORD" || (echo "ASTRA_KEY_PASSWORD gizli bilgisi eksik" && exit 1)
+          echo "$ASTRA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/astra-release.jks"
+          echo "ASTRA_KEYSTORE_FILE=$RUNNER_TEMP/astra-release.jks" >> "$GITHUB_ENV"
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
-      - name: Assemble debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Assemble signed release APK
+        run: gradle --no-daemon assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: astra-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: astra-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
