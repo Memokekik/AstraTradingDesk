@@ -344,7 +344,7 @@ public class MainActivity extends Activity {
                 }catch(Exception error){skipped++;}
                 try{Thread.sleep(120);}catch(InterruptedException e){Thread.currentThread().interrupt();break;}
             }
-            Collections.sort(found,(x,y)->{int rankX="AL".equals(x.verdict)?2:"BEKLE".equals(x.verdict)?1:0;int rankY="AL".equals(y.verdict)?2:"BEKLE".equals(y.verdict)?1:0;if(rankX!=rankY)return Integer.compare(rankY,rankX);return Integer.compare(y.score,x.score);});
+            Collections.sort(found,(x,y)->{int c=Integer.compare(y.score,x.score);if(c!=0)return c;c=Double.compare(y.volumeRatio,x.volumeRatio);if(c!=0)return c;return x.symbol.compareTo(y.symbol);});
             ArrayList<ScanCandidate> top=new ArrayList<>(found.subList(0,Math.min(10,found.size())));
             final int analyzedCount=analyzed, skippedCount=skipped, insufficientCount=insufficient;
             runOnUiThread(()->{scanCandidates.clear();scanCandidates.addAll(top);scanResults.clear();for(ScanCandidate x:top)scanResults.add(x.symbol+" • "+x.verdict+" • puan "+x.score);scanBusy=false;page="SONUÇLAR";status.setText("IRIS taraması • "+analyzedCount+" başarılı • "+insufficientCount+" yetersiz mum • "+skippedCount+" veri hatası • en iyi "+top.size()+" sıralandı");render();});
