@@ -13,6 +13,7 @@ public final class PaperTradingEngine {
         private boolean closed;
         private double realizedPnl;
         private String exitReason = "";
+        private long closedSequence;
         private Position(String symbol,double quantity,double entry,double stop,double target,double feeRate) {
             this.symbol=symbol;this.quantity=quantity;this.entryPrice=entry;this.stopPrice=stop;
             this.targetPrice=target;this.feeRate=feeRate;this.markPrice=entry;
@@ -22,10 +23,12 @@ public final class PaperTradingEngine {
         public double getUnrealizedPnl(){return closed?0:(markPrice-entryPrice)*quantity-fees(entryPrice,markPrice,quantity,feeRate);}
         public double getRealizedPnl(){return realizedPnl;}
         public String getExitReason(){return exitReason;}
+        public long getClosedSequence(){return closedSequence;}
     }
 
     private final List<Position> positions=new ArrayList<>();
     private double realizedTotal;
+    private long nextCloseSequence=1;
 
     public synchronized Position openLong(String symbol,double quantity,double entry,double stop,
                                            double target,double feePercent) {
@@ -63,7 +66,7 @@ public final class PaperTradingEngine {
     private void closeInternal(Position p,double price,String reason) {
         p.markPrice=price;p.realizedPnl=(price-p.entryPrice)*p.quantity
                 -fees(p.entryPrice,price,p.quantity,p.feeRate);
-        p.exitReason=reason;p.closed=true;realizedTotal+=p.realizedPnl;
+        p.exitReason=reason;p.closed=true;p.closedSequence=nextCloseSequence++;realizedTotal+=p.realizedPnl;
     }
     private static double fees(double entry,double exit,double qty,double rate){return (entry+exit)*qty*rate;}
     private static boolean positive(double v){return Double.isFinite(v)&&v>0;}
@@ -78,19 +81,19 @@ public final class PaperTradingEngine {
             out.append(p.symbol).append('|').append(p.quantity).append('|').append(p.entryPrice).append('|')
                     .append(p.stopPrice).append('|').append(p.targetPrice).append('|').append(p.feeRate).append('|')
                     .append(p.markPrice).append('|').append(p.closed).append('|').append(p.realizedPnl).append('|')
-                    .append(p.exitReason);
+                    .append(p.exitReason).append('|').append(p.closedSequence);
         }
         return out.toString();
     }
 
     /** Restore only structurally and financially valid local records. */
     public synchronized void restoreState(String snapshot) {
-        positions.clear();realizedTotal=0;
+        positions.clear();realizedTotal=0;nextCloseSequence=1;
         if(snapshot==null||snapshot.trim().isEmpty())return;
         for(String row:snapshot.split("\\n")) {
             try {
                 String[] v=row.split("\\|",-1);
-                if(v.length!=10||v[0].trim().isEmpty()
+                if((v.length!=10&&v.length!=11)||v[0].trim().isEmpty()
                         ||!("true".equalsIgnoreCase(v[7])||"false".equalsIgnoreCase(v[7])))continue;
                 double quantity=Double.parseDouble(v[1]),entry=Double.parseDouble(v[2]);
                 double stop=Double.parseDouble(v[3]),target=Double.parseDouble(v[4]);
@@ -102,6 +105,8 @@ public final class PaperTradingEngine {
                         ||!Double.isFinite(pnl))continue;
                 Position p=new Position(v[0].trim().toUpperCase(),quantity,entry,stop,target,feeRate);
                 p.markPrice=mark;p.closed=closed;p.realizedPnl=pnl;p.exitReason=v[9];
+                if(closed){long sequence=v.length==11?Long.parseLong(v[10]):nextCloseSequence;
+                    if(sequence<1)continue;p.closedSequence=sequence;nextCloseSequence=Math.max(nextCloseSequence,sequence+1);}
                 if(closed&&p.exitReason.trim().isEmpty())continue;
                 if(!closed&&(!p.exitReason.isEmpty()||p.realizedPnl!=0.0))continue;
                 positions.add(p);if(p.closed)realizedTotal+=p.realizedPnl;
