@@ -24,6 +24,7 @@ import com.astra.tradingdesk.core.SmartMoneyAnalysis;
 import com.astra.tradingdesk.core.PatternDetector;
 import com.astra.tradingdesk.core.AstraModelManager;
 import com.astra.tradingdesk.core.AstraInferenceBridge;
+import com.astra.tradingdesk.core.IrisCloudAiClient;
 import com.astra.tradingdesk.core.IrisLearningJournal;
 import com.astra.tradingdesk.core.IrisPaperTradingBook;
 import java.io.BufferedReader;
@@ -60,6 +61,7 @@ public class AgentActivity extends Activity {
     private String modelError=null;
     private TextView modelStatus;
     private Button modelButton;
+    private Button cloudButton;
     private final Runnable modelRefresh = new Runnable() { public void run() { refreshModelStatus(); main.postDelayed(this, 1000); } };
 
     @Override protected void onCreate(Bundle state) {
@@ -69,7 +71,7 @@ public class AgentActivity extends Activity {
         LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(8)); root.setBackgroundColor(BG); setContentView(root);
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=text("IRIS AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        Button cloudButton=new Button(this);cloudButton.setText(cloudAi.isConfigured()?"GPT ●":"GPT +");cloudButton.setTextSize(10);cloudButton.setAllCaps(false);cloudButton.setTextColor(CYAN);cloudButton.setBackground(shape(PANEL,Color.rgb(48,91,112)));header.addView(cloudButton);cloudButton.setOnClickListener(v->showCloudSettings());
+        cloudButton=new Button(this);cloudButton.setText(cloudAi.isConfigured()?"GPT ●":"GPT +");cloudButton.setTextSize(10);cloudButton.setAllCaps(false);cloudButton.setTextColor(CYAN);cloudButton.setBackground(shape(PANEL,Color.rgb(48,91,112)));header.addView(cloudButton);cloudButton.setOnClickListener(v->showCloudSettings());
         TextView mode=text("HİBRİT AI",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
         TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
@@ -235,8 +237,8 @@ public class AgentActivity extends Activity {
         EditText key=new EditText(this);key.setSingleLine(true);key.setHint("OpenAI API anahtarı");key.setInputType(129);key.setTextColor(WHITE);key.setHintTextColor(MUTED);form.addView(key);
         EditText model=new EditText(this);model.setSingleLine(true);model.setHint("Model adı");model.setText(cloudAi.getModel());model.setTextColor(WHITE);model.setHintTextColor(MUTED);form.addView(model);
         new android.app.AlertDialog.Builder(this).setTitle("IRIS • GPT BULUT BAĞLANTISI").setView(form)
-            .setPositiveButton("KAYDET",(dialog,which)->{try{String entered=key.getText().toString().trim();if(!entered.isEmpty())cloudAi.saveApiKey(entered);cloudAi.setModel(model.getText().toString());Toast.makeText(this,cloudAi.isConfigured()?"GPT bağlantı ayarları kaydedildi.":"Model ayarı kaydedildi; API anahtarı bekleniyor.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Ayar kaydedilemedi: "+e.getMessage(),Toast.LENGTH_LONG).show();}})
-            .setNegativeButton("ANAHTARI SİL",(dialog,which)->{cloudAi.clearApiKey();Toast.makeText(this,"GPT anahtarı cihazdan silindi.",Toast.LENGTH_SHORT).show();})
+            .setPositiveButton("KAYDET",(dialog,which)->{try{String entered=key.getText().toString().trim();if(!entered.isEmpty())cloudAi.saveApiKey(entered);cloudAi.setModel(model.getText().toString());cloudButton.setText(cloudAi.isConfigured()?"GPT ●":"GPT +");Toast.makeText(this,cloudAi.isConfigured()?"GPT bağlantı ayarları kaydedildi.":"Model ayarı kaydedildi; API anahtarı bekleniyor.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Ayar kaydedilemedi: "+e.getMessage(),Toast.LENGTH_LONG).show();}})
+            .setNegativeButton("ANAHTARI SİL",(dialog,which)->{cloudAi.clearApiKey();cloudButton.setText("GPT +");Toast.makeText(this,"GPT anahtarı cihazdan silindi.",Toast.LENGTH_SHORT).show();})
             .setNeutralButton("KAPAT",null).show();
     }
 
