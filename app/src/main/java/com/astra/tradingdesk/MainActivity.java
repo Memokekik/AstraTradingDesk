@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private boolean autoDemoEnabled=false;
     private String autoDemoDay="";
     private double autoDemoDayStart=0;
+    private String autoDemoStatus="Henüz demo taraması yapılmadı.";
     private LinearLayout root, content, nav;
     private TextView status;
     private String page="PİYASA", interval="1h", selected="BTCUSDT", marketFilter="TÜMÜ";
@@ -357,7 +358,7 @@ public class MainActivity extends Activity {
             Collections.sort(found,(x,y)->{int c=Integer.compare(y.score,x.score);if(c!=0)return c;c=Double.compare(y.volumeRatio,x.volumeRatio);if(c!=0)return c;return x.symbol.compareTo(y.symbol);});
             ArrayList<ScanCandidate> top=new ArrayList<>(found.subList(0,Math.min(10,found.size())));
             final int analyzedCount=analyzed, skippedCount=skipped, insufficientCount=insufficient;
-            runOnUiThread(()->{scanCandidates.clear();scanCandidates.addAll(top);scanResults.clear();for(ScanCandidate x:top)scanResults.add(x.symbol+" • "+x.verdict+" • puan "+x.score);scanBusy=false;if(autoDemoEnabled)executeAutoDemo(top);page="SONUÇLAR";status.setText("IRIS taraması • "+analyzedCount+" başarılı • "+insufficientCount+" yetersiz mum • "+skippedCount+" veri hatası • en iyi "+top.size()+" sıralandı");render();});
+            runOnUiThread(()->{scanCandidates.clear();scanCandidates.addAll(top);scanResults.clear();for(ScanCandidate x:top)scanResults.add(x.symbol+" • "+x.verdict+" • puan "+x.score);scanBusy=false;if(autoDemoEnabled)executeAutoDemo(top);page="SONUÇLAR";status.setText("IRIS taraması • "+analyzedCount+" başarılı • "+insufficientCount+" yetersiz mum • "+skippedCount+" veri hatası • en iyi "+top.size()+" sıralandı"+(autoDemoEnabled?" • Otonom: "+autoDemoStatus:""));render();});
         });
     }
 
@@ -658,9 +659,9 @@ public class MainActivity extends Activity {
             AutoPaperTrader.Result result=AutoPaperTrader.execute(paper,opportunities,equity,equity,
                     dailyLoss,1000.0,1.0,3.0,3,0.30,0.1);
             prefs.edit().putString("paper_state",paper.exportState()).apply();
-            if(result.opened>0)status.setText("IRIS OTONOM DEMO • "+result.opened+" sanal pozisyon açıldı • "+result.skipped+" fırsat atlandı");
-            else if(!result.messages.isEmpty())status.setText("IRIS OTONOM DEMO • "+result.messages.get(0));
-        }catch(Exception e){status.setText("IRIS demo motoru güvenli duruşta: "+e.getMessage());}
+            if(result.opened>0)autoDemoStatus=result.opened+" sanal pozisyon açıldı • "+result.skipped+" aday atlandı";
+            else if(!result.messages.isEmpty())autoDemoStatus=result.messages.get(0);
+        }catch(Exception e){autoDemoStatus="Güvenli duruş: "+e.getMessage();}
     }
     private void toggleAutoDemo(){
         autoDemoEnabled=!autoDemoEnabled;
@@ -674,6 +675,7 @@ public class MainActivity extends Activity {
         content.addView(txt("Yalnızca sanal portföy. Binance'e emir gönderilmez; gerçek bakiye kullanılmaz.",10,MUTED,false));
         LinearLayout auto=card();
         line(auto,"IRIS otonom demo",autoDemoEnabled?"AÇIK":"KAPALI",autoDemoEnabled?GREEN:CYAN);
+        auto.addView(txt("Son durum: "+autoDemoStatus,11,autoDemoStatus.contains("açıldı")?GREEN:MUTED,false));
         auto.addView(txt("1.000 USDT sanal sermaye • işlem başına %1 risk • günlük %3 zarar durdurma • en fazla 3 açık pozisyon • toplam açık pozisyon büyüklüğü en fazla %30 sermaye. Yalnızca AL puanı 22+ olan adaylar değerlendirilir.",10,MUTED,false));
         Button autoButton=button(autoDemoEnabled?"OTONOM DEMO'YU DURDUR":"OTONOM DEMO'YU BAŞLAT");auto.addView(autoButton);autoButton.setOnClickListener(v->toggleAutoDemo());
         content.addView(auto);
