@@ -39,7 +39,7 @@ public final class FuturesPaperTradingEngine {
   }return Collections.unmodifiableList(closedNow);
  }
  public synchronized double close(Position p,double price){if(p==null||!positions.contains(p)||p.closed||!pos(price))throw new IllegalArgumentException("Açık demo pozisyon bulunamadı.");double exit=price*(1+("LONG".equals(p.direction)?-p.slippageRate:p.slippageRate));closeInternal(p,exit,"MANUEL");return p.realizedPnl;}
- private void closeInternal(Position p,double exit,String reason){double gross=("LONG".equals(p.direction)?exit-p.entryPrice:p.entryPrice-exit)*p.quantity;p.realizedPnl=gross-(p.entryPrice+exit)*p.quantity*(p.feeRate+p.slippageRate);p.markPrice=exit;p.closed=true;p.exitReason=reason;realizedTotal+=p.realizedPnl;}
+ private void closeInternal(Position p,double exit,String reason){double gross=("LONG".equals(p.direction)?exit-p.entryPrice:p.entryPrice-exit)*p.quantity;p.realizedPnl=gross-(p.entryPrice+exit)*p.quantity*p.feeRate-p.entryPrice*p.quantity*p.slippageRate;p.markPrice=exit;p.closed=true;p.exitReason=reason;realizedTotal+=p.realizedPnl;}
  public synchronized List<Position> getPositions(){return Collections.unmodifiableList(new ArrayList<>(positions));}
  public synchronized int getOpenCount(){int n=0;for(Position p:positions)if(!p.closed)n++;return n;}
  public synchronized double getRealizedTotal(){return realizedTotal;}
