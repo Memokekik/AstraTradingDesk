@@ -43,3 +43,8 @@ GitHub Actions her yeni commit'te testleri çalıştırır ve başarılıysa deb
 - Backtest yalnızca kapanmış Binance mumlarını kullanır.
 - Android adaptive launcher icon yapılandırıldı.
 - Gerçek borsa emirleri bu sürümde devre dışıdır; demo işlemler yereldir.
+
+## Release 1.3.0
+- Android version code 4 / version name 1.3.0.
+- Signed release builds use a private repository Actions keystore; see `RELEASE.md`.
+- Real exchange order submission remains disabled; demo trading is unchanged.
