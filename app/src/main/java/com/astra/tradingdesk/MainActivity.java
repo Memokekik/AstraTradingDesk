@@ -340,7 +340,7 @@ public class MainActivity extends Activity {
                 try{
                     JSONArray candles=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval=1h&limit=120"));
                     if(closedKlineCount(candles)<60){insufficient++;continue;}
-                    Analysis a=analyze(candles);ScanCandidate item=new ScanCandidate();item.symbol=symbol;item.verdict=a.verdict;item.price=a.price;item.change=ticker.optDouble("priceChangePercent");item.volumeRatio=a.volRatio;item.rsi=a.rsi;item.score=a.score;item.pattern=a.pattern;item.reason=a.reason;item.analysis=a;found.add(item);analyzed++;
+                    Analysis a=analyze(symbol,candles);ScanCandidate item=new ScanCandidate();item.symbol=symbol;item.verdict=a.verdict;item.price=a.price;item.change=ticker.optDouble("priceChangePercent");item.volumeRatio=a.volRatio;item.rsi=a.rsi;item.score=a.score;item.pattern=a.pattern;item.reason=a.reason;item.analysis=a;found.add(item);analyzed++;
                 }catch(Exception error){skipped++;}
                 try{Thread.sleep(120);}catch(InterruptedException e){Thread.currentThread().interrupt();break;}
             }
@@ -385,7 +385,8 @@ public class MainActivity extends Activity {
         while(count>0&&klines.getJSONArray(count-1).getLong(6)>=now)count--;
         return count;
     }
-    private Analysis analyze(JSONArray k)throws Exception{
+    private Analysis analyze(JSONArray k)throws Exception{return analyze(selected,k);}
+    private Analysis analyze(String symbol,JSONArray k)throws Exception{
         // Binance son mum henüz açık olabilir; yalnızca kapanmış mumları kullan.
         int n=closedKlineCount(k);
         if(n<60)throw new Exception("Analiz için en az 60 kapanmış mum gerekli.");
@@ -414,7 +415,7 @@ public class MainActivity extends Activity {
             a.pattern=summary.toString();
             if(pattern.confirmed)patternScore="NEGATİF".equals(pattern.bias)?-2:"POZİTİF".equals(pattern.bias)?2:0;
         }
-        a.core=IrisScanEngine.analyze("IRISUSDT",o,high,low,c,vol);
+        a.core=IrisScanEngine.analyze(symbol,o,high,low,c,vol);
         a.score=a.core.score;
         a.verdict=a.core.verdict;
         ArrayList<String> why=new ArrayList<>(a.core.reasons);
