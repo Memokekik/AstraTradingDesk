@@ -4,15 +4,20 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** Local-first multi-agent fan-out. Agents only advise; they cannot submit orders. */
 public final class IrisMultiAgentCoordinator {
+    private static final long TOTAL_TIMEOUT_SECONDS = 28L;
+    private static final int MAX_PARALLEL_AGENTS = 4;
+
     public interface LocalAgent { String generate(String prompt) throws Exception; }
+
     public static final class AgentReply {
         public final String id, role, text;
         public final boolean success;
@@ -20,31 +25,36 @@ public final class IrisMultiAgentCoordinator {
             this.id=id; this.role=role; this.text=text; this.success=success;
         }
     }
+
     public static final class Result {
         public final List<AgentReply> replies;
         public final String consensus;
         Result(List<AgentReply> replies, String consensus) {
-            this.replies=Collections.unmodifiableList(replies); this.consensus=consensus;
+            this.replies=Collections.unmodifiableList(new ArrayList<>(replies));
+            this.consensus=consensus;
         }
         public String format() {
-            StringBuilder out=new StringBuilder("IRIS ÇOKLU AJAN RAPORU\n");
+            StringBuilder out=new StringBuilder("IRIS ÇOKLU AJAN RAPORU\\n");
             for (AgentReply r:replies) {
-                out.append("\n[").append(r.id).append(" • ").append(r.role).append("] ");
-                out.append(r.success?r.text:"Yanıt alınamadı: "+r.text).append("\n");
+                out.append("\\n[").append(r.id).append(" • ").append(r.role).append("] ");
+                out.append(r.success?r.text:"Yanıt alınamadı: "+r.text).append("\\n");
             }
-            out.append("\n").append(consensus);
+            out.append("\\n").append(consensus);
             return out.toString();
         }
     }
 
     private final List<IrisAiProvider> providers;
     private final LocalAgent local;
+
     public IrisMultiAgentCoordinator(List<IrisAiProvider> providers, LocalAgent local) {
-        this.providers=new ArrayList<>(providers); this.local=local;
+        this.providers=providers==null?Collections.emptyList():new ArrayList<>(providers);
+        this.local=local;
     }
 
     public Result analyze(String prompt) {
-        ExecutorService pool=Executors.newFixedThreadPool(Math.max(1, providers.size()+1));
+        int workerCount=Math.min(MAX_PARALLEL_AGENTS,Math.max(1,providers.size()+(local==null?0:1)));
+        ExecutorService pool=Executors.newFixedThreadPool(workerCount);
         ArrayList<Future<AgentReply>> futures=new ArrayList<>();
         try {
             if (local!=null) futures.add(pool.submit(() -> {
@@ -58,13 +68,41 @@ public final class IrisMultiAgentCoordinator {
                     catch(Exception e) { return new AgentReply(provider.id(),provider.role(),message(e),false); }
                 }));
             }
+
             ArrayList<AgentReply> replies=new ArrayList<>();
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(TOTAL_TIMEOUT_SECONDS);
             for(Future<AgentReply> f:futures) {
-                try { replies.add(f.get(28,TimeUnit.SECONDS)); }
-                catch(Exception e) { f.cancel(true); replies.add(new AgentReply("AJAN","Zaman aşımı","28 saniye içinde yanıt alınamadı.",false)); }
+                long remaining=deadline-System.nanoTime();
+                if(remaining<=0L) {
+                    f.cancel(true);
+                    replies.add(timeoutReply());
+                    continue;
+                }
+                try {
+                    replies.add(f.get(remaining,TimeUnit.NANOSECONDS));
+                } catch(TimeoutException e) {
+                    f.cancel(true);
+                    replies.add(timeoutReply());
+                } catch(InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    f.cancel(true);
+                    replies.add(new AgentReply("AJAN","İptal","Analiz kullanıcı/iş parçacığı kesintisi nedeniyle durduruldu.",false));
+                    break;
+                } catch(ExecutionException e) {
+                    Throwable cause=e.getCause();
+                    String detail=cause instanceof Exception?message((Exception)cause):"Beklenmeyen ajan hatası.";
+                    replies.add(new AgentReply("AJAN","Çalışma hatası",detail,false));
+                }
             }
             return new Result(replies,buildConsensus(replies));
-        } finally { pool.shutdownNow(); }
+        } finally {
+            for(Future<AgentReply> f:futures) if(!f.isDone()) f.cancel(true);
+            pool.shutdownNow();
+        }
+    }
+
+    private static AgentReply timeoutReply() {
+        return new AgentReply("AJAN","Zaman aşımı","Tüm çoklu ajan analizi için toplam 28 saniyelik süre doldu.",false);
     }
 
     private static String safe(String value) {
@@ -79,9 +117,9 @@ public final class IrisMultiAgentCoordinator {
         int al=0,sat=0,bekle=0,ok=0;
         for(AgentReply r:replies) if(r.success) {
             ok++; String s=r.text.toUpperCase(Locale.ROOT);
-            if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*AL\\b.*")) al++;
-            else if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*SAT\\b.*")) sat++;
-            else if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*BEKLE\\b.*")) bekle++;
+            if(s.matches("(?s).*\\\\bKARAR\\\\s*[:：-]\\\\s*AL\\\\b.*")) al++;
+            else if(s.matches("(?s).*\\\\bKARAR\\\\s*[:：-]\\\\s*SAT\\\\b.*")) sat++;
+            else if(s.matches("(?s).*\\\\bKARAR\\\\s*[:：-]\\\\s*BEKLE\\\\b.*")) bekle++;
         }
         if(ok==0) return "Uzlaşı: Ajanlardan yanıt alınamadı. Yerel analiz/araç çıktısını kullan.";
         if(al+sat+bekle==0) return "Uzlaşı: Standart KARAR: AL/SAT/BEKLE etiketi bulunmadı; metinler bağımsız görüş olarak sunuldu, otomatik çoğunluk oyu üretilmedi.";
