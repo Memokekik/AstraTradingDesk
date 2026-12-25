@@ -24,39 +24,64 @@ public final class IrisLearningJournal {
         prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    /** Record the current decision and mature prior observations for this symbol. */
-    public synchronized String observe(String symbol, String verdict, double price, int score, long candleCloseTime) {
-        if (symbol == null || symbol.trim().isEmpty() || !positive(price)
-                || candleCloseTime <= 0
+    /**
+     * Record one decision per closed candle and evaluate it at the first available
+     * closed candle at or after its one-hour horizon. This avoids scoring old signals
+     * against an arbitrarily late scan price.
+     */
+    public synchronized String observe(String symbol, String verdict, double[] closes,
+                                       long[] candleCloseTimes, int score) {
+        if (symbol == null || symbol.trim().isEmpty() || closes == null
+                || candleCloseTimes == null || closes.length == 0
+                || closes.length != candleCloseTimes.length
                 || (!"AL".equals(verdict) && !"SAT".equals(verdict))) return "";
-        long now = candleCloseTime;
+        int last = closes.length - 1;
+        double currentPrice = closes[last];
+        long currentCandleTime = candleCloseTimes[last];
+        if (!positive(currentPrice) || currentCandleTime <= 0) return "";
+
         JSONArray old = read();
         JSONArray kept = new JSONArray();
         int evaluatedNow = 0;
+        long wallNow = System.currentTimeMillis();
 
         for (int i = 0; i < old.length(); i++) {
             JSONObject item = old.optJSONObject(i);
             if (item == null) continue;
             String itemSymbol = item.optString("symbol", "");
             String decision = item.optString("decision", "");
-            long storedCandleTime = item.optLong("candleTime", -1L);
-            long ageMs = storedCandleTime > 0
-                    ? now - storedCandleTime
-                    : System.currentTimeMillis() - item.optLong("time", System.currentTimeMillis());
             if (!item.optBoolean("evaluated", false)
                     && itemSymbol.equalsIgnoreCase(symbol)
-                    && ("AL".equals(decision) || "SAT".equals(decision))
-                    && ageMs >= HORIZON_MS) {
-                double entry = item.optDouble("price", 0);
-                if (positive(entry)) {
-                    double change = (price - entry) / entry * 100.0;
-                    double directional = "AL".equals(decision) ? change : -change;
+                    && ("AL".equals(decision) || "SAT".equals(decision))) {
+                long entryCandleTime = item.optLong("candleTime", -1L);
+                double exitPrice = 0.0;
+                long exitCandleTime = 0L;
+                if (entryCandleTime > 0) {
+                    long horizon = entryCandleTime + HORIZON_MS;
+                    for (int j = 0; j < candleCloseTimes.length; j++) {
+                        if (candleCloseTimes[j] >= horizon && positive(closes[j])) {
+                            exitPrice = closes[j];
+                            exitCandleTime = candleCloseTimes[j];
+                            break;
+                        }
+                    }
+                } else if (wallNow - item.optLong("time", wallNow) >= HORIZON_MS) {
+                    // Legacy journal entries did not store candle timestamps.
+                    exitPrice = currentPrice;
+                    exitCandleTime = currentCandleTime;
+                }
+                double entryPrice = item.optDouble("price", 0.0);
+                if (positive(entryPrice) && positive(exitPrice)) {
+                    double rawReturn = (exitPrice - entryPrice) / entryPrice * 100.0;
+                    double directional = "AL".equals(decision) ? rawReturn : -rawReturn;
                     try {
                         item.put("evaluated", true);
-                        item.put("returnPct", change);
+                        item.put("returnPct", rawReturn);
                         item.put("directionalPct", directional);
                         item.put("netDirectionalPct", directional - ROUND_TRIP_FEE_PCT);
-                        item.put("evaluatedAt", now);
+                        item.put("evaluatedAt", wallNow);
+                        item.put("exitPrice", exitPrice);
+                        item.put("exitCandleTime", exitCandleTime);
                         evaluatedNow++;
                     } catch (org.json.JSONException ignored) { }
                 }
@@ -64,37 +89,39 @@ public final class IrisLearningJournal {
             kept.put(item);
         }
 
-        JSONObject sample = new JSONObject();
-        try {
-            sample.put("symbol", symbol.toUpperCase(Locale.ROOT));
-            sample.put("decision", verdict);
-            sample.put("price", price);
-            sample.put("score", score);
-            sample.put("time", System.currentTimeMillis());
-            sample.put("candleTime", candleCloseTime);
-            sample.put("evaluated", false);
-            // One observation per symbol per closed candle; repeated scans cannot duplicate it.
-            boolean duplicateCandle = false;
-            for (int i = 0; i < kept.length(); i++) {
-                JSONObject prior = kept.optJSONObject(i);
-                if (prior != null
-                        && symbol.equalsIgnoreCase(prior.optString("symbol", ""))
-                        && prior.optLong("candleTime", -1L) == candleCloseTime) {
-                    duplicateCandle = true;
-                    break;
-                }
+        boolean duplicateCandle = false;
+        for (int i = 0; i < kept.length(); i++) {
+            JSONObject prior = kept.optJSONObject(i);
+            if (prior != null
+                    && symbol.equalsIgnoreCase(prior.optString("symbol", ""))
+                    && prior.optLong("candleTime", -1L) == currentCandleTime) {
+                duplicateCandle = true;
+                break;
             }
-            if (!duplicateCandle) kept.put(sample);
-        } catch (Exception ignored) { }
+        }
+
+        if (!duplicateCandle) {
+            JSONObject sample = new JSONObject();
+            try {
+                sample.put("symbol", symbol.toUpperCase(Locale.ROOT));
+                sample.put("decision", verdict);
+                sample.put("price", currentPrice);
+                sample.put("score", score);
+                sample.put("time", wallNow);
+                sample.put("candleTime", currentCandleTime);
+                sample.put("evaluated", false);
+                kept.put(sample);
+            } catch (org.json.JSONException ignored) { }
+        }
 
         JSONArray trimmed = new JSONArray();
-        int start = Math.max(0, kept.length() - MAX_SAMPLES);
-        for (int i = start; i < kept.length(); i++) trimmed.put(kept.opt(i));
+        int first = Math.max(0, kept.length() - MAX_SAMPLES);
+        for (int i = first; i < kept.length(); i++) trimmed.put(kept.opt(i));
         prefs.edit().putString(KEY, trimmed.toString()).apply();
 
         if (evaluatedNow == 0) return "";
         return String.format(Locale.US,
-                "%s: %d eski sinyal değerlendirildi. Ayrıntı için 'öğrenme performansı' komutunu kullan.",
+                "%s: %d eski sinyal, ilk uygun 1 saatlik kapanış fiyatıyla değerlendirildi. Ayrıntı için 'öğrenme performansı' komutunu kullan.",
                 symbol, evaluatedNow);
     }
 
