@@ -25,9 +25,11 @@ public final class IrisLearningJournal {
     }
 
     /** Record the current decision and mature prior observations for this symbol. */
-    public synchronized String observe(String symbol, String verdict, double price, int score) {
-        if (symbol == null || symbol.trim().isEmpty() || !positive(price)) return "";
-        long now = System.currentTimeMillis();
+    public synchronized String observe(String symbol, String verdict, double price, int score, long candleCloseTime) {
+        if (symbol == null || symbol.trim().isEmpty() || !positive(price)
+                || candleCloseTime <= 0
+                || (!"AL".equals(verdict) && !"SAT".equals(verdict))) return "";
+        long now = candleCloseTime;
         JSONArray old = read();
         JSONArray kept = new JSONArray();
         int evaluatedNow = 0;
@@ -40,7 +42,7 @@ public final class IrisLearningJournal {
             if (!item.optBoolean("evaluated", false)
                     && itemSymbol.equalsIgnoreCase(symbol)
                     && ("AL".equals(decision) || "SAT".equals(decision))
-                    && now - item.optLong("time", now) >= HORIZON_MS) {
+                    && now - item.optLong("candleTime", item.optLong("time", now)) >= HORIZON_MS) {
                 double entry = item.optDouble("price", 0);
                 if (positive(entry)) {
                     double change = (price - entry) / entry * 100.0;
@@ -64,9 +66,21 @@ public final class IrisLearningJournal {
             sample.put("decision", verdict);
             sample.put("price", price);
             sample.put("score", score);
-            sample.put("time", now);
+            sample.put("time", System.currentTimeMillis());
+            sample.put("candleTime", candleCloseTime);
             sample.put("evaluated", false);
-            kept.put(sample);
+            // One observation per symbol per closed candle; repeated scans cannot duplicate it.
+            boolean duplicateCandle = false;
+            for (int i = 0; i < kept.length(); i++) {
+                JSONObject prior = kept.optJSONObject(i);
+                if (prior != null
+                        && symbol.equalsIgnoreCase(prior.optString("symbol", ""))
+                        && prior.optLong("candleTime", -1L) == candleCloseTime) {
+                    duplicateCandle = true;
+                    break;
+                }
+            }
+            if (!duplicateCandle) kept.put(sample);
         } catch (Exception ignored) { }
 
         JSONArray trimmed = new JSONArray();
@@ -123,7 +137,7 @@ public final class IrisLearningJournal {
 
         if (completed == 0) {
             return String.format(Locale.US,
-                    "IRIS ÖĞRENME GÜNLÜĞÜ\nKaydedilen AL/SAT sinyali: %d\nDeğerlendirme bekleyen: %d\nHenüz ölçülebilir sonuç yok. Aynı parite yeniden tarandığında en az 1 saat geçmiş kapanmış mum verisiyle değerlendirme yapılır.",
+                    "IRIS ÖĞRENME GÜNLÜĞÜ\nKaydedilen AL/SAT sinyali: %d\nDeğerlendirme bekleyen: %d\nHenüz ölçülebilir sonuç yok. Sinyaller her kapanmış mum için bir kez kaydedilir ve en az 1 saat sonraki kapanmış mumda değerlendirilir.",
                     totalSignals, pending);
         }
 
