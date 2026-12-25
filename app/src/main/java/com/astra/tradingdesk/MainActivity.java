@@ -202,7 +202,7 @@ public class MainActivity extends Activity {
                 float y=cy-h*.35f+(float)((t*38)%(h*.7f));
                 canvas.drawLine(cx-h*.36f,y,cx+h*.36f,y,p);
             }
-            postInvalidateDelayed(scanning?32:65);
+            postInvalidateDelayed(scanning?32:100);
         }
     }
 
