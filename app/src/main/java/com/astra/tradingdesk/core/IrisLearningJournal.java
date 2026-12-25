@@ -86,6 +86,33 @@ public final class IrisLearningJournal {
                 symbol, evaluatedNow, completed, wins, completed, winRate, average);
     }
 
+    public synchronized String getSummary() {
+        JSONArray samples = read();
+        int completed = 0, wins = 0, pending = 0;
+        double total = 0.0;
+        for (int i = 0; i < samples.length(); i++) {
+            JSONObject item = samples.optJSONObject(i);
+            if (item == null) continue;
+            String decision = item.optString("decision", "");
+            if (!"AL".equals(decision) && !"SAT".equals(decision)) continue;
+            if (!item.optBoolean("evaluated", false)) pending++;
+            else {
+                completed++;
+                double directional = item.optDouble("directionalPct", 0.0);
+                total += directional;
+                if (directional > 0) wins++;
+            }
+        }
+        if (completed == 0) {
+            return String.format(Locale.US,
+                    "IRIS öğrenme günlüğünde %d AL/SAT örneği var; %d tanesi bir saatlik değerlendirme bekliyor. Henüz ölçülebilir sonuç yok. Yeni taramalarla kayıt birikecek.",
+                    pending, pending);
+        }
+        return String.format(Locale.US,
+                "IRIS PAPER PERFORMANS\nDeğerlendirilen AL/SAT sinyali: %d\nYön doğru: %d/%d (%.1f%%)\nOrtalama yönsel fiyat hareketi: %+.3f%%\nDeğerlendirme bekleyen: %d\n\nBu istatistikler geçmiş gözlemlerdir; kalibre edilmiş başarı olasılığı veya kâr garantisi değildir. Komisyon/kayma dahil değildir.",
+                completed, wins, completed, wins * 100.0 / completed, total / completed, pending);
+    }
+
     public synchronized int getSampleCount() { return read().length(); }
 
     private JSONArray read() {
