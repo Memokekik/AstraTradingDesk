@@ -39,7 +39,8 @@ public final class PaperTradingEngine {
 
     /** Updates a simulated market price and triggers stop/target exits. */
     public synchronized List<Position> updatePrice(String symbol,double price) {
-        if(!positive(price))throw new IllegalArgumentException("Fiyat geçersiz.");
+        if(symbol==null||symbol.trim().isEmpty()||!positive(price))
+            throw new IllegalArgumentException("Fiyat veya parite geçersiz.");
         List<Position> closedNow=new ArrayList<>();
         for(Position p:positions) {
             if(!p.closed&&p.symbol.equalsIgnoreCase(symbol)) {
@@ -82,18 +83,27 @@ public final class PaperTradingEngine {
         return out.toString();
     }
 
+    /** Restore only structurally and financially valid local records. */
     public synchronized void restoreState(String snapshot) {
         positions.clear();realizedTotal=0;
         if(snapshot==null||snapshot.trim().isEmpty())return;
-        for(String row:snapshot.split("\n")) {
+        for(String row:snapshot.split("\\n")) {
             try {
-                String[] v=row.split("\\|",-1);
-                if(v.length!=10)continue;
-                Position p=new Position(v[0],Double.parseDouble(v[1]),Double.parseDouble(v[2]),
-                        Double.parseDouble(v[3]),Double.parseDouble(v[4]),Double.parseDouble(v[5]));
-                p.markPrice=Double.parseDouble(v[6]);p.closed=Boolean.parseBoolean(v[7]);
-                p.realizedPnl=Double.parseDouble(v[8]);p.exitReason=v[9];
-                if(!positive(p.quantity)||!positive(p.entryPrice)||!positive(p.markPrice))continue;
+                String[] v=row.split("\\\\|",-1);
+                if(v.length!=10||v[0].trim().isEmpty()
+                        ||!("true".equalsIgnoreCase(v[7])||"false".equalsIgnoreCase(v[7])))continue;
+                double quantity=Double.parseDouble(v[1]),entry=Double.parseDouble(v[2]);
+                double stop=Double.parseDouble(v[3]),target=Double.parseDouble(v[4]);
+                double feeRate=Double.parseDouble(v[5]),mark=Double.parseDouble(v[6]);
+                boolean closed=Boolean.parseBoolean(v[7]);
+                double pnl=Double.parseDouble(v[8]);
+                if(!positive(quantity)||!positive(entry)||!positive(stop)||!positive(target)||!positive(mark)
+                        ||stop>=entry||target<=entry||!Double.isFinite(feeRate)||feeRate<0||feeRate>0.02
+                        ||!Double.isFinite(pnl))continue;
+                Position p=new Position(v[0].trim().toUpperCase(),quantity,entry,stop,target,feeRate);
+                p.markPrice=mark;p.closed=closed;p.realizedPnl=pnl;p.exitReason=v[9];
+                if(closed&&p.exitReason.trim().isEmpty())continue;
+                if(!closed&&(!p.exitReason.isEmpty()||p.realizedPnl!=0.0))continue;
                 positions.add(p);if(p.closed)realizedTotal+=p.realizedPnl;
             } catch(Exception ignored) { /* Ignore malformed local records, keep valid ones. */ }
         }
