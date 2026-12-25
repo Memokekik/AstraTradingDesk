@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener((v,insets)->{root.setPadding(dp(18),insets.getSystemWindowInsetTop()+dp(8),dp(18),insets.getSystemWindowInsetBottom()+dp(8));return insets;});
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(0,dp(8),0,dp(14));
         LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);
-        TextView logo=txt("IRIS",27,RED,true);logo.setLetterSpacing(0.10f);brand.addView(logo);
+        TextView logo=txt("IRIS",27,Color.rgb(177,116,255),true);logo.setLetterSpacing(0.10f);brand.addView(logo);
         brand.addView(txt("TRADING INTELLIGENCE  /  BINANCE SPOT",9,MUTED,true));
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView live=txt("● CANLI",10,GREEN,true);live.setPadding(dp(10),dp(8),dp(10),dp(8));live.setBackground(rounded(Color.rgb(10,42,43),GREEN));top.addView(live);
