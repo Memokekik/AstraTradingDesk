@@ -21,14 +21,14 @@ public final class IrisGeminiProvider implements IrisAiProvider {
     @Override public String generate(String prompt) throws Exception {
         String key = keys.get(id());
         if (key.isEmpty()) throw new IllegalStateException("Gemini API anahtarı tanımlı değil.");
-        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + java.net.URLEncoder.encode(key, "UTF-8"));
+        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
         JSONObject part = new JSONObject().put("text", "IRIS için bağımsız analiz yap. Piyasa verisi uydurma, işlem gerçekleştirme, belirsizliği açıkla.\n\n" + prompt);
         JSONObject body = new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray().put(part))));
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) url.openConnection();
             c.setRequestMethod("POST"); c.setConnectTimeout(8000); c.setReadTimeout(25000);
-            c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json; charset=utf-8"); c.setRequestProperty("x-goog-api-key", key);
             byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
             c.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream out = c.getOutputStream()) { out.write(bytes); }
