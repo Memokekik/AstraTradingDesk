@@ -227,7 +227,7 @@ public class MainActivity extends Activity {
         identity.addView(txt("Yapay Zekâ Destekli\nProfesyonel Trading Asistanı",wide?12:14,MUTED,true));
         TextView state=txt("● Sistem Aktif",10,GREEN,true);state.setPadding(0,dp(8),0,0);identity.addView(state);
         identity.addView(txt("Son tarama: "+(scanCandidates.isEmpty()?"Henüz yapılmadı":"Tamamlandı"),9,MUTED,false));
-        heroRow.addView(identity,new LinearLayout.LayoutParams(0,-2,1));hero.addView(heroRow);
+        heroRow.addView(identity,new LinearLayout.LayoutParams(0,-2,1));hero.addView(heroRow);heroRow.setOnClickListener(v->startActivity(new android.content.Intent(MainActivity.this,AgentActivity.class)));
         TextView greeting=txt("Merhaba! Piyasa verilerini analiz etmeye hazırım.",10,Color.rgb(205,180,255),false);greeting.setPadding(dp(4),dp(5),0,dp(6));hero.addView(greeting);
         Button scan=button("✦  YAPAY ZEKÂ ANALİZİNİ BAŞLAT");scan.setTextColor(WHITE);scan.setBackground(rounded(Color.rgb(91,31,180),Color.rgb(178,100,255)));hero.addView(scan);scan.setOnClickListener(v->{if(!scanBusy)scanOneHourMarket();});
         center.addView(hero);
