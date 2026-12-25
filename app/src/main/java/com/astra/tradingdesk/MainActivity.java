@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
         }
         throw new Exception("Binance yedek adreslerinin hiçbiri yanıt vermedi. İnternet/DNS/VPN bağlantısını kontrol et. Ayrıntı: "+lastError);
     }
-    private void render(){content.removeAllViews();switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;default:homePage();break;}}
+    private void render(){content.removeAllViews();switch(page){case "SONUÇLAR":resultsPage();break;case "TARAMA":scanPage();break;case "PORTFÖY":paperPage();break;case "PERFORMANS":backtestPage();break;case "RİSK":riskPage();break;case "SİNYALLER":signalPage();break;case "PİYASA":default:homePage();break;}}
     /** Animated IRIS scanner: a stylized eye with rotating red scan rings. */
     private class IrisScanView extends View {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
