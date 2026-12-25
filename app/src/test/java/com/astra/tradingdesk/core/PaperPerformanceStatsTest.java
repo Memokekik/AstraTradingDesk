@@ -39,6 +39,18 @@ public class PaperPerformanceStatsTest {
         assertEquals(1.0, stats.maxDrawdownPercent, 0.000001);
     }
 
+    @Test public void breakEvenTradesCountInClosedTradesButNotWinsOrLosses() {
+        PaperTradingEngine engine = new PaperTradingEngine();
+        PaperTradingEngine.Position flat = engine.openLong("BTCUSDT", 1, 100, 90, 130, 0);
+        engine.close(flat, 100);
+        PaperPerformanceStats stats = PaperPerformanceStats.calculate(engine.getPositions(), 1000);
+        assertEquals(1, stats.closedTrades);
+        assertEquals(0, stats.wins);
+        assertEquals(0, stats.losses);
+        assertEquals(0, stats.winRatePercent, 0.000001);
+        assertEquals(0, stats.expectancy, 0.000001);
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void rejectsInvalidStartingCapital() {
         PaperPerformanceStats.calculate(new PaperTradingEngine().getPositions(), 0);
