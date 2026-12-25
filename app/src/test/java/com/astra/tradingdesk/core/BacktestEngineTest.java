@@ -26,6 +26,15 @@ public class BacktestEngineTest {
         BacktestEngine.Result costly=BacktestEngine.run(o,h,l,c,s,1000,1,2,2,0.1,0.1);
         assertTrue(costly.finalCapital<clean.finalCapital);
     }
+
+    @Test public void doesNotReenterOnSameCandleAfterTargetExit() {
+        double[] o={100,100,100},h={101,101,105},l={99,99,99},c={100,100,104};
+        int[] s={1,1,0};
+        BacktestEngine.Result r=BacktestEngine.run(o,h,l,c,s,1000,1,2,2,0,0);
+        assertEquals("Aynı mumda ikinci pozisyon açılmamalı",1,r.trades);
+        assertEquals("TARGET",r.tradeList.get(0).exitReason);
+    }
+
     @Test(expected=IllegalArgumentException.class)
     public void rejectsRiskAboveFivePercent() {
         double[] x={100,100,100};
