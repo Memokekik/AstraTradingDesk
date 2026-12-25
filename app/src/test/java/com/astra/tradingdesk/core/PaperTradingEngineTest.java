@@ -24,4 +24,24 @@ public class PaperTradingEngineTest {
     public void rejectsInvalidLongRiskLevels() {
         new PaperTradingEngine().openLong("BTCUSDT",1,100,110,120,0.1);
     }
+    @Test public void restoreIgnoresCorruptRecordsAndKeepsValidOnes() {
+        PaperTradingEngine source=new PaperTradingEngine();
+        source.openLong("BTCUSDT",0.01,100000,98000,103000,0.1);
+        PaperTradingEngine.Position closed=source.openLong("ETHUSDT",1,3000,2900,3200,0.1);
+        source.close(closed,3100);
+        String valid=source.exportState();
+        String corrupt="BAD|1|100|110|120|0.001|100|false|0|\n"
+                +"BADFEE|1|100|90|120|0.5|100|false|0|\n"
+                +"BADBOOL|1|100|90|120|0.001|100|maybe|0|\n";
+        PaperTradingEngine restored=new PaperTradingEngine();
+        restored.restoreState(valid+"\n"+corrupt);
+        assertEquals(2,restored.getPositions().size());
+        assertEquals(source.getRealizedTotal(),restored.getRealizedTotal(),0.000001);
+    }
+    @Test public void restoreRejectsNonFiniteAndInvalidOpenPositionState() {
+        PaperTradingEngine restored=new PaperTradingEngine();
+        restored.restoreState("BTCUSDT|NaN|100|90|120|0.001|100|false|0|");
+        restored.restoreState("BTCUSDT|1|100|90|120|0.001|Infinity|false|0|");
+        assertTrue(restored.getPositions().isEmpty());
+    }
 }
