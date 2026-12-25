@@ -34,12 +34,12 @@ public final class IrisMultiAgentCoordinator {
             this.consensus=consensus;
         }
         public String format() {
-            StringBuilder out=new StringBuilder("IRIS ÇOKLU AJAN RAPORU\\n");
+            StringBuilder out=new StringBuilder("IRIS ÇOKLU AJAN RAPORU\n");
             for (AgentReply r:replies) {
-                out.append("\\n[").append(r.id).append(" • ").append(r.role).append("] ");
-                out.append(r.success?r.text:"Yanıt alınamadı: "+r.text).append("\\n");
+                out.append("\n[").append(r.id).append(" • ").append(r.role).append("] ");
+                out.append(r.success?r.text:"Yanıt alınamadı: "+r.text).append("\n");
             }
-            out.append("\\n").append(consensus);
+            out.append("\n").append(consensus);
             return out.toString();
         }
     }
@@ -117,9 +117,9 @@ public final class IrisMultiAgentCoordinator {
         int al=0,sat=0,bekle=0,ok=0;
         for(AgentReply r:replies) if(r.success) {
             ok++; String s=r.text.toUpperCase(Locale.ROOT);
-            if(s.matches("(?s).*\\\\bKARAR\\\\s*[:：-]\\\\s*AL\\\\b.*")) al++;
-            else if(s.matches("(?s).*\\\\bKARAR\\\\s*[:：-]\\\\s*SAT\\\\b.*")) sat++;
-            else if(s.matches("(?s).*\\\\bKARAR\\\\s*[:：-]\\\\s*BEKLE\\\\b.*")) bekle++;
+            if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*AL\\b.*")) al++;
+            else if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*SAT\\b.*")) sat++;
+            else if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*BEKLE\\b.*")) bekle++;
         }
         if(ok==0) return "Uzlaşı: Ajanlardan yanıt alınamadı. Yerel analiz/araç çıktısını kullan.";
         if(al+sat+bekle==0) return "Uzlaşı: Standart KARAR: AL/SAT/BEKLE etiketi bulunmadı; metinler bağımsız görüş olarak sunuldu, otomatik çoğunluk oyu üretilmedi.";
