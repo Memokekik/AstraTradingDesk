@@ -50,6 +50,7 @@ public final class BacktestEngine {
         double cash=initialCapital,peak=initialCapital,maxDd=0,gp=0,gl=0;
         int wins=0,losses=0; Position p=null; List<Trade> trades=new ArrayList<>();
         for(int i=0;i<close.length;i++) {
+            boolean exitedThisCandle=false;
             if(p!=null) {
                 double exit=Double.NaN; String reason="";
                 if(open[i]<=p.stop){exit=open[i]*(1-slippagePercent/100);reason="STOP_GAP";}
@@ -65,9 +66,11 @@ public final class BacktestEngine {
                     trades.add(new Trade(p.entryIndex,i,p.entry,exit,p.qty,pnl,r,reason));
                     if(pnl>0){wins++;gp+=pnl;}else{losses++;gl+=-pnl;}
                     p=null;
+                    exitedThisCandle=true;
                 }
             }
-            if(p==null&&i>0&&signals[i-1]>0&&cash>0) {
+            // Never re-enter on the same candle after an intrabar exit.
+            if(p==null&&!exitedThisCandle&&i>0&&signals[i-1]>0&&cash>0) {
                 double entry=open[i]*(1+slippagePercent/100);
                 double stop=entry*(1-stopPercent/100),target=entry*(1+stopPercent/100*targetR);
                 double riskCash=cash*riskPercent/100;
