@@ -186,9 +186,9 @@ public final class IrisLearningJournal {
                         + "En iyi / en kötü net gözlem: %+.3f%% / %+.3f%%\n"
                         + "Komisyon varsayımı: %.2f%% gidiş-dönüş; kayma ve spread hariç.\n\n"
                         + "PUAN GÜCÜNE GÖRE\n"
-                        + "Zayıf (|puan| 0-3): %d örnek, net ort. %+.3f%%, pozitif %d/%d\n"
-                        + "Orta (|puan| 4-7): %d örnek, net ort. %+.3f%%, pozitif %d/%d\n"
-                        + "Güçlü (|puan| 8+): %d örnek, net ort. %+.3f%%, pozitif %d/%d\n\n"
+                        + "Temel (|puan| 22-29): %d örnek, net ort. %+.3f%%, pozitif %d/%d\n"
+                        + "Orta (|puan| 30-39): %d örnek, net ort. %+.3f%%, pozitif %d/%d\n"
+                        + "Güçlü (|puan| 40+): %d örnek, net ort. %+.3f%%, pozitif %d/%d\n\n"
                         + "Bu veriler geçmiş sinyal gözlemleridir; kalibre edilmiş başarı olasılığı veya gerçek portföy getirisi değildir. Yeterli örnek oluşmadan gruplar karşılaştırılmamalıdır.",
                 completed, pending,
                 grossWins, completed, grossWins * 100.0 / completed,
