@@ -175,20 +175,40 @@ public class MainActivity extends Activity {
     }
 
     private void homePage(){
-        LinearLayout intro=card();intro.setPadding(dp(18),dp(18),dp(18),dp(18));
-        intro.addView(txt("IRIS YAPAY ZEKÂ ASİSTANI",10,RED,true));
-        TextView headline=txt("Piyasayı IRIS analiz etsin.",24,WHITE,true);headline.setPadding(0,dp(10),0,dp(8));intro.addView(headline);
-        intro.addView(txt("Binance Spot • 1 saatlik kapanmış mumlar • Price Action + SMC + formasyon analizi",12,MUTED,false));content.addView(intro);
-        View space=new View(this);content.addView(space,new LinearLayout.LayoutParams(1,dp(8)));
-        IrisScanView iris=new IrisScanView(this);iris.setScanning(scanBusy);iris.setOnClickListener(v->{if(!scanBusy)scanOneHourMarket();});
-        iris.setContentDescription("IRIS yapay zekâ taramasını başlat");
-        content.addView(iris,new LinearLayout.LayoutParams(-1,dp(238)));
-        TextView irisName=txt("I R I S",18,RED,true);irisName.setGravity(Gravity.CENTER);irisName.setLetterSpacing(0.24f);content.addView(irisName);
-        TextView irisState=txt(scanBusy?"PİYASA TARAMASI SÜRÜYOR":"BAŞLAMAK İÇİN IRIS'E DOKUN",10,MUTED,true);irisState.setGravity(Gravity.CENTER);irisState.setPadding(0,dp(5),0,dp(14));content.addView(irisState);
-        TextView hint=txt("IRIS, en yüksek hacimli 60 USDT paritesini tarar ve en güçlü 10 adayı sıralar.",11,MUTED,false);hint.setGravity(Gravity.CENTER);hint.setPadding(dp(4),0,dp(4),dp(18));content.addView(hint);
-        Button chat=button("🎙  IRIS İLE KONUŞ  •  YAPAY ZEKÂ AJANI");chat.setTextColor(WHITE);chat.setAllCaps(false);chat.setBackground(rounded(Color.rgb(44,13,28),RED));chat.setOnClickListener(v->startActivity(new android.content.Intent(this,AgentActivity.class)));LinearLayout.LayoutParams chatP=new LinearLayout.LayoutParams(-1,dp(52));chatP.bottomMargin=dp(12);content.addView(chat,chatP);
-        LinearLayout quick=card();line(quick,"Piyasa","Binance Spot",WHITE);line(quick,"Zaman dilimi","1 Saat",CYAN);line(quick,"Tarama evreni","En yüksek hacimli 60 uygun USDT paritesi",WHITE);line(quick,"Emir modu","Sadece analiz • Otomatik emir yok",GREEN);content.addView(quick);
-        if(!scanCandidates.isEmpty()){heading("SON TARAMA");for(int i=0;i<Math.min(3,scanCandidates.size());i++)content.addView(candidateRow(scanCandidates.get(i),i+1));TextView more=txt("İlk 10 sonucu görüntüle →",12,CYAN,true);more.setPadding(dp(4),dp(10),0,dp(8));more.setOnClickListener(v->{page="SONUÇLAR";render();});content.addView(more);}
+        // IRIS neon command dashboard: live values are sourced from the existing Binance/paper engines.
+        LinearLayout hero=card();hero.setPadding(dp(16),dp(16),dp(16),dp(16));
+        GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(35,12,78),Color.rgb(12,20,48),Color.rgb(7,12,24)});heroBg.setCornerRadius(dp(20));heroBg.setStroke(dp(1),Color.rgb(116,54,255));hero.setBackground(heroBg);
+        LinearLayout brandRow=new LinearLayout(this);brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark=txt("✦",30,Color.rgb(190,95,255),true);brandRow.addView(mark);
+        LinearLayout brandText=new LinearLayout(this);brandText.setOrientation(1);brandText.setPadding(dp(9),0,0,0);
+        brandText.addView(txt("IRIS",24,WHITE,true));brandText.addView(txt("AI TRADING ASSISTANT",9,CYAN,true));brandRow.addView(brandText,new LinearLayout.LayoutParams(0,-2,1));
+        brandRow.addView(txt("● CANLI",10,GREEN,true));hero.addView(brandRow);
+        TextView slogan=txt("Piyasayı takip etme, piyasayı anla.",17,WHITE,true);slogan.setPadding(0,dp(18),0,dp(5));hero.addView(slogan);
+        hero.addView(txt("Binance Spot  •  Gerçek zamanlı piyasa verisi  •  Demo işlem modu",10,MUTED,false));
+        IrisScanView iris=new IrisScanView(this);iris.setScanning(scanBusy);LinearLayout.LayoutParams irisP=new LinearLayout.LayoutParams(-1,dp(150));irisP.topMargin=dp(8);hero.addView(iris,irisP);
+        TextView assistant=txt(scanBusy?"PİYASA ANALİZ EDİLİYOR":"IRIS ANALİZ İÇİN HAZIR",10,CYAN,true);assistant.setGravity(Gravity.CENTER);hero.addView(assistant);
+        Button start=button("✦  YAPAY ZEKÂ ANALİZİ BAŞLAT");start.setTextColor(WHITE);start.setBackground(rounded(Color.rgb(74,24,160),Color.rgb(174,87,255)));LinearLayout.LayoutParams startP=new LinearLayout.LayoutParams(-1,dp(50));startP.topMargin=dp(12);hero.addView(start,startP);start.setOnClickListener(v->{if(!scanBusy)scanOneHourMarket();});
+        content.addView(hero);
+        heading("PİYASA ÖZETİ");
+        JSONObject btc=find("BTCUSDT"),eth=find("ETHUSDT");
+        LinearLayout prices=new LinearLayout(this);prices.setOrientation(0);
+        LinearLayout b=statTile("BITCOIN / USDT",btc==null?"—":fmt.format(btc.optDouble("lastPrice")),CYAN);
+        LinearLayout e=statTile("ETHEREUM / USDT",eth==null?"—":fmt.format(eth.optDouble("lastPrice")),CYAN);
+        prices.addView(b,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,-2,1);ep.setMargins(dp(8),0,0,0);prices.addView(e,ep);content.addView(prices);
+        heading("PİYASA TARAMASI");
+        LinearLayout scan=card();line(scan,"Tarama evreni","60 yüksek hacimli USDT paritesi",WHITE);line(scan,"Zaman dilimi","1 saatlik kapanmış mum",CYAN);line(scan,"Sıralama","En güçlü 10 aday",GREEN);
+        Button see=button("TARAMA SONUÇLARINI AÇ  →");scan.addView(see);see.setOnClickListener(v->{page="SONUÇLAR";render();});content.addView(scan);
+        if(!scanCandidates.isEmpty()){for(int i=0;i<Math.min(3,scanCandidates.size());i++)content.addView(candidateRow(scanCandidates.get(i),i+1));}
+        heading("PORTFÖY VE DEMO İŞLEMLER");
+        LinearLayout portfolio=card();line(portfolio,"Demo gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
+        line(portfolio,"İşlem modu","SANAL • Gerçek emir gönderilmez",CYAN);
+        Button paperButton=button("DEMO PORTFÖYÜNÜ AÇ  →");portfolio.addView(paperButton);paperButton.setOnClickListener(v->{page="PORTFÖY";render();});content.addView(portfolio);
+        heading("IRIS ANALİZ ARAÇLARI");
+        LinearLayout tools=card();
+        String[][] actions={{"Grafikler ve teknik analiz","TARAMA"},{"Performans / geriye dönük test","PERFORMANS"},{"Stratejiler ve risk hesaplama","RİSK"},{"Son sinyaller ve bildirimler","SİNYALLER"},{"IRIS ile sesli sohbet","AJAN"}};
+        for(String[] action:actions){TextView item=txt("✧  "+action[0]+"   →",12,WHITE,true);item.setPadding(dp(4),dp(12),dp(4),dp(12));tools.addView(item);View divider=new View(this);divider.setBackgroundColor(Color.rgb(37,48,76));tools.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));item.setOnClickListener(v->{if(action[1].equals("AJAN"))startActivity(new android.content.Intent(this,AgentActivity.class));else if(action[1].equals("RİSK")){page="RİSK";render();}else if(action[1].equals("SİNYALLER")){page="SİNYALLER";render();}else if(action[1].equals("PERFORMANS")){page="PERFORMANS";render();}else{page="TARAMA";render();}});}
+        content.addView(tools);
+        TextView disclaimer=txt("IRIS puanları teknik değerlendirmedir; başarı olasılığı veya getiri garantisi değildir.",9,MUTED,false);disclaimer.setPadding(dp(4),dp(12),dp(4),0);content.addView(disclaimer);
     }
     private class ScanCandidate{String symbol,verdict,pattern,reason;double price,change,volumeRatio,rsi;int score;Analysis analysis;}
     private LinearLayout candidateRow(ScanCandidate item,int rank){
