@@ -182,8 +182,8 @@ public class AgentActivity extends Activity {
                 int n=k.length();long now=System.currentTimeMillis();while(n>0&&k.getJSONArray(n-1).getLong(6)>=now)n--;
                 if(n<60){rows.add(symbol+" • yeterli kapanmış mum yok");continue;}
                 double[] open=new double[n],high=new double[n],low=new double[n],close=new double[n],volume=new double[n];
-                long lastClosedCandleTime=0L;
-                for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);open[i]=x.getDouble(1);high[i]=x.getDouble(2);low[i]=x.getDouble(3);close[i]=x.getDouble(4);volume[i]=x.getDouble(5);lastClosedCandleTime=x.getLong(6);}
+                long[] candleCloseTimes=new long[n];
+                for(int i=0;i<n;i++){JSONArray x=k.getJSONArray(i);open[i]=x.getDouble(1);high[i]=x.getDouble(2);low[i]=x.getDouble(3);close[i]=x.getDouble(4);volume[i]=x.getDouble(5);candleCloseTimes[i]=x.getLong(6);}
                 TechnicalAnalysis.Result a=TechnicalAnalysis.analyze(close,volume);
                 PriceActionAnalysis.Result pa=PriceActionAnalysis.analyze(open,high,low,close,volume);
                 SmartMoneyAnalysis.Result smc=SmartMoneyAnalysis.analyze(open,high,low,close,volume);
@@ -198,7 +198,7 @@ public class AgentActivity extends Activity {
                         total<=-4&&!hardBull?"SAT":"BEKLE";
                 rows.add(String.format(Locale.US,"%s • KARAR %s • toplam %+d [TA %+d / PA %+d / SMC %+d] • RSI %.1f • %,.8f USDT • hacim %.2fx • %s • %s • %s",
                         symbol,verdict,total,a.score,pa.score,smc.score,a.rsi14,a.lastPrice,a.volumeRatio,pa.event,smc.structure,pattern));
-                String learningNote=learningJournal.observe(symbol,verdict,a.lastPrice,total,lastClosedCandleTime);
+                String learningNote=learningJournal.observe(symbol,verdict,close,candleCloseTimes,total);
                 if(!learningNote.isEmpty())learningRows.add(learningNote);
                 String demoNote=paperTradingBook.observe(symbol,verdict,high,low,close);
                 if(!demoNote.isEmpty())learningRows.add("DEMO • "+demoNote);
