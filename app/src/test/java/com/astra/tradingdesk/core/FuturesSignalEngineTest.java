@@ -7,11 +7,11 @@ public class FuturesSignalEngineTest {
     private double[][] market(boolean rising) {
         int n=100; double[] o=new double[n],h=new double[n],l=new double[n],c=new double[n],v=new double[n];
         for(int i=0;i<n;i++){
-            double base=100.0+(rising?1:-1)*(0.15*i+0.4*Math.sin(i*1.3));
+            double base=100.0+(rising?1:-1)*(0.08*i+0.5*Math.sin(i*1.3));
             c[i]=base;
-            o[i]=base-(rising?0.08:-0.08);
-            h[i]=Math.max(o[i],c[i])+0.25;
-            l[i]=Math.min(o[i],c[i])-0.25;
+            o[i]=base-(rising?0.30:-0.30);
+            h[i]=Math.max(o[i],c[i])+0.05;
+            l[i]=Math.min(o[i],c[i])-0.05;
             v[i]=1000;
         }
         v[n-1]=1500;
