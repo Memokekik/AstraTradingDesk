@@ -76,15 +76,20 @@ public final class IrisPaperTradingBook {
     }
 
     public synchronized String getSummary() {
-        int open = 0, closed = 0;
+        int open = 0;
         double unrealized = 0;
-        for (PaperTradingEngine.Position p : engine.getPositions()) {
-            if (p.isClosed()) closed++;
-            else { open++; unrealized += p.getUnrealizedPnl(); }
+        List<PaperTradingEngine.Position> positions = engine.getPositions();
+        for (PaperTradingEngine.Position p : positions) {
+            if (!p.isClosed()) { open++; unrealized += p.getUnrealizedPnl(); }
         }
+        PaperPerformanceStats stats = PaperPerformanceStats.calculate(positions, 1000.0);
+        String factor = Double.isInfinite(stats.profitFactor) ? "infinity"
+                : String.format(Locale.US, "%.2f", stats.profitFactor);
         return String.format(Locale.US,
-                "IRIS DEMO PORTFÖYÜ (GERÇEK EMİR YOK)\nAçık pozisyon: %d/%d\nKapanan demo işlem: %d\nGerçekleşen demo K/Z: %+.4f USDT\nAçık pozisyonların tahmini K/Z: %+.4f USDT\nSanal işlem başı planlı risk: %.2f USDT\nAzami pozisyon büyüklüğü: %.2f USDT\nKomisyon varsayımı: %.2f%% (alış ve satış)",
-                open, MAX_OPEN_POSITIONS, closed, engine.getRealizedTotal(), unrealized,
+                "IRIS DEMO PORTFOYU (GERCEK EMIR YOK)\\nAcik pozisyon: %d/%d\\nKapanan demo islem: %d\\nGerceklesen demo K/Z: %+.4f USDT\\nAcik pozisyonlarin tahmini K/Z: %+.4f USDT\\nKazanma orani: %.1f%% (%d kazanc / %d kayip)\\nOrtalama kazanc: %+.4f USDT\\nOrtalama kayip: %+.4f USDT\\nKar faktoru: %s\\nIslem basi beklenti: %+.4f USDT\\nMaksimum dusus: %.2f%%\\nPerformans baslangic bakiyesi: 1000.00 USDT\\nSanal islem basi planli risk: %.2f USDT\\nAzami pozisyon buyuklugu: %.2f USDT\\nKomisyon varsayimi: %.2f%% (alis ve satis)",
+                open, MAX_OPEN_POSITIONS, stats.closedTrades, engine.getRealizedTotal(), unrealized,
+                stats.winRatePercent, stats.wins, stats.losses, stats.averageWin, stats.averageLoss,
+                factor, stats.expectancy, stats.maxDrawdownPercent,
                 STARTING_RISK_USDT, MAX_NOTIONAL_USDT, FEE_PERCENT);
     }
 
