@@ -54,8 +54,9 @@ public final class AutoPaperTrader {
             return new Result(0,opportunities.size(),messages);
         }
 
-        int opened=0,skipped=0;
+        int opened=0,skipped=0,alSignals=0,qualifiedSignals=0,bestScore=Integer.MIN_VALUE,bestAlScore=Integer.MIN_VALUE;
         for(Opportunity o:opportunities) {
+            if(o!=null){bestScore=Math.max(bestScore,o.score);if("AL".equals(o.verdict)){alSignals++;bestAlScore=Math.max(bestAlScore,o.score);if(o.score>=22)qualifiedSignals++;}}
             if(openCount>=maxOpen) { skipped++; continue; }
             if(o==null||!"AL".equals(o.verdict)||o.score<22||!validSymbol(o.symbol)||
                     !positive(o.price)||!positive(o.atr)) { skipped++; continue; }
@@ -81,7 +82,11 @@ public final class AutoPaperTrader {
                 messages.add(o.symbol+" sanal AL • risk "+String.format(java.util.Locale.US,"%.2f",riskBudget)+" USDT");
             } catch(IllegalArgumentException ex) { skipped++; }
         }
-        if(opened==0&&messages.isEmpty())messages.add("Risk ve sinyal koşullarını karşılayan yeni fırsat bulunamadı.");
+        if(opened==0&&messages.isEmpty()){
+            if(alSignals==0)messages.add("İşlem yok: taranan ilk 10 adayda AL sinyali bulunmadı. En yüksek puan: "+(bestScore==Integer.MIN_VALUE?"yok":bestScore)+".");
+            else if(qualifiedSignals==0)messages.add("İşlem yok: AL sinyali var ancak 22 puan eşiğini geçen yok. En yüksek AL puanı: "+bestAlScore+".");
+            else messages.add("Sinyal koşulu sağlandı; ancak açık pozisyon, sermaye, minimum emir veya risk sınırı yeni işlemi engelledi.");
+        }
         return new Result(opened,skipped,messages);
     }
 
