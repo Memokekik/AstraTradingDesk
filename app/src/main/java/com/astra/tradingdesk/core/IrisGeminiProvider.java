@@ -21,7 +21,7 @@ public final class IrisGeminiProvider implements IrisAiProvider {
     @Override public String generate(String prompt) throws Exception {
         String key = keys.get(id());
         if (key.isEmpty()) throw new IllegalStateException("Gemini API anahtarı tanımlı değil.");
-        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
         JSONObject part = new JSONObject().put("text", "IRIS için bağımsız analiz yap. Piyasa verisi uydurma, işlem gerçekleştirme, belirsizliği açıkla.\n\n" + prompt);
         JSONObject body = new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray().put(part))));
         HttpURLConnection c = null;
