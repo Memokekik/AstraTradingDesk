@@ -248,6 +248,23 @@ public class AgentActivity extends Activity {
         String q=input.getText().toString().trim();if(q.isEmpty()||working)return;
         input.setText("");addMessage("SEN",q,true);
         String normalized=q.toLowerCase(Locale.ROOT);
+        if(normalized.contains("kendini geliştir")||normalized.contains("kendini gelistir")){
+            if(normalized.contains("kapat")||normalized.contains("durdur")){
+                if(selfImproveEnabled)toggleSelfImproveMode();
+                else addMessage("IRIS / GELİŞİM","Kendini geliştir modu zaten kapalı.",false);
+            }else if(selfImproveEnabled){
+                if(selfImproveRunning)addMessage("IRIS / GELİŞİM","Bir gelişim değerlendirmesi zaten çalışıyor.",false);
+                else if(working)addMessage("IRIS / GELİŞİM","Şu anda başka bir görev sürüyor. Görev bitince yeniden 'Kendini geliştir' diyebilirsin.",false);
+                else{
+                    addMessage("IRIS / GELİŞİM","Komut alındı. Ajanlar öğrenme günlüğünü ve demo performansını inceliyor; rapor birazdan burada görünecek.",false);
+                    runSelfImprovementReview();
+                }
+            }else{
+                addMessage("IRIS / GELİŞİM","Kendini geliştir modu için izin ve ajan bağlantısı kontrol ediliyor.",false);
+                toggleSelfImproveMode();
+            }
+            return;
+        }
         if(normalized.contains("gelişim raporu")||normalized.contains("gelisim raporu")){
             android.content.SharedPreferences progress=getSharedPreferences("iris_self_improve",MODE_PRIVATE);
             String report=progress.getString("last_review","");
@@ -327,7 +344,15 @@ public class AgentActivity extends Activity {
         TextView note=text("Ücretsiz katman kotaları sağlayıcıya göre değişir. Anahtarlar bu cihazda Android Keystore ile şifrelenir. Anahtarlarını sohbet içinde paylaşma.",11,MUTED,false);panel.addView(note);
         EditText gemini=secretInput("Gemini API anahtarı"),groq=secretInput("Groq API anahtarı"),router=secretInput("OpenRouter API anahtarı");
         try{gemini.setText(providerKeys.get("gemini"));groq.setText(providerKeys.get("groq"));router.setText(providerKeys.get("openrouter"));}catch(Exception ignored){}
-        panel.addView(gemini);panel.addView(groq);panel.addView(router);
+        panel.addView(gemini);
+        Button testGemini=new Button(this);
+        testGemini.setText("GEMINI BAĞLANTISINI TEST ET");
+        testGemini.setAllCaps(false);
+        testGemini.setTextColor(CYAN);
+        testGemini.setBackground(shape(BG,Color.rgb(55,105,130)));
+        panel.addView(testGemini);
+        testGemini.setOnClickListener(v->testGeminiConnection(gemini.getText().toString(),testGemini));
+        panel.addView(groq);panel.addView(router);
         CheckBox consent=new CheckBox(this);consent.setText("Analiz metnini bu sağlayıcılara göndermeye izin veriyorum.");consent.setTextColor(WHITE);consent.setChecked(agentPrefs.getBoolean("cloud_context_enabled",false));panel.addView(consent);
         TextView privacy=text("İzin kapalıysa bulut servislerine veri gönderilmez. Ücretsiz kota ve veri politikaları değişebilir.",10,MUTED,false);panel.addView(privacy);
         ScrollView scroller=new ScrollView(this);scroller.addView(panel);
@@ -335,6 +360,36 @@ public class AgentActivity extends Activity {
             .setNegativeButton("KAPAT",null)
             .setNeutralButton("ANAHTARLARI SİL",(d,w)->{providerKeys.remove("gemini");providerKeys.remove("groq");providerKeys.remove("openrouter");agentPrefs.edit().putBoolean("cloud_context_enabled",false).apply();})
             .setPositiveButton("KAYDET",(d,w)->{try{providerKeys.put("gemini",gemini.getText().toString());providerKeys.put("groq",groq.getText().toString());providerKeys.put("openrouter",router.getText().toString());agentPrefs.edit().putBoolean("cloud_context_enabled",consent.isChecked()).apply();Toast.makeText(this,"Ajan ayarları kaydedildi.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Kaydedilemedi: "+e.getMessage(),Toast.LENGTH_LONG).show();}}).show();
+    }
+    private void testGeminiConnection(String apiKey,Button button){
+        String candidate=apiKey==null?"":apiKey.trim();
+        if(candidate.isEmpty()){
+            addMessage("IRIS / GEMINI","Önce Gemini API anahtarını gir. Bağlantı testi anahtarı kaydetmeden çalışır.",false);
+            return;
+        }
+        button.setEnabled(false);
+        addMessage("IRIS / GEMINI","Gemini API bağlantısı test ediliyor…",false);
+        try{
+            worker.execute(()->{
+                String result;
+                try{
+                    new IrisGeminiProvider(providerKeys).testConnection(candidate);
+                    result="Bağlantı başarılı. Gemini API anahtarı ve model erişimi doğrulandı. Anahtar henüz kaydedilmedi; kalıcı kullanmak için KAYDET'e bas.";
+                }catch(Exception error){
+                    result="Bağlantı başarısız: "+(error.getMessage()==null?error.getClass().getSimpleName():error.getMessage());
+                }
+                final String message=result;
+                main.post(()->{
+                    if(!isFinishing()){
+                        button.setEnabled(true);
+                        addMessage("IRIS / GEMINI",message,false);
+                    }
+                });
+            });
+        }catch(RuntimeException error){
+            button.setEnabled(true);
+            addMessage("IRIS / GEMINI","Test başlatılamadı: "+error.getMessage(),false);
+        }
     }
     private EditText secretInput(String hint){
         EditText field=new EditText(this);field.setSingleLine(true);field.setTextColor(WHITE);field.setHintTextColor(MUTED);field.setHint(hint);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);field.setTextSize(13);return field;
