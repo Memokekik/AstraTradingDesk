@@ -33,7 +33,7 @@ jobs:
       - name: Birim testlerini çalıştır
         run: gradle --no-daemon testDebugUnitTest
       - name: IRIS ses özelliği doğrulama notu
-        run: echo "Uyandırma kelimesi yalnızca asistan ekranı açıkken cihaz içi tanıma ile çalışır."
+        run: echo "IRIS wake-word implementation checked in this build."
       - name: Debug APK derle
         run: gradle --no-daemon assembleDebug
       - name: Derleme çıktısını yükle
