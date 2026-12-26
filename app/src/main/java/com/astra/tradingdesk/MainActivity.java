@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
         loadTickers();
     }
     private void navigateBack(){
-        if(analysisVisible){analysisVisible=false;stopLiveChart();page="TARAMA";render();return;}
+        if(analysisVisible){analysisVisible=false;stopLiveChart();page="SONUÇLAR";render();return;}
         if(!"PİYASA".equals(page)){page="PİYASA";render();return;}
         super.onBackPressed();
     }
@@ -594,7 +594,7 @@ public class MainActivity extends Activity {
         heading("FORMASYON TESPİTİ");content.addView(txt(a.pattern,12,CYAN,true));
         heading("SİNYAL GEREKÇELERİ");content.addView(txt(a.reason,12,MUTED,false));
         Button w=button(watch.contains(selected)?"İZLEME LİSTESİNDEN ÇIKAR":"İZLEME LİSTESİNE EKLE");w.setOnClickListener(vw->{if(!watch.add(selected))watch.remove(selected);prefs.edit().putString("watchlist",String.join(",",watch)).apply();render();});content.addView(w);
-        Button back=button("TARAMAYA DÖN");back.setOnClickListener(vw->{page="TARAMA";render();});content.addView(back);
+        Button back=button("10 COİN LİSTESİNE DÖN");back.setOnClickListener(vw->{analysisVisible=false;stopLiveChart();page="SONUÇLAR";render();});content.addView(back);
         if(!a.verdict.equals("BEKLE")){String alertKey=selected+"|"+interval+"|"+a.verdict+"|"+fmt.format(a.price);if(notifiedAlerts.add(alertKey)){synchronized(signals){signals.add(0,selected+" • "+interval+" • "+a.verdict+" • "+fmt.format(a.price));if(signals.size()>50)signals.remove(signals.size()-1);}notifySignal(selected,interval,a.verdict,a.price);}}
     }
     private void watchPage(){heading("İZLEME LİSTEM");if(watch.isEmpty()){content.addView(txt("Henüz coin eklenmedi. Piyasa veya analiz ekranından ekleyebilirsin.",12,MUTED,false));return;}for(String s:new ArrayList<>(watch)){JSONObject o=find(s);if(o!=null)content.addView(tickerRow(o));else content.addView(txt(s,13,WHITE,true));}}
