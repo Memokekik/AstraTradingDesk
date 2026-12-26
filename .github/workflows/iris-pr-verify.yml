@@ -1,7 +1,7 @@
 name: IRIS ücretsiz doğrulama
 on:
   push:
-    branches: [ "iris/step-01-futures-state-validation", "feature/iris-step2", "feature/iris-step3-voice-ai", "feature/iris-step3-app-actions" ]
+    branches: [ "iris/step-01-futures-state-validation", "feature/iris-step2", "feature/iris-step3-voice-ai", "feature/iris-step3-app-actions", "feature/iris-step3-fixes" ]
   pull_request:
     branches: [ "build/iris-compose-apk", "feature/iris-step3-voice-ai", "feature/iris-step3-app-actions" ]
   workflow_dispatch:
