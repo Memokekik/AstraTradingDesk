@@ -15,7 +15,7 @@ public final class IrisGeminiProvider implements IrisAiProvider {
     private final IrisProviderKeyStore keys;
     public IrisGeminiProvider(IrisProviderKeyStore keys) { this.keys = keys; }
     @Override public String id() { return "gemini"; }
-    @Override public String role() { return "Bağımsız araştırma ve ikinci görüş"; }
+    @Override public String role() { return "Kripto teknik analiz ve formasyon uzmanı; kripto dışı görevlerde araştırma uzmanı"; }
     @Override public boolean isConfigured() { try { return !keys.get(id()).isEmpty(); } catch (Exception e) { return false; } }
 
     @Override public String generate(String prompt) throws Exception {
