@@ -109,6 +109,7 @@ public final class VoiceWakeController {
     public void stop() {
         enabled = false;
         commandMode = false;
+        restarting = false;
         main.removeCallbacksAndMessages(null);
         stopRecognizer();
     }
