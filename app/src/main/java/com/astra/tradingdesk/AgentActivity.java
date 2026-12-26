@@ -33,6 +33,7 @@ import com.astra.tradingdesk.core.IrisGeminiProvider;
 import com.astra.tradingdesk.core.IrisGroqProvider;
 import com.astra.tradingdesk.core.IrisOpenRouterProvider;
 import com.astra.tradingdesk.core.IrisMultiAgentCoordinator;
+import com.astra.tradingdesk.core.VoiceWakeController;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -53,10 +54,15 @@ public class AgentActivity extends Activity {
     private EditText input;
     private Button send;
     private Button voice;
+    private Button wakeToggle;
+    private VoiceWakeController wakeController;
     private TextToSpeech tts;
     private static final int VOICE_REQUEST=7401;
     private static final int AUDIO_PERMISSION=7402;
     private boolean working=false;
+    private boolean activityVisible=false;
+    private boolean wakeEnabled=false;
+    private static final int WAKE_PERMISSION=7403;
     private AstraModelManager modelManager;
     private AstraInferenceBridge inferenceBridge;
     private IrisLearningJournal learningJournal;
@@ -82,6 +88,22 @@ public class AgentActivity extends Activity {
         TextView mode=text("YEREL AI • ÜCRETSİZ",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
         TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
+        wakeEnabled=getSharedPreferences("iris_voice_settings",MODE_PRIVATE).getBoolean("wake_enabled",false);
+        wakeController=new VoiceWakeController(this,new VoiceWakeController.Listener(){
+            @Override public void onWakeWord(){
+                main.post(()->{
+                    if(!activityVisible||!wakeEnabled)return;
+                    speak("Seni dinliyorum. Nasıl yardımcı olabilirim?");
+                    main.postDelayed(()->{if(activityVisible&&wakeEnabled)wakeController.listenForCommand();},1100);
+                });
+            }
+            @Override public void onCommand(String command){
+                main.post(()->{if(!activityVisible||!wakeEnabled)return;input.setText(command);submit();});
+            }
+            @Override public void onUnavailable(String reason){
+                main.post(()->{wakeEnabled=false;agentPrefsSafeWake(false);if(wakeToggle!=null)wakeToggle.setText("IRIS'İ DİNLE: KAPALI");addMessage("IRIS / SES",reason,false);});
+            }
+        });
         modelManager=new AstraModelManager(this);
         inferenceBridge=new AstraInferenceBridge(this);
         learningJournal=new IrisLearningJournal(this);
@@ -100,10 +122,21 @@ public class AgentActivity extends Activity {
         LinearLayout composer=new LinearLayout(this); composer.setGravity(Gravity.CENTER_VERTICAL); composer.setPadding(0,dp(8),0,0);
         input=new EditText(this); input.setSingleLine(true); input.setTextColor(WHITE); input.setHintTextColor(MUTED); input.setHint("IRIS'e görev ver…"); input.setTextSize(14); input.setPadding(dp(12),dp(10),dp(12),dp(10)); input.setBackground(shape(PANEL,Color.rgb(40,58,78))); input.setImeOptions(EditorInfo.IME_ACTION_SEND); input.setInputType(InputType.TYPE_CLASS_TEXT);
         composer.addView(input,new LinearLayout.LayoutParams(0,dp(50),1));
+        wakeToggle=new Button(this);wakeToggle.setText(wakeEnabled?"IRIS'İ DİNLE: AÇIK":"IRIS'İ DİNLE: KAPALI");wakeToggle.setTextSize(9);wakeToggle.setAllCaps(false);wakeToggle.setTextColor(Color.rgb(205,160,255));wakeToggle.setBackground(shape(PANEL,Color.rgb(105,65,150)));composer.addView(wakeToggle,new LinearLayout.LayoutParams(dp(112),dp(50)));
         voice=new Button(this);voice.setText("🎙");voice.setTextSize(18);voice.setTextColor(RED);voice.setAllCaps(false);voice.setBackground(shape(PANEL,0));composer.addView(voice,new LinearLayout.LayoutParams(dp(48),dp(50)));
         send=new Button(this); send.setText("GÖNDER"); send.setTextColor(CYAN); send.setAllCaps(false); send.setBackground(shape(PANEL,0)); composer.addView(send); root.addView(composer);
-        send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
+        send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput());wakeToggle.setOnClickListener(v->toggleWakeMode()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
         addMessage("IRIS","Ben IRIS. Ücretsiz yerel Qwen modelim cihazında çalışır. Piyasa verileri Binance Spot'tan, emirler ise yalnızca demo ortamından gelir.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”, “demo portföy”.",false);
+    }
+    @Override protected void onResume(){super.onResume();activityVisible=true;if(wakeEnabled&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)wakeController.start();}
+    @Override protected void onPause(){activityVisible=false;if(wakeController!=null)wakeController.stop();super.onPause();}
+    @Override protected void onDestroy(){if(wakeController!=null)wakeController.stop();if(tts!=null){tts.stop();tts.shutdown();}worker.shutdownNow();super.onDestroy();}
+    private void agentPrefsSafeWake(boolean enabled){getSharedPreferences("iris_voice_settings",MODE_PRIVATE).edit().putBoolean("wake_enabled",enabled).apply();}
+    private void toggleWakeMode(){
+        if(wakeEnabled){wakeEnabled=false;agentPrefsSafeWake(false);wakeController.stop();wakeToggle.setText("IRIS'İ DİNLE: KAPALI");addMessage("IRIS / SES","Uyandırma kelimesi kapatıldı. Mikrofon dinlemesi durduruldu.",false);return;}
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},WAKE_PERMISSION);return;}
+        wakeEnabled=true;agentPrefsSafeWake(true);wakeToggle.setText("IRIS'İ DİNLE: AÇIK");wakeController.start();
+        addMessage("IRIS / SES","Uyandırma modu açık. Bu ekran açıkken 'IRIS' diyerek beni çağırabilirsin.",false);
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
@@ -147,7 +180,7 @@ public class AgentActivity extends Activity {
         try{Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"tr-TR");intent.putExtra(RecognizerIntent.EXTRA_PROMPT,"IRIS'e söyle…");startActivityForResult(intent,VOICE_REQUEST);}
         catch(Exception e){addMessage("IRIS","Bu cihazda sesli tanıma hizmeti kullanılamıyor: "+e.getMessage(),false);}
     }
-    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==AUDIO_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();else if(requestCode==AUDIO_PERMISSION)addMessage("IRIS","Sesli komut için mikrofon izni gerekli. İstersen yazılı sohbeti kullanabilirsin.",false);}
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==AUDIO_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();else if(requestCode==AUDIO_PERMISSION)addMessage("IRIS","Sesli komut için mikrofon izni gerekli. İstersen yazılı sohbeti kullanabilirsin.",false);else if(requestCode==WAKE_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED){wakeEnabled=true;agentPrefsSafeWake(true);wakeToggle.setText("IRIS'İ DİNLE: AÇIK");if(activityVisible)wakeController.start();}else if(requestCode==WAKE_PERMISSION){wakeEnabled=false;wakeToggle.setText("IRIS'İ DİNLE: KAPALI");addMessage("IRIS","Uyandırma özelliği için mikrofon izni gerekiyor.",false);}}
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==VOICE_REQUEST&&resultCode==RESULT_OK&&data!=null){ArrayList<String> results=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(results!=null&&!results.isEmpty()){input.setText(results.get(0));submit();}}}
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
     private void runTool(String waiting,Job job,String userQuery){
