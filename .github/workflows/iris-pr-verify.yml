@@ -1,5 +1,7 @@
 name: IRIS ücretsiz doğrulama
 on:
+  push:
+    branches: [ "iris/step-01-futures-state-validation" ]
   pull_request:
     branches: [ "build/iris-compose-apk" ]
   workflow_dispatch:
