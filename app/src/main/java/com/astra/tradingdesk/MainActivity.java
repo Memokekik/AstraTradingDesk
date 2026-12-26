@@ -84,7 +84,8 @@ public class MainActivity extends Activity {
         }catch(Exception ignored){}finally{liveFetchBusy=false;if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);}
+    @Override protected void onSaveInstanceState(Bundle out){out.putString("iris_page",page);super.onSaveInstanceState(out);}
     private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable rounded(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
     private void buildShell(){
@@ -100,7 +101,7 @@ public class MainActivity extends Activity {
         status=txt("Binance Spot verileri bekleniyor…",10,MUTED,false);status.setPadding(dp(2),0,0,dp(14));root.addView(status);
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);sc.setVerticalScrollBarEnabled(false);content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,0,0,dp(18));sc.addView(content);
         root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-        nav=null;page="PİYASA";render();
+        nav=null;render();
     }
     private void buildNavSelection(){ /* Tek ekranlı yeni akışta alt menü yok. */ }
     private TextView txt(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
@@ -180,16 +181,18 @@ public class MainActivity extends Activity {
     
 
     private void homePage(){
-        int screenDp=(int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
-        boolean wide=screenDp>=700;
+        int screenDp=getResources().getConfiguration().screenWidthDp;
+        boolean wide=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE && screenDp>=600;
         if(wide){
             LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setGravity(Gravity.TOP);
             LinearLayout side=dashboardSidebar();
-            row.addView(side,new LinearLayout.LayoutParams(dp(176),-1));
+            int sideWidth=dp(Math.max(124,Math.min(176,screenDp*0.21f)));
+            int rightWidth=dp(Math.max(168,Math.min(224,screenDp*0.29f)));
+            row.addView(side,new LinearLayout.LayoutParams(sideWidth,-2));
             LinearLayout center=dashboardCenter(true);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1f);cp.setMargins(dp(8),0,dp(8),0);row.addView(center,cp);
             LinearLayout right=dashboardRight();
-            row.addView(right,new LinearLayout.LayoutParams(dp(224),-2));
+            row.addView(right,new LinearLayout.LayoutParams(rightWidth,-2));
             content.addView(row);
         }else{
             LinearLayout brand=new LinearLayout(this);brand.setGravity(Gravity.CENTER_VERTICAL);brand.setPadding(dp(4),dp(4),dp(4),dp(10));
