@@ -351,7 +351,9 @@ public class AgentActivity extends Activity {
         testGemini.setTextColor(CYAN);
         testGemini.setBackground(shape(BG,Color.rgb(55,105,130)));
         panel.addView(testGemini);
-        testGemini.setOnClickListener(v->testGeminiConnection(gemini.getText().toString(),testGemini));
+        TextView geminiTestStatus=text("Bağlantı testi henüz yapılmadı.",10,MUTED,false);
+        panel.addView(geminiTestStatus);
+        testGemini.setOnClickListener(v->testGeminiConnection(gemini.getText().toString(),testGemini,geminiTestStatus));
         panel.addView(groq);panel.addView(router);
         CheckBox consent=new CheckBox(this);consent.setText("Analiz metnini bu sağlayıcılara göndermeye izin veriyorum.");consent.setTextColor(WHITE);consent.setChecked(agentPrefs.getBoolean("cloud_context_enabled",false));panel.addView(consent);
         TextView privacy=text("İzin kapalıysa bulut servislerine veri gönderilmez. Ücretsiz kota ve veri politikaları değişebilir.",10,MUTED,false);panel.addView(privacy);
@@ -361,13 +363,15 @@ public class AgentActivity extends Activity {
             .setNeutralButton("ANAHTARLARI SİL",(d,w)->{providerKeys.remove("gemini");providerKeys.remove("groq");providerKeys.remove("openrouter");agentPrefs.edit().putBoolean("cloud_context_enabled",false).apply();})
             .setPositiveButton("KAYDET",(d,w)->{try{providerKeys.put("gemini",gemini.getText().toString());providerKeys.put("groq",groq.getText().toString());providerKeys.put("openrouter",router.getText().toString());agentPrefs.edit().putBoolean("cloud_context_enabled",consent.isChecked()).apply();Toast.makeText(this,"Ajan ayarları kaydedildi.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Kaydedilemedi: "+e.getMessage(),Toast.LENGTH_LONG).show();}}).show();
     }
-    private void testGeminiConnection(String apiKey,Button button){
+    private void testGeminiConnection(String apiKey,Button button,TextView status){
         String candidate=apiKey==null?"":apiKey.trim();
         if(candidate.isEmpty()){
+            status.setText("Önce Gemini API anahtarını gir. Anahtar kaydedilmeden test edilir.");
             addMessage("IRIS / GEMINI","Önce Gemini API anahtarını gir. Bağlantı testi anahtarı kaydetmeden çalışır.",false);
             return;
         }
         button.setEnabled(false);
+        status.setText("Gemini API bağlantısı test ediliyor…");
         addMessage("IRIS / GEMINI","Gemini API bağlantısı test ediliyor…",false);
         try{
             worker.execute(()->{
@@ -382,12 +386,16 @@ public class AgentActivity extends Activity {
                 main.post(()->{
                     if(!isFinishing()){
                         button.setEnabled(true);
+                        status.setText(message);
+                        status.setTextColor(message.startsWith("Bağlantı başarılı")?GREEN:RED);
                         addMessage("IRIS / GEMINI",message,false);
                     }
                 });
             });
         }catch(RuntimeException error){
             button.setEnabled(true);
+            status.setText("Test başlatılamadı: "+error.getMessage());
+            status.setTextColor(RED);
             addMessage("IRIS / GEMINI","Test başlatılamadı: "+error.getMessage(),false);
         }
     }
