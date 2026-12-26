@@ -473,9 +473,24 @@ public class MainActivity extends Activity {
     private JSONObject find(String s){for(JSONObject o:tickers)if(s.equals(o.optString("symbol")))return o;return null;}
     private void scanPage(){
         stopLiveChart();
+        final String requestedSymbol=selected==null?"":selected.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]","");
         TextView back=txt("← "+("SONUÇLAR".equals(previousPage)?"EN İYİ 10 COİNE DÖN":"PİYASAYA DÖN"),11,Color.rgb(194,145,255),true);back.setPadding(0,dp(4),0,dp(12));back.setOnClickListener(v->{page=previousPage;render();});content.addView(back);
-        TextView wait=txt(selected+" / 1 SAATLİK GRAFİK YÜKLENİYOR…",11,MUTED,false);content.addView(wait);
-        worker.execute(()->{try{JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+selected+"&interval=1h&limit=200"));Analysis a=analyze(k);runOnUiThread(()->showAnalysis(a));}catch(Exception e){runOnUiThread(()->wait.setText("Analiz alınamadı: "+e.getMessage()));}});
+        TextView wait=txt(requestedSymbol+" / 1 SAATLİK GRAFİK YÜKLENİYOR…",11,MUTED,false);content.addView(wait);
+        if(!requestedSymbol.matches("[A-Z0-9]{2,15}")||!requestedSymbol.endsWith("USDT")){
+            wait.setText("Geçersiz Spot paritesi: "+requestedSymbol+". Örnek: BTCUSDT.");
+            return;
+        }
+        worker.execute(()->{try{
+            JSONArray k=new JSONArray(get("/api/v3/klines?symbol="+requestedSymbol+"&interval=1h&limit=200"));
+            Analysis a=analyze(requestedSymbol,k);
+            runOnUiThread(()->{if(page.equals("TARAMA")&&requestedSymbol.equals(selected))showAnalysis(a);});
+        }catch(Exception e){
+            String detail=String.valueOf(e.getMessage());
+            String message=detail.contains("-1121")||detail.toLowerCase(Locale.ROOT).contains("invalid symbol")
+                    ?"Binance bu pariteyi tanımıyor: "+requestedSymbol+". Spot piyasasında listelendiğini kontrol et."
+                    :"Analiz alınamadı ("+requestedSymbol+"): "+detail;
+            runOnUiThread(()->wait.setText(message));
+        }});
     }
     // Scans the highest-volume USDT spot pairs on CLOSED 1h candles. Runs every five minutes while app is open.
     private void scanOneHourMarket(){
