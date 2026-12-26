@@ -58,13 +58,13 @@ public final class IrisMultiAgentCoordinator {
         ArrayList<Future<AgentReply>> futures=new ArrayList<>();
         try {
             if (local!=null) futures.add(pool.submit(() -> {
-                try { return new AgentReply("QWEN-LOCAL","Ana koordinatör",safe(local.generate(prompt)),true); }
+                try { return new AgentReply("QWEN-LOCAL","Ana koordinatör",safe(local.generate(withRole(prompt,"yerel bağımsız analiz ve eleştirel kontrol"))),true); }
                 catch(Exception e) { return new AgentReply("QWEN-LOCAL","Ana koordinatör",message(e),false); }
             }));
             for (IrisAiProvider provider:providers) {
                 if (provider==null || !provider.isConfigured()) continue;
                 futures.add(pool.submit(() -> {
-                    try { return new AgentReply(provider.id(),provider.role(),safe(provider.generate(prompt)),true); }
+                    try { return new AgentReply(provider.id(),provider.role(),safe(provider.generate(withRole(prompt,provider.role()))),true); }
                     catch(Exception e) { return new AgentReply(provider.id(),provider.role(),message(e),false); }
                 }));
             }
@@ -99,6 +99,15 @@ public final class IrisMultiAgentCoordinator {
             for(Future<AgentReply> f:futures) if(!f.isDone()) f.cancel(true);
             pool.shutdownNow();
         }
+    }
+
+    private static String withRole(String prompt, String role) {
+        return "IRIS ÇOKLU AJAN GÖREVİ\\n"
+                + "Uzman rolün: " + role + ".\\n"
+                + "Diğer ajanlardan bağımsız değerlendir; onların yanıtlarını görmediğini varsay.\\n"
+                + "Veri ile varsayımı ayır, eksik bilgiyi uydurma, belirsizliği belirt.\\n"
+                + "Gerçek emir verme, portföyü değiştirme veya API anahtarı isteme.\\n\\n"
+                + (prompt == null ? "" : prompt);
     }
 
     private static AgentReply timeoutReply() {
