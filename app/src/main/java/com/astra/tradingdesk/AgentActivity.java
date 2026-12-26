@@ -147,9 +147,9 @@ public class AgentActivity extends Activity {
         send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput());wakeToggle.setOnClickListener(v->toggleWakeMode()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
         addMessage("IRIS","Ben IRIS. Ücretsiz yerel Qwen modelim cihazında çalışır. Piyasa verileri Binance Spot'tan, emirler ise yalnızca demo ortamından gelir.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”, “demo portföy”.",false);
     }
-    @Override protected void onResume(){super.onResume();activityVisible=true;if(wakeEnabled&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)wakeController.start();if(selfImproveEnabled)main.postDelayed(selfImproveCycle,2500);}
-    @Override protected void onPause(){activityVisible=false;main.removeCallbacks(selfImproveCycle);if(wakeController!=null)wakeController.stop();super.onPause();}
-    @Override protected void onDestroy(){if(wakeController!=null)wakeController.stop();if(tts!=null){tts.stop();tts.shutdown();}worker.shutdownNow();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();activityVisible=true;main.post(modelRefresh);if(wakeEnabled&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)wakeController.start();if(selfImproveEnabled)main.postDelayed(selfImproveCycle,2500);}
+    @Override protected void onPause(){activityVisible=false;main.removeCallbacks(modelRefresh);main.removeCallbacks(selfImproveCycle);if(wakeController!=null)wakeController.stop();super.onPause();}
+    @Override protected void onDestroy(){if(wakeController!=null)wakeController.stop();if(tts!=null){tts.stop();tts.shutdown();}worker.shutdownNow();if(inferenceBridge!=null)inferenceBridge.destroy();super.onDestroy();}
     private void updateSelfImproveButton(){
         if(selfImproveButton!=null)selfImproveButton.setText(selfImproveEnabled
                 ?"✦ KENDİNİ GELİŞTİR MODU: AÇIK"
@@ -423,7 +423,4 @@ public class AgentActivity extends Activity {
         modelLoading=true;modelError=null;modelButton.setEnabled(false);modelStatus.setText("llama.cpp başlatılıyor ve model belleğe yükleniyor…");
         worker.execute(()->{String error=null;try{inferenceBridge.loadModelBlocking(modelManager.getModelFile().getAbsolutePath());}catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}final String failure=error;main.post(()->{modelLoading=false;if(failure==null){modelReady=true;modelError=null;Toast.makeText(this,"IRIS yerel modeli hazır.",Toast.LENGTH_LONG).show();}else{modelReady=false;modelError=failure;Toast.makeText(this,"Yerel model yüklenemedi: "+failure,Toast.LENGTH_LONG).show();}refreshModelStatus();});});
     }
-    @Override protected void onResume(){super.onResume();main.post(modelRefresh);}
-    @Override protected void onPause(){main.removeCallbacks(modelRefresh);super.onPause();}
-    @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();if(tts!=null){tts.stop();tts.shutdown();}if(inferenceBridge!=null)inferenceBridge.destroy();}
 }
