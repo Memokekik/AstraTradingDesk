@@ -178,8 +178,8 @@ public class AgentActivity extends Activity {
         if(tts==null){wakeController.listenForCommand();return;}
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
             @Override public void onStart(String id){}
-            @Override public void onDone(String id){main.postDelayed(()->{if(activityVisible&&wakeEnabled)wakeController.listenForCommand();},350);}
-            @Override public void onError(String id){main.post(()->{if(activityVisible&&wakeEnabled)wakeController.listenForCommand();});}
+            @Override public void onDone(String id){if("iris_wake_prompt".equals(id))main.postDelayed(()->{if(activityVisible&&wakeEnabled)wakeController.listenForCommand();},350);}
+            @Override public void onError(String id){if("iris_wake_prompt".equals(id))main.post(()->{if(activityVisible&&wakeEnabled)wakeController.listenForCommand();});}
         });
         tts.speak("Seni dinliyorum. Nasıl yardımcı olabilirim?",TextToSpeech.QUEUE_FLUSH,null,"iris_wake_prompt");
     }
