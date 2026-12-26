@@ -32,6 +32,8 @@ jobs:
           gradle-version: '8.13'
       - name: Birim testlerini çalıştır
         run: gradle --no-daemon testDebugUnitTest
+      - name: IRIS ses özelliği doğrulama notu
+        run: echo "Uyandırma kelimesi yalnızca asistan ekranı açıkken cihaz içi tanıma ile çalışır."
       - name: Debug APK derle
         run: gradle --no-daemon assembleDebug
       - name: Derleme çıktısını yükle
