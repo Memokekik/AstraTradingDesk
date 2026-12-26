@@ -85,10 +85,38 @@ public class MainActivity extends Activity {
         }catch(Exception ignored){}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();}
+    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
     @Override protected void onResume(){super.onResume();activityResumed=true;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);if(liveChart!=null&&page.equals("TARAMA"))handler.post(liveChartLoop);}
     @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).apply();}super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){out.putString("iris_page",page);super.onSaveInstanceState(out);}
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIrisCommand(intent);
+    }
+    private void handleIrisCommand(Intent intent){
+        if(intent==null)return;
+        String command=intent.getStringExtra("iris_command");
+        if(command==null||command.trim().isEmpty())return;
+        if("scan".equals(command)){
+            scanOneHourMarket();
+        }else if("analyze".equals(command)){
+            String symbol=intent.getStringExtra("iris_symbol");
+            if(symbol==null)return;
+            symbol=symbol.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]","");
+            if(!symbol.matches("[A-Z0-9]{2,15}"))return;
+            if(!symbol.endsWith("USDT"))symbol=symbol+"USDT";
+            selected=symbol;interval="1h";previousPage="PİYASA";page="TARAMA";render();
+        }else if("portfolio".equals(command)){
+            stopLiveChart();page="PORTFÖY";render();
+        }else if("market".equals(command)){
+            stopLiveChart();page="PİYASA";render();
+            if(!busy)loadTickers();
+        }
+        intent.removeExtra("iris_command");
+        intent.removeExtra("iris_symbol");
+    }
+
     // Tek geri akışı: ekrandaki GERİ düğmesi ve Android geri tuşu aynı davranır.
     private void navigateBack(){
         if("TARAMA".equals(page)){
