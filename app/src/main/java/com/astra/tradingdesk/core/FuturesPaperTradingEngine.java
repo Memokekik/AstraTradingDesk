@@ -46,6 +46,21 @@ public final class FuturesPaperTradingEngine {
  public synchronized double getOpenRisk(){double x=0;for(Position p:positions)x+=p.getStopRisk();return x;}
  public synchronized double getUsedMargin(){double x=0;for(Position p:positions)if(!p.closed)x+=p.getMargin();return x;}
  public synchronized String exportState(){StringBuilder b=new StringBuilder();for(Position p:positions){if(b.length()>0)b.append('\n');b.append(p.symbol).append('|').append(p.direction).append('|').append(p.quantity).append('|').append(p.entryPrice).append('|').append(p.stopPrice).append('|').append(p.targetPrice).append('|').append(p.feeRate).append('|').append(p.slippageRate).append('|').append(p.leverage).append('|').append(p.markPrice).append('|').append(p.closed).append('|').append(p.realizedPnl).append('|').append(p.exitReason);}return b.toString();}
- public synchronized void restoreState(String snapshot){positions.clear();realizedTotal=0;if(snapshot==null||snapshot.trim().isEmpty())return;for(String row:snapshot.split("\\n"))try{String[] v=row.split("\\|",-1);if(v.length!=13||!("LONG".equals(v[1])||"SHORT".equals(v[1])))continue;double q=Double.parseDouble(v[2]),e=Double.parseDouble(v[3]),sl=Double.parseDouble(v[4]),tp=Double.parseDouble(v[5]),fee=Double.parseDouble(v[6])*100,slip=Double.parseDouble(v[7])*100,lev=Double.parseDouble(v[8]),mark=Double.parseDouble(v[9]),pnl=Double.parseDouble(v[11]);boolean closed=Boolean.parseBoolean(v[10]);if(!pos(q)||!pos(e)||!pos(sl)||!pos(tp)||!pos(mark)||!pos(lev)||lev>3||!Double.isFinite(pnl))continue;if(("LONG".equals(v[1])&&(sl>=e||tp<=e))||("SHORT".equals(v[1])&&(sl<=e||tp>=e)))continue;Position p=new Position(v[0],v[1],q,e,sl,tp,fee,slip,lev);p.markPrice=mark;p.closed=closed;p.realizedPnl=pnl;p.exitReason=v[12];if(closed&&p.exitReason.isEmpty())continue;if(!closed&&(p.realizedPnl!=0||!p.exitReason.isEmpty()))continue;positions.add(p);if(closed)realizedTotal+=pnl;}catch(Exception ignored){}}
+ public synchronized void restoreState(String snapshot){
+  positions.clear();realizedTotal=0;if(snapshot==null||snapshot.trim().isEmpty())return;
+  HashSet<String> openSymbols=new HashSet<>();int openCount=0;
+  for(String row:snapshot.split("\\n"))try{
+   String[] v=row.split("\\|",-1);if(v.length!=13||!v[0].matches("[A-Z0-9]{2,20}USDT")||!("LONG".equals(v[1])||"SHORT".equals(v[1])))continue;
+   double q=Double.parseDouble(v[2]),e=Double.parseDouble(v[3]),sl=Double.parseDouble(v[4]),tp=Double.parseDouble(v[5]);
+   double fee=Double.parseDouble(v[6])*100,slip=Double.parseDouble(v[7])*100,lev=Double.parseDouble(v[8]),mark=Double.parseDouble(v[9]),pnl=Double.parseDouble(v[11]);
+   if(!"true".equalsIgnoreCase(v[10])&&!"false".equalsIgnoreCase(v[10]))continue;boolean closed=Boolean.parseBoolean(v[10]);
+   if(!pos(q)||!pos(e)||!pos(sl)||!pos(tp)||!pos(mark)||!pos(lev)||lev>3||!Double.isFinite(pnl)||!Double.isFinite(fee)||fee<0||fee>0.5||!Double.isFinite(slip)||slip<0||slip>1)continue;
+   if(("LONG".equals(v[1])&&(sl>=e||tp<=e))||("SHORT".equals(v[1])&&(sl<=e||tp>=e)))continue;
+   if(closed&&v[12].isEmpty())continue;if(!closed&&(pnl!=0||!v[12].isEmpty()))continue;
+   if(!closed&&(openCount>=5||!openSymbols.add(v[0])))continue;
+   Position p=new Position(v[0],v[1],q,e,sl,tp,fee,slip,lev);p.markPrice=mark;p.closed=closed;p.realizedPnl=pnl;p.exitReason=v[12];positions.add(p);
+   if(closed)realizedTotal+=pnl;else openCount++;
+  }catch(Exception ignored){}
+ }
  private static boolean pos(double x){return Double.isFinite(x)&&x>0;}
 }
