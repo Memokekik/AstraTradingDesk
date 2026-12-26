@@ -64,27 +64,30 @@ public class MainActivity extends Activity {
     private String page="PİYASA", interval="1h", selected="BTCUSDT", marketFilter="TÜMÜ";
     private EditText search;
     private boolean busy=false;
+    private boolean activityResumed=false;
     private CandleChartView liveChart;
     private TextView liveQuote;
     private boolean liveFetchBusy=false;
     private String liveSymbol="";
     private long liveOpenTime=-1L;
     private final DecimalFormat fmt=new DecimalFormat("#,##0.########");
-    private final Runnable refreshLoop=new Runnable(){public void run(){loadTickers();handler.postDelayed(this,30000);}};
-    private final Runnable futuresPriceLoop=new Runnable(){public void run(){if(futuresPaper.getOpenCount()==0)return;refreshFuturesDemoPrices();handler.postDelayed(this,15000);}};
-    private final Runnable autoScanLoop=new Runnable(){public void run(){scanOneHourMarket();handler.postDelayed(this,300000);}};
+    private final Runnable refreshLoop=new Runnable(){public void run(){if(!activityResumed)return;loadTickers();if(activityResumed)handler.postDelayed(this,30000);}};
+    private final Runnable futuresPriceLoop=new Runnable(){public void run(){if(!activityResumed||futuresPaper.getOpenCount()==0)return;refreshFuturesDemoPrices();if(activityResumed&&futuresPaper.getOpenCount()>0)handler.postDelayed(this,15000);}};
+    private final Runnable autoScanLoop=new Runnable(){public void run(){if(!activityResumed||!autoDemoEnabled)return;scanOneHourMarket();if(activityResumed&&autoDemoEnabled)handler.postDelayed(this,300000);}};
     private final Runnable liveChartLoop=new Runnable(){public void run(){
-        if(liveChart==null||!page.equals("TARAMA")||!selected.equals(liveSymbol)||liveFetchBusy)return;
+        if(!activityResumed||liveChart==null||!page.equals("TARAMA")||!selected.equals(liveSymbol)||liveFetchBusy)return;
         liveFetchBusy=true;final String symbol=liveSymbol,frame=interval;
         worker.execute(()->{try{
             JSONArray rows=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval="+frame+"&limit=2"));
             if(rows.length()>0){JSONArray k=rows.getJSONArray(rows.length()-1);long openTime=k.getLong(0);double op=k.getDouble(1),hi=k.getDouble(2),lo=k.getDouble(3),cl=k.getDouble(4),vol=k.getDouble(5);
                 runOnUiThread(()->{if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol)){liveChart.updateLiveCandle(openTime,op,hi,lo,cl,vol);if(liveQuote!=null)liveQuote.setText("● CANLI  "+fmt.format(cl)+" USDT  •  Mum içi fiyat güncelleniyor");}});
             }
-        }catch(Exception ignored){}finally{liveFetchBusy=false;if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
+        }catch(Exception ignored){}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();}
+    @Override protected void onResume(){super.onResume();activityResumed=true;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);if(liveChart!=null&&page.equals("TARAMA"))handler.post(liveChartLoop);}
+    @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).apply();}super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){out.putString("iris_page",page);super.onSaveInstanceState(out);}
     private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable rounded(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
