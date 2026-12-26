@@ -118,7 +118,8 @@ public class AgentActivity extends Activity {
         learningJournal=new IrisLearningJournal(this);
         paperTradingBook=new IrisPaperTradingBook(this);
         providerKeys=new IrisProviderKeyStore(this);
-        agentPrefs=getSharedPreferences("iris_multi_agent_settings",MODE_PRIVATE);\n        selfImproveEnabled=getSharedPreferences("iris_self_improve",MODE_PRIVATE).getBoolean("enabled",false);
+        agentPrefs=getSharedPreferences("iris_multi_agent_settings",MODE_PRIVATE);
+        selfImproveEnabled=getSharedPreferences("iris_self_improve",MODE_PRIVATE).getBoolean("enabled",false);
         LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
         LinearLayout modelTop=new LinearLayout(this); modelTop.setGravity(Gravity.CENTER_VERTICAL);
         TextView modelTitle=text("TÜRKÇE YEREL DİL MODELİ",11,CYAN,true); modelTop.addView(modelTitle,new LinearLayout.LayoutParams(0,-2,1));
