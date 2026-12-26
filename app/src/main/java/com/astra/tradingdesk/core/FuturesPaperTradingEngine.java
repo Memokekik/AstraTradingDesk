@@ -49,8 +49,7 @@ public final class FuturesPaperTradingEngine {
  public synchronized void restoreState(String snapshot){
   positions.clear();realizedTotal=0;if(snapshot==null||snapshot.trim().isEmpty())return;
   HashSet<String> openSymbols=new HashSet<>();int openCount=0;
-  for(String row:snapshot.split("\
-"))try{
+  for(String row:snapshot.split("\\n"))try{
    String[] v=row.split("\\|",-1);if(v.length!=13||!v[0].matches("[A-Z0-9]{2,20}USDT")||!("LONG".equals(v[1])||"SHORT".equals(v[1])))continue;
    double q=Double.parseDouble(v[2]),e=Double.parseDouble(v[3]),sl=Double.parseDouble(v[4]),tp=Double.parseDouble(v[5]);
    double fee=Double.parseDouble(v[6])*100,slip=Double.parseDouble(v[7])*100,lev=Double.parseDouble(v[8]),mark=Double.parseDouble(v[9]),pnl=Double.parseDouble(v[11]);
