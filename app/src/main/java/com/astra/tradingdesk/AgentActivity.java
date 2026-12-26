@@ -257,7 +257,7 @@ public class AgentActivity extends Activity {
         if(normalized.contains("ajan ayar")){showAgentSettings();return;}
         if(normalized.contains("ajanlarla")||normalized.contains("çoklu ajan")||normalized.contains("coklu ajan")){runMultiAgent(q);return;}
         if(normalized.contains("demo")||normalized.contains("portföy")||normalized.contains("portfoy")){
-            addMessage("IRIS / DEMO PORTFÖY",paperTradingBook.getSummary(),false);
+            openAppCommand("portfolio","");
             return;
         }
         if(normalized.contains("öğrenme")||normalized.contains("ogrenme")||normalized.contains("performans")){
@@ -267,14 +267,21 @@ public class AgentActivity extends Activity {
         AstraAgentEngine.Request request=AstraAgentEngine.understand(q);
         switch(request.intent){
             case HELP:
-                if(isHelpRequest(q)) addMessage("IRIS","Komutlar: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”. Model indirildikten sonra genel sorularını da yerel Türkçe yapay zekâ yanıtlar. Gerçek emir gönderilmez.",false);
+                if(isHelpRequest(q)) addMessage("IRIS","Komutlar: “10 coin tara”, “BTC analiz et”, “Piyasa durumu”, “Demo portföyümü göster”. Komut verdiğinde ilgili uygulama ekranını açarım. Gerçek emir gönderilmez.",false);
                 else if(modelReady) runTool("Yerel yapay zekâ yanıt hazırlıyor…",()->"Ek piyasa verisi istenmedi.",q);
                 else addMessage("IRIS","Genel sohbet için ücretsiz yerel modeli indir. Piyasa taraması ve analiz komutları yine kullanılabilir.",false);
                 break;
-            case MARKET_STATUS: runTool("Piyasa özeti hazırlanıyor…",()->marketStatus(),q);break;
-            case SCAN_1H: speak("Coinler taranıyor. Binance Spot piyasasında uygun sonuçları inceliyorum.");runTool("Coinler taranıyor… Binance Spot verileri alınıyor; teknik analiz, Price Action, SMC ve formasyonlar değerlendiriliyor.",()->scanMarket(""),q);break;
-            case ANALYZE_SYMBOL: runTool(request.symbol+" için kapanmış 1 saatlik mumlar analiz ediliyor…",()->scanMarket(request.symbol),q);break;
+            case MARKET_STATUS: openAppCommand("market","");break;
+            case SCAN_1H: speak("Coinleri tarıyorum. En iyi 10 sonucu uygulamada açıyorum.");openAppCommand("scan","");break;
+            case ANALYZE_SYMBOL: speak(request.symbol+" analiz ekranını açıyorum.");openAppCommand("analyze",request.symbol);break;
         }
+    }
+    private void openAppCommand(String command,String symbol){
+        Intent intent=new Intent(this,MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.putExtra("iris_command",command);
+        if(symbol!=null&&!symbol.trim().isEmpty())intent.putExtra("iris_symbol",symbol.trim().toUpperCase(Locale.ROOT));
+        try{startActivity(intent);}catch(Exception e){addMessage("IRIS","Uygulama komutu açılamadı: "+e.getMessage(),false);}
     }
     private interface Job { String run() throws Exception; }
     private void speakWakePrompt(){
