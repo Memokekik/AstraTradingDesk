@@ -87,14 +87,7 @@ public final class VoiceWakeController {
                 }
 
                 @Override public void onPartialResults(Bundle partialResults) {
-                    if (!enabled || commandMode || partialResults == null) return;
-                    ArrayList<String> matches = partialResults.getStringArrayList(
-                            SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (matches != null && !matches.isEmpty() && containsWakeWord(matches.get(0))) {
-                        commandMode = true;
-                        try { recognizer.stopListening(); } catch (Exception ignored) { }
-                        listener.onWakeWord();
-                    }
+                    // Wait for the final phrase so the wake word is not also submitted as a command.
                 }
             });
             enabled = true;
