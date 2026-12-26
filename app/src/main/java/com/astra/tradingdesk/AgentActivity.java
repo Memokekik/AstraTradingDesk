@@ -15,6 +15,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.text.InputType;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -93,8 +94,7 @@ public class AgentActivity extends Activity {
             @Override public void onWakeWord(){
                 main.post(()->{
                     if(!activityVisible||!wakeEnabled)return;
-                    speak("Seni dinliyorum. Nasıl yardımcı olabilirim?");
-                    main.postDelayed(()->{if(activityVisible&&wakeEnabled)wakeController.listenForCommand();},1100);
+                    speakWakePrompt();
                 });
             }
             @Override public void onCommand(String command){
@@ -174,6 +174,15 @@ public class AgentActivity extends Activity {
         }
     }
     private interface Job { String run() throws Exception; }
+    private void speakWakePrompt(){
+        if(tts==null){wakeController.listenForCommand();return;}
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+            @Override public void onStart(String id){}
+            @Override public void onDone(String id){main.postDelayed(()->{if(activityVisible&&wakeEnabled)wakeController.listenForCommand();},350);}
+            @Override public void onError(String id){main.post(()->{if(activityVisible&&wakeEnabled)wakeController.listenForCommand();});}
+        });
+        tts.speak("Seni dinliyorum. Nasıl yardımcı olabilirim?",TextToSpeech.QUEUE_FLUSH,null,"iris_wake_prompt");
+    }
     private void speak(String message){if(tts!=null){String safe=message==null?"":message;if(safe.length()>900)safe=safe.substring(0,900);tts.speak(safe,TextToSpeech.QUEUE_FLUSH,null,"iris_voice");}}
     private void startVoiceInput(){
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},AUDIO_PERMISSION);return;}
