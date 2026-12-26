@@ -1,0 +1,72 @@
+name: IRIS Codex Engineering Agent
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iris-codex-agent
+  cancel-in-progress: false
+
+jobs:
+  engineer:
+    name: One bounded IRIS engineering task
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout IRIS development branch
+        uses: actions/checkout@v4
+        with:
+          ref: build/iris-compose-apk
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 'latest'
+          packages: 'platform-tools'
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "ndk;29.0.13113456" "cmake;3.31.6"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Run Codex engineering task
+        id: codex
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .github/codex/IRIS_ENGINEERING_PROMPT.md
+          output-file: iris-codex-report.md
+          sandbox: workspace-write
+          safety-strategy: drop-sudo
+
+      - name: Package proposed patch and report
+        if: always()
+        run: |
+          git add -N .
+          git diff --binary HEAD > iris-codex.patch
+          test -f iris-codex-report.md || printf '%s\n' "Codex did not produce a report. Inspect the run logs." > iris-codex-report.md
+
+      - name: Upload proposed changes for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iris-codex-proposal-${{ github.run_number }}
+          path: |
+            iris-codex.patch
+            iris-codex-report.md
+          if-no-files-found: warn
+          retention-days: 7
