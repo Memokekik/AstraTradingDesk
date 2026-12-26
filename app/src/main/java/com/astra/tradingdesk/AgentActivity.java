@@ -77,6 +77,7 @@ public class AgentActivity extends Activity {
     private Button modelButton;
     private Button selfImproveButton;
     private boolean selfImproveEnabled=false;
+    private volatile boolean selfImproveRunning=false;
     private final Runnable selfImproveCycle = new Runnable() {
         @Override public void run() {
             if (!selfImproveEnabled || !activityVisible) return;
@@ -189,7 +190,7 @@ public class AgentActivity extends Activity {
             }).show();
     }
     private void runSelfImprovementReview(){
-        if(!selfImproveEnabled||!activityVisible||working)return;
+        if(!selfImproveEnabled||!activityVisible||working||selfImproveRunning)return;
         if(!agentPrefs.getBoolean("cloud_context_enabled",false)||!hasConfiguredRemoteAgent()){
             main.post(()->addMessage("IRIS / GELİŞİM","Ajan paylaşım izni veya API bağlantısı bulunmadığı için gelişim döngüsü beklemeye alındı.",false));
             return;
@@ -202,23 +203,30 @@ public class AgentActivity extends Activity {
             +"(3) en fazla üç test edilebilir iyileştirme öner, (4) her öneri için başarı ölçütü ve başarısızlık koşulu yaz. "
             +"Eksik veriyi uydurma. Kârlılık garantisi verme. Gerçek emir, API anahtarı veya kod değişikliği talep etme. "
             +"Yanıtın yalnızca öneri niteliğinde olduğunu açıkça belirt.";
-        worker.execute(()->{
-            String report;
-            try{
-                IrisMultiAgentCoordinator coordinator=new IrisMultiAgentCoordinator(remoteProviders(),
-                    modelReady? p->inferenceBridge.askBlocking(p,320):null);
-                report=coordinator.analyze(prompt).format();
-            }catch(Exception e){report="Gelişim değerlendirmesi tamamlanamadı: "+e.getMessage();}
-            final String result=report;
-            getSharedPreferences("iris_self_improve",MODE_PRIVATE).edit()
-                .putString("last_review",result).putLong("last_review_time",System.currentTimeMillis()).apply();
-            main.post(()->{
-                if(!isFinishing()){
-                    addMessage("IRIS / GELİŞİM RAPORU",result,false);
-                    if(activityVisible&&selfImproveEnabled)Toast.makeText(this,"IRIS gelişim değerlendirmesi tamamlandı.",Toast.LENGTH_SHORT).show();
-                }
+        selfImproveRunning=true;
+        try {
+            worker.execute(()->{
+                String report;
+                try{
+                    IrisMultiAgentCoordinator coordinator=new IrisMultiAgentCoordinator(remoteProviders(),
+                        modelReady? p->inferenceBridge.askBlocking(p,320):null);
+                    report=coordinator.analyze(prompt).format();
+                }catch(Exception e){report="Gelişim değerlendirmesi tamamlanamadı: "+e.getMessage();}
+                final String result=report;
+                getSharedPreferences("iris_self_improve",MODE_PRIVATE).edit()
+                    .putString("last_review",result).putLong("last_review_time",System.currentTimeMillis()).apply();
+                selfImproveRunning=false;
+                main.post(()->{
+                    if(!isFinishing()){
+                        addMessage("IRIS / GELİŞİM RAPORU",result,false);
+                        if(activityVisible&&selfImproveEnabled)Toast.makeText(this,"IRIS gelişim değerlendirmesi tamamlandı.",Toast.LENGTH_SHORT).show();
+                    }
+                });
             });
-        });
+        } catch (RuntimeException error) {
+            selfImproveRunning=false;
+            addMessage("IRIS / GELİŞİM","Gelişim görevi başlatılamadı: "+error.getMessage(),false);
+        }
     }
     private void agentPrefsSafeWake(boolean enabled){getSharedPreferences("iris_voice_settings",MODE_PRIVATE).edit().putBoolean("wake_enabled",enabled).apply();}
     private void toggleWakeMode(){
