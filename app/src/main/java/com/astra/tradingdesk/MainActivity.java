@@ -89,22 +89,21 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();activityResumed=true;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);if(liveChart!=null&&page.equals("TARAMA"))handler.post(liveChartLoop);}
     @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).apply();}super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){out.putString("iris_page",page);super.onSaveInstanceState(out);}
-    // Geri akışı: analiz -> geldiği coin listesi -> ana panel.
-    @Override public void onBackPressed(){
+    // Tek geri akışı: ekrandaki GERİ düğmesi ve Android geri tuşu aynı davranır.
+    private void navigateBack(){
         if("TARAMA".equals(page)){
             page=previousPage;
             stopLiveChart();
             render();
-            return;
-        }
-        if(!"PİYASA".equals(page)){
+        }else if(!"PİYASA".equals(page)){
             page="PİYASA";
             stopLiveChart();
             render();
-            return;
+        }else{
+            super.onBackPressed();
         }
-        super.onBackPressed();
     }
+    @Override public void onBackPressed(){navigateBack();}
     private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable rounded(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
     private class PullRefreshScrollView extends ScrollView {
@@ -125,10 +124,17 @@ public class MainActivity extends Activity {
         root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(dp(18),dp(8),dp(18),dp(8));setContentView(root);
         root.setOnApplyWindowInsetsListener((v,insets)->{root.setPadding(dp(18),insets.getSystemWindowInsetTop()+dp(8),dp(18),insets.getSystemWindowInsetBottom()+dp(8));return insets;});
         topBar=new LinearLayout(this);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(0,dp(8),0,dp(14));LinearLayout top=topBar;
+        TextView back=txt("‹  GERİ",14,Color.rgb(205,160,255),true);
+        back.setGravity(Gravity.CENTER);back.setPadding(dp(10),dp(10),dp(14),dp(10));
+        back.setBackground(rounded(Color.rgb(35,20,62),Color.rgb(145,80,220)));
+        back.setOnClickListener(v->navigateBack());
+        top.addView(back,new LinearLayout.LayoutParams(-2,dp(42)));
         LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);
+        LinearLayout.LayoutParams brandParams=new LinearLayout.LayoutParams(0,-2,1);
+        brandParams.setMargins(dp(10),0,0,0);
         TextView logo=txt("IRIS",27,Color.rgb(177,116,255),true);logo.setLetterSpacing(0.10f);brand.addView(logo);
         brand.addView(txt("TRADING INTELLIGENCE  /  BINANCE SPOT",9,MUTED,true));
-        top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        top.addView(brand,brandParams);
         TextView live=txt("● CANLI",10,GREEN,true);live.setPadding(dp(10),dp(8),dp(10),dp(8));live.setBackground(rounded(Color.rgb(10,42,43),GREEN));top.addView(live);
         root.addView(top);
         status=txt("Binance Spot verileri bekleniyor…",10,MUTED,false);status.setPadding(dp(2),0,0,dp(14));root.addView(status);
