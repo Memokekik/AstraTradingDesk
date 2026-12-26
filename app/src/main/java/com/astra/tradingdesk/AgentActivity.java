@@ -63,6 +63,7 @@ public class AgentActivity extends Activity {
         LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(8)); root.setBackgroundColor(BG); setContentView(root);
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=text("IRIS AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView back=text("‹ GERİ",11,CYAN,true);back.setPadding(dp(10),dp(8),dp(2),dp(8));back.setOnClickListener(v->finish());header.addView(back);
         TextView mode=text("ÜCRETSİZ / CİHAZ İÇİ",9,GREEN,true); header.addView(mode); root.addView(header);
         TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
