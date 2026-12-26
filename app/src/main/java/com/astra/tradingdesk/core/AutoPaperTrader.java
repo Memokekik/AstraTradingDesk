@@ -73,7 +73,10 @@ public final class AutoPaperTrader {
             double feePerUnit=(o.price+stop)*(feePercent/100.0);
             double qtyByRisk=riskBudget/(stopDistance+feePerUnit);
             double remaining=Math.min(availableCapital-usedExposure,equity*maxExposurePercent-usedExposure);
-            double qtyByCapital=remaining/o.price;
+            // Spread the portfolio exposure ceiling across the configured position slots.
+            // Otherwise the first trade can consume the entire 30% portfolio exposure budget.
+            double perPositionExposure=equity*maxExposurePercent/maxOpen;
+            double qtyByCapital=Math.min(remaining,perPositionExposure)/o.price;
             double quantity=Math.min(qtyByRisk,qtyByCapital);
             if(!positive(quantity)||quantity*o.price<5.0){skipped++;continue;}
             try {

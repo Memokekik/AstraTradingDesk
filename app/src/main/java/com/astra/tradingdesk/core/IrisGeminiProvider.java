@@ -21,13 +21,24 @@ public final class IrisGeminiProvider implements IrisAiProvider {
     @Override public String generate(String prompt) throws Exception {
         String key = keys.get(id());
         if (key.isEmpty()) throw new IllegalStateException("Gemini API anahtarı tanımlı değil.");
+        return generateWithKey(key, prompt);
+    }
+
+    /** Tests the supplied key without persisting it in the encrypted key store. */
+    public String testConnection(String apiKey) throws Exception {
+        if (apiKey == null || apiKey.trim().isEmpty())
+            throw new IllegalArgumentException("Gemini API anahtarı boş.");
+        return generateWithKey(apiKey.trim(), "IRIS API bağlantı testi. Yalnızca 'Bağlantı başarılı' yaz.");
+    }
+
+    private String generateWithKey(String key, String prompt) throws Exception {
         URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
-        JSONObject part = new JSONObject().put("text", "IRIS için bağımsız analiz yap. Piyasa verisi uydurma, işlem gerçekleştirme, belirsizliği açıkla.\n\n" + prompt);
+        JSONObject part = new JSONObject().put("text", "IRIS için bağımsız analiz yap. Piyasa verisi uydurma, işlem gerçekleştirme, belirsizliği açıkla.\n\n" + (prompt == null ? "" : prompt));
         JSONObject body = new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray().put(part))));
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) url.openConnection();
-            c.setRequestMethod("POST"); c.setConnectTimeout(8000); c.setReadTimeout(25000);
+            c.setRequestMethod("POST"); c.setConnectTimeout(10000); c.setReadTimeout(30000);
             c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json; charset=utf-8"); c.setRequestProperty("x-goog-api-key", key);
             byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
             c.setFixedLengthStreamingMode(bytes.length);
@@ -35,12 +46,28 @@ public final class IrisGeminiProvider implements IrisAiProvider {
             int code = c.getResponseCode();
             InputStream stream = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
             String response = read(stream);
-            if (code < 200 || code >= 300) throw new IllegalStateException("Gemini HTTP " + code + ": " + response);
-            JSONArray candidates = new JSONObject(response).optJSONArray("candidates");
-            if (candidates == null || candidates.length() == 0) throw new IllegalStateException("Gemini boş yanıt verdi.");
-            JSONArray parts = candidates.getJSONObject(0).optJSONObject("content").optJSONArray("parts");
+            if (code < 200 || code >= 300) {
+                String detail = response;
+                try { detail = new JSONObject(response).optJSONObject("error").optString("message", response); }
+                catch (Exception ignored) {}
+                String hint = code == 400 || code == 403 ? " Anahtarın doğru projeye ait ve Gemini API etkin olduğundan emin ol."
+                    : code == 404 ? " Model veya API uç noktası bulunamadı; uygulama sürümünü güncelle."
+                    : code == 429 ? " Kota veya hız sınırı dolmuş olabilir; biraz sonra tekrar dene." : "";
+                throw new IllegalStateException("Gemini HTTP " + code + ": " + detail + hint);
+            }
+            JSONObject root = new JSONObject(response);
+            JSONArray candidates = root.optJSONArray("candidates");
+            if (candidates == null || candidates.length() == 0) {
+                String reason = "Gemini boş yanıt verdi.";
+                try { reason += " " + root.optJSONObject("promptFeedback").optString("blockReason", ""); }
+                catch (Exception ignored) {}
+                throw new IllegalStateException(reason);
+            }
+            JSONObject content = candidates.getJSONObject(0).optJSONObject("content");
+            JSONArray parts = content == null ? null : content.optJSONArray("parts");
             StringBuilder result = new StringBuilder();
-            if (parts != null) for (int i = 0; i < parts.length(); i++) result.append(parts.getJSONObject(i).optString("text", ""));
+            if (parts != null) for (int i = 0; i < parts.length(); i++)
+                result.append(parts.getJSONObject(i).optString("text", ""));
             if (result.toString().trim().isEmpty()) throw new IllegalStateException("Gemini metin yanıtı üretmedi.");
             return result.toString().trim();
         } finally { if (c != null) c.disconnect(); }

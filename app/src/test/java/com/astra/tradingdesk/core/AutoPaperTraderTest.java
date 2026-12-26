@@ -19,6 +19,22 @@ public class AutoPaperTraderTest {
         assertTrue(p.quantity*p.entryPrice<=300.0);
     }
 
+    @Test public void canOpenThreePositionsWithoutOneTradeConsumingAllExposure() {
+        PaperTradingEngine engine=new PaperTradingEngine();
+        AutoPaperTrader.Result r=AutoPaperTrader.execute(engine,
+                Arrays.asList(new AutoPaperTrader.Opportunity("BTCUSDT","AL",30,100,2),
+                        new AutoPaperTrader.Opportunity("ETHUSDT","AL",29,100,2),
+                        new AutoPaperTrader.Opportunity("SOLUSDT","AL",28,100,2),
+                        new AutoPaperTrader.Opportunity("XRPUSDT","AL",27,100,2)),
+                1000,1000,0,1000,1,3,3,0.30,0.1);
+        assertEquals(3,r.opened);
+        assertEquals(3,engine.getPositions().size());
+        double exposure=0;
+        for(PaperTradingEngine.Position p:engine.getPositions()) exposure+=p.quantity*p.entryPrice;
+        assertTrue(exposure<=300.000001);
+        assertTrue(exposure>0);
+    }
+
     @Test public void dailyLossLimitBlocksNewPositions() {
         PaperTradingEngine engine=new PaperTradingEngine();
         AutoPaperTrader.Result r=AutoPaperTrader.execute(engine,
