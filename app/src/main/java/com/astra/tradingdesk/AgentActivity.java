@@ -239,6 +239,12 @@ public class AgentActivity extends Activity {
         String q=input.getText().toString().trim();if(q.isEmpty()||working)return;
         input.setText("");addMessage("SEN",q,true);
         String normalized=q.toLowerCase(Locale.ROOT);
+        if(normalized.contains("gelişim raporu")||normalized.contains("gelisim raporu")){
+            android.content.SharedPreferences progress=getSharedPreferences("iris_self_improve",MODE_PRIVATE);
+            String report=progress.getString("last_review","");
+            addMessage("IRIS / GELİŞİM",report.isEmpty()?"Henüz gelişim raporu yok. Kendini geliştir modunu açarak ilk değerlendirmeyi başlatabilirsin.":report,false);
+            return;
+        }
         if(normalized.contains("ajan ayar")){showAgentSettings();return;}
         if(normalized.contains("ajanlarla")||normalized.contains("çoklu ajan")||normalized.contains("coklu ajan")){runMultiAgent(q);return;}
         if(normalized.contains("demo")||normalized.contains("portföy")||normalized.contains("portfoy")){
