@@ -33,7 +33,7 @@ jobs:
       - name: Birim testlerini çalıştır
         run: gradle --no-daemon testDebugUnitTest
       - name: IRIS ses özelliği doğrulama notu
-        run: echo "IRIS wake-word implementation checked in this build."
+        run: echo "IRIS voice wake-word and opt-in self-improvement paths included."
       - name: Debug APK derle
         run: gradle --no-daemon assembleDebug
       - name: Derleme çıktısını yükle
