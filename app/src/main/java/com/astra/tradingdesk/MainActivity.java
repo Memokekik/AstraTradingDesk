@@ -12,6 +12,7 @@ import com.astra.tradingdesk.core.IrisScanEngine;
 import com.astra.tradingdesk.core.AutoPaperTrader;
 import com.astra.tradingdesk.core.IrisLearningJournal;
 import com.astra.tradingdesk.core.FuturesSignalEngine;
+import com.astra.tradingdesk.core.FuturesPaperTradingEngine;
 
 import android.app.*;
 import android.os.*;
