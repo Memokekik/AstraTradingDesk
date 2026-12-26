@@ -6,5 +6,5 @@ public final class IrisGroqProvider extends IrisOpenAiCompatibleProvider {
         super(keys, "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile");
     }
     @Override public String id() { return "groq"; }
-    @Override public String role() { return "Hızlı bağımsız analiz"; }
+    @Override public String role() { return "Fiyat hareketi, hacim ve momentum uzmanı; diğer görevlerde hızlı çözümleyici"; }
 }

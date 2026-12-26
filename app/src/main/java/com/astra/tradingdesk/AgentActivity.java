@@ -15,6 +15,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.text.InputType;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -33,6 +34,7 @@ import com.astra.tradingdesk.core.IrisGeminiProvider;
 import com.astra.tradingdesk.core.IrisGroqProvider;
 import com.astra.tradingdesk.core.IrisOpenRouterProvider;
 import com.astra.tradingdesk.core.IrisMultiAgentCoordinator;
+import com.astra.tradingdesk.core.VoiceWakeController;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -53,10 +55,15 @@ public class AgentActivity extends Activity {
     private EditText input;
     private Button send;
     private Button voice;
+    private Button wakeToggle;
+    private VoiceWakeController wakeController;
     private TextToSpeech tts;
     private static final int VOICE_REQUEST=7401;
     private static final int AUDIO_PERMISSION=7402;
     private boolean working=false;
+    private boolean activityVisible=false;
+    private boolean wakeEnabled=false;
+    private static final int WAKE_PERMISSION=7403;
     private AstraModelManager modelManager;
     private AstraInferenceBridge inferenceBridge;
     private IrisLearningJournal learningJournal;
@@ -68,23 +75,52 @@ public class AgentActivity extends Activity {
     private String modelError=null;
     private TextView modelStatus;
     private Button modelButton;
+    private Button selfImproveButton;
+    private boolean selfImproveEnabled=false;
+    private volatile boolean selfImproveRunning=false;
+    private final Runnable selfImproveCycle = new Runnable() {
+        @Override public void run() {
+            if (!selfImproveEnabled || !activityVisible) return;
+            runSelfImprovementReview();
+            main.postDelayed(this, 30L * 60L * 1000L);
+        }
+    };
     private final Runnable modelRefresh = new Runnable() { public void run() { refreshModelStatus(); main.postDelayed(this, 1000); } };
+
+    @Override public void onBackPressed(){finish();}
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
         LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(8)); root.setBackgroundColor(BG); setContentView(root);
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back=text("←",25,Color.rgb(195,145,255),true);back.setPadding(0,0,dp(12),0);header.addView(back);back.setOnClickListener(v->finish());
         TextView title=text("IRIS AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView mode=text("YEREL AI • ÜCRETSİZ",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
         TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
+        wakeEnabled=getSharedPreferences("iris_voice_settings",MODE_PRIVATE).getBoolean("wake_enabled",false);
+        wakeController=new VoiceWakeController(this,new VoiceWakeController.Listener(){
+            @Override public void onWakeWord(){
+                main.post(()->{
+                    if(!activityVisible||!wakeEnabled)return;
+                    speakWakePrompt();
+                });
+            }
+            @Override public void onCommand(String command){
+                main.post(()->{if(!activityVisible||!wakeEnabled)return;input.setText(command);submit();});
+            }
+            @Override public void onUnavailable(String reason){
+                main.post(()->{wakeEnabled=false;agentPrefsSafeWake(false);if(wakeToggle!=null)wakeToggle.setText("IRIS'İ DİNLE: KAPALI");addMessage("IRIS / SES",reason,false);});
+            }
+        });
         modelManager=new AstraModelManager(this);
         inferenceBridge=new AstraInferenceBridge(this);
         learningJournal=new IrisLearningJournal(this);
         paperTradingBook=new IrisPaperTradingBook(this);
         providerKeys=new IrisProviderKeyStore(this);
         agentPrefs=getSharedPreferences("iris_multi_agent_settings",MODE_PRIVATE);
+        selfImproveEnabled=getSharedPreferences("iris_self_improve",MODE_PRIVATE).getBoolean("enabled",false);
         LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
         LinearLayout modelTop=new LinearLayout(this); modelTop.setGravity(Gravity.CENTER_VERTICAL);
         TextView modelTitle=text("TÜRKÇE YEREL DİL MODELİ",11,CYAN,true); modelTop.addView(modelTitle,new LinearLayout.LayoutParams(0,-2,1));
@@ -92,15 +128,112 @@ public class AgentActivity extends Activity {
         modelStatus=text("Qwen2.5-1.5B • Türkçe destekli cihaz içi model",10,MUTED,false); modelStatus.setPadding(0,dp(5),0,0); modelPanel.addView(modelStatus);
         TextView modelInfo=text("Ücretsiz GGUF model + llama.cpp yerel motoru. İndirildikten sonra model telefonda belleğe yüklenir; internet yalnızca piyasa verisi içindir.",9,MUTED,false);modelInfo.setPadding(0,dp(3),0,0);modelPanel.addView(modelInfo);
         root.addView(modelPanel,new LinearLayout.LayoutParams(-1,-2));
+        selfImproveButton=new Button(this);
+        selfImproveButton.setAllCaps(false);
+        selfImproveButton.setTextSize(11);
+        selfImproveButton.setTextColor(Color.rgb(220,185,255));
+        selfImproveButton.setBackground(shape(PANEL,Color.rgb(105,65,150)));
+        updateSelfImproveButton();
+        LinearLayout.LayoutParams improveParams=new LinearLayout.LayoutParams(-1,dp(44));
+        improveParams.topMargin=dp(7);
+        root.addView(selfImproveButton,improveParams);
+        selfImproveButton.setOnClickListener(v->toggleSelfImproveMode());
         modelButton.setOnClickListener(v->{if(modelManager.getStatus().downloaded){loadLocalModel();return;}try{long id=modelManager.startDownload();if(id>0)Toast.makeText(this,"Model indirme kuyruğa alındı.",Toast.LENGTH_LONG).show();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});
         scroll=new ScrollView(this); scroll.setFillViewport(true); messages=new LinearLayout(this); messages.setOrientation(1); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout composer=new LinearLayout(this); composer.setGravity(Gravity.CENTER_VERTICAL); composer.setPadding(0,dp(8),0,0);
         input=new EditText(this); input.setSingleLine(true); input.setTextColor(WHITE); input.setHintTextColor(MUTED); input.setHint("IRIS'e görev ver…"); input.setTextSize(14); input.setPadding(dp(12),dp(10),dp(12),dp(10)); input.setBackground(shape(PANEL,Color.rgb(40,58,78))); input.setImeOptions(EditorInfo.IME_ACTION_SEND); input.setInputType(InputType.TYPE_CLASS_TEXT);
         composer.addView(input,new LinearLayout.LayoutParams(0,dp(50),1));
+        wakeToggle=new Button(this);wakeToggle.setText(wakeEnabled?"IRIS'İ DİNLE: AÇIK":"IRIS'İ DİNLE: KAPALI");wakeToggle.setTextSize(9);wakeToggle.setAllCaps(false);wakeToggle.setTextColor(Color.rgb(205,160,255));wakeToggle.setBackground(shape(PANEL,Color.rgb(105,65,150)));composer.addView(wakeToggle,new LinearLayout.LayoutParams(dp(112),dp(50)));
         voice=new Button(this);voice.setText("🎙");voice.setTextSize(18);voice.setTextColor(RED);voice.setAllCaps(false);voice.setBackground(shape(PANEL,0));composer.addView(voice,new LinearLayout.LayoutParams(dp(48),dp(50)));
         send=new Button(this); send.setText("GÖNDER"); send.setTextColor(CYAN); send.setAllCaps(false); send.setBackground(shape(PANEL,0)); composer.addView(send); root.addView(composer);
-        send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
+        send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput());wakeToggle.setOnClickListener(v->toggleWakeMode()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
         addMessage("IRIS","Ben IRIS. Ücretsiz yerel Qwen modelim cihazında çalışır. Piyasa verileri Binance Spot'tan, emirler ise yalnızca demo ortamından gelir.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”, “demo portföy”.",false);
+    }
+    @Override protected void onResume(){super.onResume();activityVisible=true;main.post(modelRefresh);if(wakeEnabled&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)wakeController.start();if(selfImproveEnabled)main.postDelayed(selfImproveCycle,2500);}
+    @Override protected void onPause(){activityVisible=false;main.removeCallbacks(modelRefresh);main.removeCallbacks(selfImproveCycle);if(wakeController!=null)wakeController.stop();super.onPause();}
+    @Override protected void onDestroy(){if(wakeController!=null)wakeController.stop();if(tts!=null){tts.stop();tts.shutdown();}worker.shutdownNow();if(inferenceBridge!=null)inferenceBridge.destroy();super.onDestroy();}
+    private void updateSelfImproveButton(){
+        if(selfImproveButton!=null)selfImproveButton.setText(selfImproveEnabled
+                ?"✦ KENDİNİ GELİŞTİR MODU: AÇIK"
+                :"✧ KENDİNİ GELİŞTİR MODU: KAPALI");
+    }
+    private void toggleSelfImproveMode(){
+        if(selfImproveEnabled){
+            selfImproveEnabled=false;
+            getSharedPreferences("iris_self_improve",MODE_PRIVATE).edit().putBoolean("enabled",false).apply();
+            main.removeCallbacks(selfImproveCycle);
+            updateSelfImproveButton();
+            addMessage("IRIS / GELİŞİM","Kendini geliştir modu kapatıldı. Otomatik ajan değerlendirmeleri durduruldu.",false);
+            return;
+        }
+        if(!agentPrefs.getBoolean("cloud_context_enabled",false)){
+            addMessage("IRIS / GELİŞİM","Önce 'ajan ayarları' bölümünde analiz paylaşım iznini açmalısın. İzin olmadan hiçbir veri harici ajanlara gönderilmez.",false);
+            showAgentSettings();
+            return;
+        }
+        if(!hasConfiguredRemoteAgent()){
+            addMessage("IRIS / GELİŞİM","Önce en az bir Gemini, Groq veya OpenRouter API anahtarı eklemelisin.",false);
+            showAgentSettings();
+            return;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("IRIS • KENDİNİ GELİŞTİR")
+            .setMessage("IRIS, son öğrenme günlüğü ve demo performansının özetini izin verdiğin yapay zekâ ajanlarına göndererek öneri alacak. API kotaları kullanılabilir. Gerçek emir gönderilmez, model dosyası veya uygulama kodu otomatik değiştirilmez. Mod yalnızca IRIS ekranı açıkken 30 dakikada bir çalışır. Açalım mı?")
+            .setNegativeButton("VAZGEÇ",null)
+            .setPositiveButton("MODU AÇ",(d,w)->{
+                selfImproveEnabled=true;
+                getSharedPreferences("iris_self_improve",MODE_PRIVATE).edit().putBoolean("enabled",true).apply();
+                updateSelfImproveButton();
+                main.removeCallbacks(selfImproveCycle);
+                main.postDelayed(selfImproveCycle,500);
+                addMessage("IRIS / GELİŞİM","Kendini geliştir modu açıldı. İlk ajan değerlendirmesi başlatılıyor.",false);
+            }).show();
+    }
+    private void runSelfImprovementReview(){
+        if(!selfImproveEnabled||!activityVisible||working||selfImproveRunning)return;
+        if(!agentPrefs.getBoolean("cloud_context_enabled",false)||!hasConfiguredRemoteAgent()){
+            main.post(()->addMessage("IRIS / GELİŞİM","Ajan paylaşım izni veya API bağlantısı bulunmadığı için gelişim döngüsü beklemeye alındı.",false));
+            return;
+        }
+        final String learning=learningJournal.getSummary();
+        final String demo=paperTradingBook.getSummary();
+        final String prompt="Sen IRIS'in eleştirel gelişim kurulundaki bağımsız yapay zekâ ajanısın. Aşağıdaki anonimleştirilmiş toplu performans özetlerini incele.\n"
+            +"Öğrenme günlüğü:\n"+learning+"\nDemo performansı:\n"+demo+"\n"
+            +"Görev: (1) örnek sayısı yeterli mi değerlendir, (2) olası ölçüm yanlılığı ve aşırı uyum risklerini belirt, "
+            +"(3) en fazla üç test edilebilir iyileştirme öner, (4) her öneri için başarı ölçütü ve başarısızlık koşulu yaz. "
+            +"Eksik veriyi uydurma. Kârlılık garantisi verme. Gerçek emir, API anahtarı veya kod değişikliği talep etme. "
+            +"Yanıtın yalnızca öneri niteliğinde olduğunu açıkça belirt.";
+        selfImproveRunning=true;
+        try {
+            worker.execute(()->{
+                String report;
+                try{
+                    IrisMultiAgentCoordinator coordinator=new IrisMultiAgentCoordinator(remoteProviders(),
+                        modelReady? p->inferenceBridge.askBlocking(p,320):null);
+                    report=coordinator.analyze(prompt).format();
+                }catch(Exception e){report="Gelişim değerlendirmesi tamamlanamadı: "+e.getMessage();}
+                final String result=report;
+                getSharedPreferences("iris_self_improve",MODE_PRIVATE).edit()
+                    .putString("last_review",result).putLong("last_review_time",System.currentTimeMillis()).apply();
+                selfImproveRunning=false;
+                main.post(()->{
+                    if(!isFinishing()){
+                        addMessage("IRIS / GELİŞİM RAPORU",result,false);
+                        if(activityVisible&&selfImproveEnabled)Toast.makeText(this,"IRIS gelişim değerlendirmesi tamamlandı.",Toast.LENGTH_SHORT).show();
+                    }
+                });
+            });
+        } catch (RuntimeException error) {
+            selfImproveRunning=false;
+            addMessage("IRIS / GELİŞİM","Gelişim görevi başlatılamadı: "+error.getMessage(),false);
+        }
+    }
+    private void agentPrefsSafeWake(boolean enabled){getSharedPreferences("iris_voice_settings",MODE_PRIVATE).edit().putBoolean("wake_enabled",enabled).apply();}
+    private void toggleWakeMode(){
+        if(wakeEnabled){wakeEnabled=false;agentPrefsSafeWake(false);wakeController.stop();wakeToggle.setText("IRIS'İ DİNLE: KAPALI");addMessage("IRIS / SES","Uyandırma kelimesi kapatıldı. Mikrofon dinlemesi durduruldu.",false);return;}
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},WAKE_PERMISSION);return;}
+        wakeEnabled=true;agentPrefsSafeWake(true);wakeToggle.setText("IRIS'İ DİNLE: AÇIK");wakeController.start();
+        addMessage("IRIS / SES","Uyandırma modu açık. Bu ekran açıkken 'IRIS' diyerek beni çağırabilirsin.",false);
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
@@ -115,10 +248,16 @@ public class AgentActivity extends Activity {
         String q=input.getText().toString().trim();if(q.isEmpty()||working)return;
         input.setText("");addMessage("SEN",q,true);
         String normalized=q.toLowerCase(Locale.ROOT);
+        if(normalized.contains("gelişim raporu")||normalized.contains("gelisim raporu")){
+            android.content.SharedPreferences progress=getSharedPreferences("iris_self_improve",MODE_PRIVATE);
+            String report=progress.getString("last_review","");
+            addMessage("IRIS / GELİŞİM",report.isEmpty()?"Henüz gelişim raporu yok. Kendini geliştir modunu açarak ilk değerlendirmeyi başlatabilirsin.":report,false);
+            return;
+        }
         if(normalized.contains("ajan ayar")){showAgentSettings();return;}
         if(normalized.contains("ajanlarla")||normalized.contains("çoklu ajan")||normalized.contains("coklu ajan")){runMultiAgent(q);return;}
         if(normalized.contains("demo")||normalized.contains("portföy")||normalized.contains("portfoy")){
-            addMessage("IRIS / DEMO PORTFÖY",paperTradingBook.getSummary(),false);
+            openAppCommand("portfolio","");
             return;
         }
         if(normalized.contains("öğrenme")||normalized.contains("ogrenme")||normalized.contains("performans")){
@@ -128,23 +267,39 @@ public class AgentActivity extends Activity {
         AstraAgentEngine.Request request=AstraAgentEngine.understand(q);
         switch(request.intent){
             case HELP:
-                if(isHelpRequest(q)) addMessage("IRIS","Komutlar: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”. Model indirildikten sonra genel sorularını da yerel Türkçe yapay zekâ yanıtlar. Gerçek emir gönderilmez.",false);
+                if(isHelpRequest(q)) addMessage("IRIS","Komutlar: “10 coin tara”, “BTC analiz et”, “Piyasa durumu”, “Demo portföyümü göster”. Komut verdiğinde ilgili uygulama ekranını açarım. Gerçek emir gönderilmez.",false);
                 else if(modelReady) runTool("Yerel yapay zekâ yanıt hazırlıyor…",()->"Ek piyasa verisi istenmedi.",q);
                 else addMessage("IRIS","Genel sohbet için ücretsiz yerel modeli indir. Piyasa taraması ve analiz komutları yine kullanılabilir.",false);
                 break;
-            case MARKET_STATUS: runTool("Piyasa özeti hazırlanıyor…",()->marketStatus(),q);break;
-            case SCAN_1H: speak("Coinler taranıyor. Binance Spot piyasasında uygun sonuçları inceliyorum.");runTool("Coinler taranıyor… Binance Spot verileri alınıyor; teknik analiz, Price Action, SMC ve formasyonlar değerlendiriliyor.",()->scanMarket(""),q);break;
-            case ANALYZE_SYMBOL: runTool(request.symbol+" için kapanmış 1 saatlik mumlar analiz ediliyor…",()->scanMarket(request.symbol),q);break;
+            case MARKET_STATUS: openAppCommand("market","");break;
+            case SCAN_1H: speak("Coinleri tarıyorum. En iyi 10 sonucu uygulamada açıyorum.");openAppCommand("scan","");break;
+            case ANALYZE_SYMBOL: speak(request.symbol+" analiz ekranını açıyorum.");openAppCommand("analyze",request.symbol);break;
         }
     }
+    private void openAppCommand(String command,String symbol){
+        Intent intent=new Intent(this,MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.putExtra("iris_command",command);
+        if(symbol!=null&&!symbol.trim().isEmpty())intent.putExtra("iris_symbol",symbol.trim().toUpperCase(Locale.ROOT));
+        try{startActivity(intent);}catch(Exception e){addMessage("IRIS","Uygulama komutu açılamadı: "+e.getMessage(),false);}
+    }
     private interface Job { String run() throws Exception; }
+    private void speakWakePrompt(){
+        if(tts==null){wakeController.listenForCommand();return;}
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+            @Override public void onStart(String id){}
+            @Override public void onDone(String id){if("iris_wake_prompt".equals(id))main.postDelayed(()->{if(activityVisible&&wakeEnabled)wakeController.listenForCommand();},350);}
+            @Override public void onError(String id){if("iris_wake_prompt".equals(id))main.post(()->{if(activityVisible&&wakeEnabled)wakeController.listenForCommand();});}
+        });
+        tts.speak("Seni dinliyorum. Nasıl yardımcı olabilirim?",TextToSpeech.QUEUE_FLUSH,null,"iris_wake_prompt");
+    }
     private void speak(String message){if(tts!=null){String safe=message==null?"":message;if(safe.length()>900)safe=safe.substring(0,900);tts.speak(safe,TextToSpeech.QUEUE_FLUSH,null,"iris_voice");}}
     private void startVoiceInput(){
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},AUDIO_PERMISSION);return;}
         try{Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"tr-TR");intent.putExtra(RecognizerIntent.EXTRA_PROMPT,"IRIS'e söyle…");startActivityForResult(intent,VOICE_REQUEST);}
         catch(Exception e){addMessage("IRIS","Bu cihazda sesli tanıma hizmeti kullanılamıyor: "+e.getMessage(),false);}
     }
-    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==AUDIO_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();else if(requestCode==AUDIO_PERMISSION)addMessage("IRIS","Sesli komut için mikrofon izni gerekli. İstersen yazılı sohbeti kullanabilirsin.",false);}
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==AUDIO_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();else if(requestCode==AUDIO_PERMISSION)addMessage("IRIS","Sesli komut için mikrofon izni gerekli. İstersen yazılı sohbeti kullanabilirsin.",false);else if(requestCode==WAKE_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED){wakeEnabled=true;agentPrefsSafeWake(true);wakeToggle.setText("IRIS'İ DİNLE: AÇIK");if(activityVisible)wakeController.start();}else if(requestCode==WAKE_PERMISSION){wakeEnabled=false;wakeToggle.setText("IRIS'İ DİNLE: KAPALI");addMessage("IRIS","Uyandırma özelliği için mikrofon izni gerekiyor.",false);}}
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==VOICE_REQUEST&&resultCode==RESULT_OK&&data!=null){ArrayList<String> results=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(results!=null&&!results.isEmpty()){input.setText(results.get(0));submit();}}}
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
     private void runTool(String waiting,Job job,String userQuery){
@@ -284,7 +439,4 @@ public class AgentActivity extends Activity {
         modelLoading=true;modelError=null;modelButton.setEnabled(false);modelStatus.setText("llama.cpp başlatılıyor ve model belleğe yükleniyor…");
         worker.execute(()->{String error=null;try{inferenceBridge.loadModelBlocking(modelManager.getModelFile().getAbsolutePath());}catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}final String failure=error;main.post(()->{modelLoading=false;if(failure==null){modelReady=true;modelError=null;Toast.makeText(this,"IRIS yerel modeli hazır.",Toast.LENGTH_LONG).show();}else{modelReady=false;modelError=failure;Toast.makeText(this,"Yerel model yüklenemedi: "+failure,Toast.LENGTH_LONG).show();}refreshModelStatus();});});
     }
-    @Override protected void onResume(){super.onResume();main.post(modelRefresh);}
-    @Override protected void onPause(){main.removeCallbacks(modelRefresh);super.onPause();}
-    @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();if(tts!=null){tts.stop();tts.shutdown();}if(inferenceBridge!=null)inferenceBridge.destroy();}
 }

@@ -15,13 +15,13 @@ public final class IrisGeminiProvider implements IrisAiProvider {
     private final IrisProviderKeyStore keys;
     public IrisGeminiProvider(IrisProviderKeyStore keys) { this.keys = keys; }
     @Override public String id() { return "gemini"; }
-    @Override public String role() { return "Bağımsız araştırma ve ikinci görüş"; }
+    @Override public String role() { return "Kripto teknik analiz ve formasyon uzmanı; kripto dışı görevlerde araştırma uzmanı"; }
     @Override public boolean isConfigured() { try { return !keys.get(id()).isEmpty(); } catch (Exception e) { return false; } }
 
     @Override public String generate(String prompt) throws Exception {
         String key = keys.get(id());
         if (key.isEmpty()) throw new IllegalStateException("Gemini API anahtarı tanımlı değil.");
-        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
         JSONObject part = new JSONObject().put("text", "IRIS için bağımsız analiz yap. Piyasa verisi uydurma, işlem gerçekleştirme, belirsizliği açıkla.\n\n" + prompt);
         JSONObject body = new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray().put(part))));
         HttpURLConnection c = null;

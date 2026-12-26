@@ -1,9 +1,9 @@
 name: IRIS ücretsiz doğrulama
 on:
   push:
-    branches: [ "iris/step-01-futures-state-validation" ]
+    branches: [ "iris/step-01-futures-state-validation", "feature/iris-step2", "feature/iris-step3-voice-ai", "feature/iris-step3-app-actions" ]
   pull_request:
-    branches: [ "build/iris-compose-apk" ]
+    branches: [ "build/iris-compose-apk", "feature/iris-step3-voice-ai", "feature/iris-step3-app-actions" ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,8 @@ jobs:
           gradle-version: '8.13'
       - name: Birim testlerini çalıştır
         run: gradle --no-daemon testDebugUnitTest
+      - name: IRIS ses özelliği doğrulama notu
+        run: echo "IRIS voice wake-word and opt-in self-improvement paths included."
       - name: Debug APK derle
         run: gradle --no-daemon assembleDebug
       - name: Derleme çıktısını yükle
