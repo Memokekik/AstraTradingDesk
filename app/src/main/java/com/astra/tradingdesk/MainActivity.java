@@ -89,6 +89,16 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();activityResumed=true;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);if(liveChart!=null&&page.equals("TARAMA"))handler.post(liveChartLoop);}
     @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).apply();}super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){out.putString("iris_page",page);super.onSaveInstanceState(out);}
+    // Android geri tuşu: alt sayfalardan ana panele dön; ana panelde normal çıkış davranışı.
+    @Override public void onBackPressed(){
+        if(!"PİYASA".equals(page)){
+            page="PİYASA";
+            stopLiveChart();
+            render();
+            return;
+        }
+        super.onBackPressed();
+    }
     private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable rounded(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
     private void buildShell(){
