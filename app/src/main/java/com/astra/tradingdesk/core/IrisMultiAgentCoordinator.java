@@ -104,6 +104,7 @@ public final class IrisMultiAgentCoordinator {
     private static String withRole(String prompt, String role) {
         return "IRIS ÇOKLU AJAN GÖREVİ\\n"
                 + "Uzman rolün: " + role + ".\\n"
+                + "Görev kriptoyla ilgiliyse rolüne uygun piyasa, teknik analiz veya risk perspektifini kullan; değilse genel amaçlı uzman gibi yanıtla.\\n"
                 + "Diğer ajanlardan bağımsız değerlendir; onların yanıtlarını görmediğini varsay.\\n"
                 + "Veri ile varsayımı ayır, eksik bilgiyi uydurma, belirsizliği belirt.\\n"
                 + "Gerçek emir verme, portföyü değiştirme veya API anahtarı isteme.\\n\\n"
