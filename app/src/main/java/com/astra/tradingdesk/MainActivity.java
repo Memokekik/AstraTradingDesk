@@ -1002,9 +1002,13 @@ public class MainActivity extends Activity {
             render();
         }catch(Exception ex){feedback.setText("Bilgileri kontrol et. Long işlemde stop girişin altında, hedef üstünde olmalı.");}});
         content.addView(form);
-        heading("SANAL PORTFÖY");
+        heading("SANAL PORTFÖY  •  1.000 USDT BAŞLANGIÇ");
+        line(content,"Başlangıç sanal bakiye",fmt.format(paper.getInitialBalance())+" USDT",WHITE);
+        line(content,"Kullanılabilir nakit",fmt.format(paper.getAvailableBalance())+" USDT",CYAN);
+        line(content,"Toplam özkaynak (canlı)",fmt.format(paper.getEquity())+" USDT",WHITE);
         line(content,"Gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
-        PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),1000.0);
+        line(content,"Açık pozisyon net P/L",fmt.format(paper.getUnrealizedTotal())+" USDT",paper.getUnrealizedTotal()>=0?GREEN:RED);
+        PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),paper.getInitialBalance());
         heading("IRIS PERFORMANS ANALİZİ");
         line(content,"Kapanan işlem / kazanma oranı",stats.closedTrades+" / "+String.format(Locale.US,"%.1f%%",stats.winRatePercent),CYAN);
         line(content,"Kazanç / kayıp",stats.wins+" / "+stats.losses,WHITE);
@@ -1035,6 +1039,16 @@ public class MainActivity extends Activity {
         }
         if(!any)content.addView(txt("Henüz demo pozisyon yok. Yukarıdan sanal işlem açabilirsin.",12,MUTED,false));
         Button refresh=button("FİYATLARI YENİLE");refresh.setOnClickListener(v->loadTickers());content.addView(refresh);
+        Button reset=button("DEMO CÜZDANINI SIFIRLA");
+        reset.setOnClickListener(v->new android.app.AlertDialog.Builder(MainActivity.this)
+                .setTitle("Demo cüzdanını sıfırla")
+                .setMessage("Tüm kapanmış demo işlem geçmişi silinecek ve sanal bakiye 1.000 USDT olarak yenilenecek. Açık pozisyon varsa sıfırlama yapılamaz. Devam edilsin mi?")
+                .setNegativeButton("VAZGEÇ",null)
+                .setPositiveButton("SIFIRLA",(dialog,which)->{
+                    try{paper.resetWallet(1000.0);prefs.edit().putString("paper_state",paper.exportState()).apply();render();}
+                    catch(Exception ex){new android.app.AlertDialog.Builder(MainActivity.this).setMessage(ex.getMessage()).setPositiveButton("TAMAM",null).show();}
+                }).show());
+        content.addView(reset);
     }
 
     private void riskPage(){
