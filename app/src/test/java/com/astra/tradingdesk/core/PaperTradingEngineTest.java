@@ -53,6 +53,11 @@ public class PaperTradingEngineTest {
     }
 
     @Test(expected=IllegalArgumentException.class)
+    public void rejectsManualPositionAboveTwoPercentRiskCap() {
+        new PaperTradingEngine().openLong("ETHUSDT",1,300,270,360,0.1);
+    }
+
+    @Test(expected=IllegalArgumentException.class)
     public void walletRejectsPositionThatExceedsAvailableCash() {
         new PaperTradingEngine().openLong("BTCUSDT",1,2000,1900,2200,0.1);
     }
