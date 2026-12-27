@@ -33,6 +33,7 @@ import com.astra.tradingdesk.core.IrisProviderKeyStore;
 import com.astra.tradingdesk.core.IrisGeminiProvider;
 import com.astra.tradingdesk.core.IrisGroqProvider;
 import com.astra.tradingdesk.core.IrisOpenRouterProvider;
+import com.astra.tradingdesk.core.IrisCloudClient;
 import com.astra.tradingdesk.core.IrisMultiAgentCoordinator;
 import com.astra.tradingdesk.core.VoiceWakeController;
 import java.io.BufferedReader;
