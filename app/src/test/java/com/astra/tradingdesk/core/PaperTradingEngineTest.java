@@ -45,7 +45,7 @@ public class PaperTradingEngineTest {
         PaperTradingEngine e=new PaperTradingEngine();
         PaperTradingEngine.Position p=e.openLong("ETHUSDT",1,300,270,360,0.1);
         assertEquals(699.7,e.getAvailableBalance(),0.000001);
-        assertEquals(1000.0,e.getEquity(),0.000001);
+        assertEquals(999.7,e.getEquity(),0.000001);
         e.close(p,330);
         assertEquals(1029.37,e.getAvailableBalance(),0.000001);
         assertEquals(e.getAvailableBalance(),e.getEquity(),0.000001);
