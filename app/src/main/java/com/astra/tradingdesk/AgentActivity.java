@@ -329,7 +329,7 @@ public class AgentActivity extends Activity {
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
 
     private boolean isCloudConfigured(){
-        try{return !providerKeys.get("iris_server_url").trim().isEmpty();}catch(Exception e){return false;}
+        try{return !providerKeys.get("iris_server_url").trim().isEmpty()&&!providerKeys.get("iris_server_token").trim().isEmpty();}catch(Exception e){return false;}
     }
     private IrisCloudClient cloudClient() throws Exception {
         return new IrisCloudClient(providerKeys.get("iris_server_url"),providerKeys.get("iris_server_token"));
