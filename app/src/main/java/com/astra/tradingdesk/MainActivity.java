@@ -991,6 +991,7 @@ public class MainActivity extends Activity {
         EditText symbol=field("Parite (örn. BTCUSDT)");symbol.setText(selected);
         EditText qty=field("Miktar (coin)");EditText entry=field("Giriş fiyatı");EditText stop=field("Stop fiyatı");EditText target=field("Kâr hedefi");
         form.addView(symbol);form.addView(qty);form.addView(entry);form.addView(stop);form.addView(target);
+        form.addView(txt("Manuel demo işlemlerde işlem başına azami risk %2 ve toplam 5 açık Spot pozisyon sınırı uygulanır. Komisyon sanal bakiyeden düşülür.",10,MUTED,false));
         Button open=button("SANAL POZİSYON AÇ");form.addView(open);
         TextView feedback=txt("Örnek: giriş 100, stop 97, hedef 106.",11,CYAN,false);form.addView(feedback);
         open.setOnClickListener(v->{try{
