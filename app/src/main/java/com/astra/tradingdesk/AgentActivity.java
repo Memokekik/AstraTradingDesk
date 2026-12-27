@@ -299,7 +299,8 @@ public class AgentActivity extends Activity {
             canvas.drawPath(path,glow);canvas.drawPath(path,line);
         }
     }
-\n    @Override protected void onResume(){super.onResume();activityVisible=true;main.post(modelRefresh);main.postDelayed(dashboardMarketRefresh,700);if(wakeEnabled&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)wakeController.start();if(selfImproveEnabled)main.postDelayed(selfImproveCycle,2500);}
+
+    @Override protected void onResume(){super.onResume();activityVisible=true;main.post(modelRefresh);main.postDelayed(dashboardMarketRefresh,700);if(wakeEnabled&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)wakeController.start();if(selfImproveEnabled)main.postDelayed(selfImproveCycle,2500);}
     @Override protected void onPause(){activityVisible=false;main.removeCallbacks(modelRefresh);main.removeCallbacks(dashboardMarketRefresh);main.removeCallbacks(selfImproveCycle);if(wakeController!=null)wakeController.stop();super.onPause();}
     @Override protected void onDestroy(){if(wakeController!=null)wakeController.stop();if(tts!=null){tts.stop();tts.shutdown();}worker.shutdownNow();if(inferenceBridge!=null)inferenceBridge.destroy();super.onDestroy();}
     private void updateSelfImproveButton(){
