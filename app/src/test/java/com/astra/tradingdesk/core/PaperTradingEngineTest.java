@@ -43,11 +43,12 @@ public class PaperTradingEngineTest {
     }
     @Test public void walletReservesEntryCashAndCreditsNetExitProceeds() {
         PaperTradingEngine e=new PaperTradingEngine();
+        e.resetWallet(5000);
         PaperTradingEngine.Position p=e.openLong("ETHUSDT",1,300,270,360,0.1);
-        assertEquals(699.7,e.getAvailableBalance(),0.000001);
-        assertEquals(999.4,e.getEquity(),0.000001);
+        assertEquals(4699.7,e.getAvailableBalance(),0.000001);
+        assertEquals(4999.4,e.getEquity(),0.000001);
         e.close(p,330);
-        assertEquals(1029.37,e.getAvailableBalance(),0.000001);
+        assertEquals(5029.37,e.getAvailableBalance(),0.000001);
         assertEquals(e.getAvailableBalance(),e.getEquity(),0.000001);
         assertEquals(29.37,e.getRealizedTotal(),0.000001);
     }
@@ -64,6 +65,7 @@ public class PaperTradingEngineTest {
 
     @Test public void walletAndPositionsSurviveRestore() {
         PaperTradingEngine source=new PaperTradingEngine();
+        source.resetWallet(5000);
         source.openLong("ETHUSDT",1,300,270,360,0.1);
         PaperTradingEngine restored=new PaperTradingEngine();
         restored.restoreState(source.exportState());
