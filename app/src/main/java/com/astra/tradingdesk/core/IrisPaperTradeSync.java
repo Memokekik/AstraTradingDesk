@@ -52,11 +52,12 @@ public final class IrisPaperTradeSync {
             if (!baseUrl.startsWith("https://") || token.isEmpty() || ownerId.isEmpty()) return;
 
             JSONArray queue = readQueue();
-            for (int i = 0; i < queue.length(); i++) {
+            int i = 0;
+            while (i < queue.length()) {
                 JSONObject item = queue.optJSONObject(i);
-                if (item == null) continue;
+                if (item == null) { i++; continue; }
                 String boundOwner = item.optString("owner_id", "").trim();
-                if (!boundOwner.isEmpty() && !boundOwner.equalsIgnoreCase(ownerId)) continue;
+                if (!boundOwner.isEmpty() && !boundOwner.equalsIgnoreCase(ownerId)) { i++; continue; }
                 item.put("owner_id", ownerId);
                 if (!saveQueue(queue)) return;
 
