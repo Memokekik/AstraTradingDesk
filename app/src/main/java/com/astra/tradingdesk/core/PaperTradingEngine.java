@@ -124,7 +124,7 @@ public final class PaperTradingEngine {
                 String[] v=row.split("\\|",-1);
                 if(v.length==3&&"@WALLET".equals(v[0])){
                     double initial=Double.parseDouble(v[1]),available=Double.parseDouble(v[2]);
-                    if(positive(initial)&&initial<=1_000_000_000.0&&Double.isFinite(available)&&available>=0&&available<=initial*1.05){
+                    if(positive(initial)&&initial<=1_000_000_000.0&&Double.isFinite(available)&&available>=0){
                         initialBalance=initial;availableBalance=available;walletFound=true;
                     }
                     continue;
@@ -148,10 +148,11 @@ public final class PaperTradingEngine {
                 positions.add(p);if(p.closed)realizedTotal+=p.realizedPnl;
             } catch(Exception ignored) { /* Ignore malformed local records, keep valid ones. */ }
         }
-        if(!walletFound){
-            availableBalance=initialBalance+realizedTotal;
-            for(Position p:positions)if(!p.closed)availableBalance-=p.quantity*p.entryPrice*(1.0+p.feeRate);
-            if(!Double.isFinite(availableBalance)||availableBalance<0)availableBalance=0;
-        }
+        double calculatedAvailable=initialBalance+realizedTotal;
+        for(Position p:positions)if(!p.closed)calculatedAvailable-=p.quantity*p.entryPrice*(1.0+p.feeRate);
+        if(!Double.isFinite(calculatedAvailable)||calculatedAvailable<0)calculatedAvailable=0;
+        double tolerance=Math.max(0.01,initialBalance*1e-8);
+        if(!walletFound||Math.abs(availableBalance-calculatedAvailable)>tolerance)
+            availableBalance=calculatedAvailable;
     }
 }
