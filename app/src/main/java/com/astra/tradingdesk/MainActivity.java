@@ -416,59 +416,87 @@ public class MainActivity extends Activity {
         tile.addView(txt(label,9,MUTED,true));TextView v=txt(value,16,color,true);v.setPadding(0,dp(5),0,0);tile.addView(v);return tile;
     }
     private void marketPage(){
-        heading("PİYASA KOKPİTİ");
         JSONObject btc=find("BTCUSDT"),eth=find("ETHUSDT");
         double totalVolume=0;int up=0,down=0;
-        for(JSONObject o:tickers){totalVolume+=o.optDouble("quoteVolume");double change=o.optDouble("priceChangePercent");if(change>0)up++;else if(change<0)down++;}
-        LinearLayout row1=new LinearLayout(this);row1.setOrientation(0);
-        LinearLayout btcTile=statTile("BITCOIN / USDT",btc==null?"—":fmt.format(btc.optDouble("lastPrice")),CYAN);
-        LinearLayout ethTile=statTile("ETHEREUM / USDT",eth==null?"—":fmt.format(eth.optDouble("lastPrice")),CYAN);
-        row1.addView(btcTile,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,-2,1);ep.setMargins(dp(8),0,0,0);row1.addView(ethTile,ep);content.addView(row1);
-        LinearLayout row2=new LinearLayout(this);row2.setOrientation(0);row2.setPadding(0,dp(8),0,0);
-        row2.addView(statTile("YÜKSELEN",String.valueOf(up),GREEN),new LinearLayout.LayoutParams(0,-2,1));
-        LinearLayout.LayoutParams dp2=new LinearLayout.LayoutParams(0,-2,1);dp2.setMargins(dp(8),0,0,0);row2.addView(statTile("DÜŞEN",String.valueOf(down),RED),dp2);
-        LinearLayout.LayoutParams row2p=new LinearLayout.LayoutParams(-1,-2);row2p.bottomMargin=dp(8);content.addView(row2,row2p);
-        LinearLayout volume=card();line(volume,"24 saatlik toplam USDT hacmi",totalVolume>=1_000_000_000?String.format(Locale.US,"%.2fB USDT",totalVolume/1_000_000_000):String.format(Locale.US,"%.2fM USDT",totalVolume/1_000_000),CYAN);content.addView(volume);
-        heading("SPOT PARİTELERİ");
-        search=new EditText(this);search.setSingleLine(true);search.setTextColor(WHITE);search.setHintTextColor(MUTED);search.setHint("Coin veya parite ara…");search.setTextSize(14);search.setPadding(dp(13),dp(11),dp(13),dp(11));search.setBackground(rounded(PANEL,Color.rgb(31,47,68)));content.addView(search);
+        for(JSONObject o:tickers){totalVolume+=o.optDouble("quoteVolume");double c=o.optDouble("priceChangePercent");if(c>0)up++;else if(c<0)down++;}
+        LinearLayout hero=card();hero.setPadding(dp(16),dp(16),dp(16),dp(16));
+        hero.setBackground(rounded(Color.rgb(35,19,67),Color.rgb(126,72,205)));
+        LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titles=new LinearLayout(this);titles.setOrientation(1);
+        titles.addView(txt("IRIS  /  BINANCE SPOT",9,Color.rgb(202,164,255),true));
+        titles.addView(txt("Piyasa kokpiti",21,WHITE,true));
+        head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
+        TextView live=txt(busy?"● GÜNCELLENİYOR":"● CANLI VERİ",9,busy?Color.rgb(255,202,112):GREEN,true);
+        live.setPadding(dp(9),dp(7),dp(9),dp(7));live.setBackground(rounded(Color.rgb(23,44,47),0));head.addView(live);hero.addView(head);
+        TextView sub=txt("Spot piyasayı takip et, fırsatları keşfet.",11,Color.rgb(208,194,229),false);sub.setPadding(0,dp(5),0,dp(13));hero.addView(sub);
+        LinearLayout metrics=new LinearLayout(this);metrics.setGravity(Gravity.CENTER_VERTICAL);
+        metrics.addView(marketHeroMetric("YÜKSELEN",String.valueOf(up),GREEN),new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout.LayoutParams md=new LinearLayout.LayoutParams(0,-2,1);md.setMargins(dp(6),0,dp(6),0);
+        metrics.addView(marketHeroMetric("DÜŞEN",String.valueOf(down),RED),md);
+        metrics.addView(marketHeroMetric("İZLENEN",String.valueOf(watch.size()),Color.rgb(203,165,255)),new LinearLayout.LayoutParams(0,-2,1));
+        hero.addView(metrics);content.addView(hero);
+        LinearLayout majors=new LinearLayout(this);majors.setGravity(Gravity.CENTER_VERTICAL);
+        majors.addView(majorCoinTile("₿","BITCOIN","BTC",btc),new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,-2,1);ep.setMargins(dp(8),0,0,0);
+        majors.addView(majorCoinTile("◆","ETHEREUM","ETH",eth),ep);content.addView(majors);
+        LinearLayout volume=card();volume.setOrientation(0);volume.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout vtext=new LinearLayout(this);vtext.setOrientation(1);
+        vtext.addView(txt("24 SAATLİK SPOT HACİM",9,MUTED,true));vtext.addView(txt(compactVolume(totalVolume)+" USDT",16,WHITE,true));
+        volume.addView(vtext,new LinearLayout.LayoutParams(0,-2,1));volume.addView(txt(tickers.size()+" parite",10,CYAN,true));content.addView(volume);
+        LinearLayout section=new LinearLayout(this);section.setGravity(Gravity.CENTER_VERTICAL);
+        section.addView(txt("Spot pariteleri",17,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
+        TextView sort=txt("24S HACİM ↓",9,Color.rgb(198,163,255),true);sort.setPadding(dp(9),dp(7),dp(9),dp(7));sort.setBackground(rounded(Color.rgb(40,25,67),0));section.addView(sort);content.addView(section);
+        LinearLayout searchBox=new LinearLayout(this);searchBox.setGravity(Gravity.CENTER_VERTICAL);searchBox.setPadding(dp(12),dp(2),dp(12),dp(2));searchBox.setBackground(rounded(PANEL,Color.rgb(72,51,104)));
+        searchBox.addView(txt("⌕",22,Color.rgb(194,145,255),true));
+        search=new EditText(this);search.setSingleLine(true);search.setTextColor(WHITE);search.setHintTextColor(MUTED);search.setHint("Coin adı veya parite ara");search.setTextSize(13);search.setPadding(dp(9),dp(10),dp(4),dp(10));search.setBackgroundColor(Color.TRANSPARENT);
+        searchBox.addView(search,new LinearLayout.LayoutParams(0,-2,1));
+        TextView clear=txt("×",20,MUTED,true);clear.setPadding(dp(8),dp(4),dp(4),dp(4));clear.setOnClickListener(v->search.setText(""));searchBox.addView(clear);content.addView(searchBox);
         LinearLayout filters=new LinearLayout(this);filters.setOrientation(0);filters.setPadding(0,dp(9),0,dp(9));
-        String[] modes={"TÜMÜ","YÜKSELEN","DÜŞEN","İZLENEN"};
-        LinearLayout list=new LinearLayout(this);list.setOrientation(1);
-        TextView count=txt("",10,MUTED,false);
+        String[] modes={"TÜMÜ","YÜKSELEN","DÜŞEN","İZLENEN"};LinearLayout list=new LinearLayout(this);list.setOrientation(1);
+        TextView count=txt("",10,MUTED,false);count.setPadding(dp(2),dp(2),0,dp(7));
         Runnable draw=()->{
             list.removeAllViews();String q=search.getText().toString().toUpperCase(Locale.ROOT);int n=0;
-            for(JSONObject o:tickers){
-                String sym=o.optString("symbol");double change=o.optDouble("priceChangePercent");
-                if(!sym.contains(q))continue;
-                if("YÜKSELEN".equals(marketFilter)&&change<=0)continue;
-                if("DÜŞEN".equals(marketFilter)&&change>=0)continue;
-                if("İZLENEN".equals(marketFilter)&&!watch.contains(sym))continue;
+            for(JSONObject o:tickers){String sym=o.optString("symbol");double c=o.optDouble("priceChangePercent");
+                if(!sym.contains(q))continue;if("YÜKSELEN".equals(marketFilter)&&c<=0)continue;if("DÜŞEN".equals(marketFilter)&&c>=0)continue;if("İZLENEN".equals(marketFilter)&&!watch.contains(sym))continue;
                 list.addView(tickerRow(o));if(++n>=100)break;
             }
-            count.setText(n+" parite gösteriliyor  •  hacme göre sıralı");
-            if(n==0)list.addView(txt("Bu filtrede eşleşen parite bulunamadı.",12,MUTED,false));
+            count.setText(n+" parite listeleniyor  •  24 saatlik hacme göre");
+            if(n==0){LinearLayout empty=card();empty.setGravity(Gravity.CENTER);empty.addView(txt("⌕",28,Color.rgb(169,124,230),true));empty.addView(txt("Eşleşen parite bulunamadı",13,WHITE,true));empty.addView(txt("Arama veya filtre seçimini değiştirebilirsin.",10,MUTED,false));list.addView(empty);}
         };
-        for(String mode:modes){
-            TextView chip=txt(mode,9,mode.equals(marketFilter)?CYAN:MUTED,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(9),dp(9),dp(9),dp(9));
-            if(mode.equals(marketFilter))chip.setBackground(rounded(Color.rgb(8,48,57),0));
-            chip.setOnClickListener(v->{marketFilter=mode;for(int i=0;i<filters.getChildCount();i++){TextView c=(TextView)filters.getChildAt(i);boolean active=c.getText().toString().equals(marketFilter);c.setTextColor(active?CYAN:MUTED);c.setBackground(active?rounded(Color.rgb(8,48,57),0):rounded(BG,0));}draw.run();});
-            filters.addView(chip,new LinearLayout.LayoutParams(0,dp(36),1));
+        for(String mode:modes){boolean active=mode.equals(marketFilter);TextView chip=txt(mode,9,active?WHITE:MUTED,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(9),dp(9),dp(9),dp(9));chip.setBackground(rounded(active?Color.rgb(79,39,132):PANEL,active?Color.rgb(166,105,255):0));
+            chip.setOnClickListener(v->{marketFilter=mode;for(int i=0;i<filters.getChildCount();i++){TextView c=(TextView)filters.getChildAt(i);boolean chosen=c.getText().toString().equals(marketFilter);c.setTextColor(chosen?WHITE:MUTED);c.setBackground(rounded(chosen?Color.rgb(79,39,132):PANEL,chosen?Color.rgb(166,105,255):0));}draw.run();});
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(36),1);if(!"TÜMÜ".equals(mode))cp.setMargins(dp(5),0,0,0);filters.addView(chip,cp);
         }
-        content.addView(filters);content.addView(count);content.addView(list);        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){draw.run();}public void afterTextChanged(Editable e){}});draw.run();
-        Button ref=button("↻  PİYASAYI YENİLE");ref.setOnClickListener(v->loadTickers());content.addView(ref);
+        content.addView(filters);content.addView(count);content.addView(list);
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){draw.run();}public void afterTextChanged(Editable e){}});
+        draw.run();Button ref=button(busy?"VERİLER GÜNCELLENİYOR…":"↻  SPOT PİYASASINI YENİLE");ref.setTextColor(WHITE);ref.setBackground(rounded(Color.rgb(79,39,132),Color.rgb(166,105,255)));ref.setEnabled(!busy);ref.setOnClickListener(v->loadTickers());content.addView(ref);
+    }
+    private LinearLayout marketHeroMetric(String label,String value,int color){
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(9),dp(9),dp(5),dp(9));box.setBackground(rounded(Color.rgb(48,29,78),0));
+        box.addView(txt(label,8,Color.rgb(194,177,215),true));box.addView(txt(value,17,color,true));return box;
+    }
+    private LinearLayout majorCoinTile(String icon,String name,String symbol,JSONObject quote){
+        LinearLayout tile=card();LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView badge=txt(icon,17,Color.rgb(213,180,255),true);badge.setGravity(Gravity.CENTER);badge.setBackground(rounded(Color.rgb(54,34,83),0));badge.setPadding(dp(8),dp(5),dp(8),dp(5));top.addView(badge);
+        TextView label=txt(name,8,MUTED,true);label.setPadding(dp(7),0,0,0);top.addView(label);tile.addView(top);
+        tile.addView(txt(quote==null?"—":fmt.format(quote.optDouble("lastPrice"))+" USDT",14,WHITE,true));
+        if(quote!=null){double c=quote.optDouble("priceChangePercent");TextView delta=txt(String.format(Locale.US,"%+.2f%%",c),10,c>=0?GREEN:RED,true);delta.setPadding(0,dp(4),0,0);tile.addView(delta);}
+        else tile.addView(txt("Veri bekleniyor",9,MUTED,false));
+        tile.setOnClickListener(v->{selected=symbol+"USDT";previousPage="PİYASA";page="TARAMA";render();});return tile;
     }
     private LinearLayout tickerRow(JSONObject o){
-        LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(10),dp(11),dp(10),dp(11));
+        LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setPadding(dp(11),dp(10),dp(9),dp(10));wrap.setBackground(rounded(PANEL,Color.rgb(39,43,67)));
+        LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-2);wp.setMargins(0,0,0,dp(6));wrap.setLayoutParams(wp);
         String sym=o.optString("symbol"),base=sym.replace("USDT","");double ch=o.optDouble("priceChangePercent");
-        LinearLayout identity=new LinearLayout(this);identity.setOrientation(1);
-        TextView a=txt(base,14,WHITE,true);TextView pair=txt("USDT SPOT",9,MUTED,false);identity.addView(a);identity.addView(pair);
-        TextView b=txt(fmt.format(o.optDouble("lastPrice")),12,WHITE,true);b.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        TextView c=txt(String.format(Locale.US,"%+.2f%%",ch),11,ch>=0?GREEN:RED,true);c.setGravity(Gravity.CENTER);
-        c.setPadding(dp(8),dp(6),dp(8),dp(6));c.setBackground(rounded(ch>=0?Color.rgb(8,48,42):Color.rgb(55,22,36),0));
-        r.addView(identity,new LinearLayout.LayoutParams(0,-2,1.0f));r.addView(b,new LinearLayout.LayoutParams(0,-2,1.25f));r.addView(c);
-        View divider=new View(this);divider.setBackgroundColor(Color.rgb(26,37,54));
-        LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.addView(r);wrap.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
-        wrap.setOnClickListener(v->{selected=sym;previousPage="PİYASA";page="TARAMA";render();buildNavSelection();});return wrap;
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView coin=txt(base.length()>0?base.substring(0,Math.min(2,base.length())).toUpperCase(Locale.ROOT):"•",11,Color.rgb(211,179,255),true);coin.setGravity(Gravity.CENTER);coin.setBackground(rounded(Color.rgb(54,34,83),0));coin.setLayoutParams(new LinearLayout.LayoutParams(dp(36),dp(36)));row.addView(coin);
+        LinearLayout identity=new LinearLayout(this);identity.setOrientation(1);identity.setPadding(dp(9),0,0,0);identity.addView(txt(base,13,WHITE,true));identity.addView(txt("USDT  •  SPOT",8,MUTED,false));row.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout quote=new LinearLayout(this);quote.setOrientation(1);quote.setGravity(Gravity.RIGHT);quote.addView(txt(fmt.format(o.optDouble("lastPrice")),12,WHITE,true));quote.addView(txt("Hacim "+compactVolume(o.optDouble("quoteVolume")),8,MUTED,false));row.addView(quote);
+        TextView delta=txt(String.format(Locale.US,"%+.2f%%",ch),10,ch>=0?GREEN:RED,true);delta.setGravity(Gravity.CENTER);delta.setPadding(dp(8),dp(7),dp(8),dp(7));delta.setBackground(rounded(ch>=0?Color.rgb(10,54,43):Color.rgb(62,29,43),0));
+        LinearLayout.LayoutParams dpv=new LinearLayout.LayoutParams(-2,-2);dpv.setMargins(dp(9),0,0,0);row.addView(delta,dpv);
+        TextView star=txt(watch.contains(sym)?"★":"☆",19,watch.contains(sym)?Color.rgb(255,204,104):MUTED,true);star.setGravity(Gravity.CENTER);star.setPadding(dp(8),0,dp(2),0);
+        star.setOnClickListener(v->{if(!watch.add(sym))watch.remove(sym);prefs.edit().putString("watchlist",String.join(",",watch)).apply();if("İZLENEN".equals(marketFilter)&&!watch.contains(sym))wrap.setVisibility(View.GONE);star.setText(watch.contains(sym)?"★":"☆");star.setTextColor(watch.contains(sym)?Color.rgb(255,204,104):MUTED);});
+        row.addView(star);wrap.addView(row);wrap.setOnClickListener(v->{selected=sym;previousPage="PİYASA";page="TARAMA";render();buildNavSelection();});return wrap;
     }
     private JSONObject find(String s){for(JSONObject o:tickers)if(s.equals(o.optString("symbol")))return o;return null;}
     private void scanPage(){
@@ -991,6 +1019,7 @@ public class MainActivity extends Activity {
         EditText symbol=field("Parite (örn. BTCUSDT)");symbol.setText(selected);
         EditText qty=field("Miktar (coin)");EditText entry=field("Giriş fiyatı");EditText stop=field("Stop fiyatı");EditText target=field("Kâr hedefi");
         form.addView(symbol);form.addView(qty);form.addView(entry);form.addView(stop);form.addView(target);
+        form.addView(txt("Manuel demo işlemlerde işlem başına azami risk %2 ve toplam 5 açık Spot pozisyon sınırı uygulanır. Komisyon sanal bakiyeden düşülür.",10,MUTED,false));
         Button open=button("SANAL POZİSYON AÇ");form.addView(open);
         TextView feedback=txt("Örnek: giriş 100, stop 97, hedef 106.",11,CYAN,false);form.addView(feedback);
         open.setOnClickListener(v->{try{
@@ -998,13 +1027,18 @@ public class MainActivity extends Activity {
             double q=Double.parseDouble(qty.getText().toString()),en=Double.parseDouble(entry.getText().toString());
             double sl=Double.parseDouble(stop.getText().toString()),tp=Double.parseDouble(target.getText().toString());
             PaperTradingEngine.Position p=paper.openLong(pair,q,en,sl,tp,0.1);
-            prefs.edit().putString("paper_state",paper.exportState()).apply();            feedback.setText("Demo pozisyon açıldı: "+p.symbol+" • "+fmt.format(p.quantity)+" adet");
+            prefs.edit().putString("paper_state",paper.exportState()).apply();
+            android.widget.Toast.makeText(MainActivity.this,"Demo pozisyon açıldı: "+p.symbol,android.widget.Toast.LENGTH_SHORT).show();
             render();
-        }catch(Exception ex){feedback.setText("Bilgileri kontrol et. Long işlemde stop girişin altında, hedef üstünde olmalı.");}});
+        }catch(Exception ex){android.widget.Toast.makeText(MainActivity.this,"Demo işlem açılmadı: "+ex.getMessage(),android.widget.Toast.LENGTH_LONG).show();}});
         content.addView(form);
-        heading("SANAL PORTFÖY");
+        heading("SANAL PORTFÖY  •  1.000 USDT BAŞLANGIÇ");
+        line(content,"Başlangıç sanal bakiye",fmt.format(paper.getInitialBalance())+" USDT",WHITE);
+        line(content,"Kullanılabilir nakit",fmt.format(paper.getAvailableBalance())+" USDT",CYAN);
+        line(content,"Toplam özkaynak (canlı)",fmt.format(paper.getEquity())+" USDT",WHITE);
         line(content,"Gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
-        PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),1000.0);
+        line(content,"Açık pozisyon net P/L",fmt.format(paper.getUnrealizedTotal())+" USDT",paper.getUnrealizedTotal()>=0?GREEN:RED);
+        PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),paper.getInitialBalance());
         heading("IRIS PERFORMANS ANALİZİ");
         line(content,"Kapanan işlem / kazanma oranı",stats.closedTrades+" / "+String.format(Locale.US,"%.1f%%",stats.winRatePercent),CYAN);
         line(content,"Kazanç / kayıp",stats.wins+" / "+stats.losses,WHITE);
@@ -1012,7 +1046,7 @@ public class MainActivity extends Activity {
         line(content,"Ortalama kayıp",fmt.format(stats.averageLoss)+" USDT",RED);
         line(content,"Kâr faktörü",Double.isInfinite(stats.profitFactor)?"∞":String.format(Locale.US,"%.2f",stats.profitFactor),CYAN);
         line(content,"İşlem başı beklenti",fmt.format(stats.expectancy)+" USDT",stats.expectancy>=0?GREEN:RED);
-        line(content,"Maksimum düşüş (1000 USDT baz)",String.format(Locale.US,"%.2f%%",stats.maxDrawdownPercent),stats.maxDrawdownPercent>5?RED:CYAN);
+        line(content,"Maksimum düşüş",String.format(Locale.US,"%.2f%%",stats.maxDrawdownPercent),stats.maxDrawdownPercent>5?RED:CYAN);
         LinearLayout learning=card();
         learning.addView(txt("✧  IRIS ÖĞRENME GÜNLÜĞÜ",12,WHITE,true));
         learning.addView(txt(learningJournal==null?"Öğrenme günlüğü başlatılıyor…":learningJournal.getSummary(),9,MUTED,false));
@@ -1035,6 +1069,16 @@ public class MainActivity extends Activity {
         }
         if(!any)content.addView(txt("Henüz demo pozisyon yok. Yukarıdan sanal işlem açabilirsin.",12,MUTED,false));
         Button refresh=button("FİYATLARI YENİLE");refresh.setOnClickListener(v->loadTickers());content.addView(refresh);
+        Button reset=button("DEMO CÜZDANINI SIFIRLA");
+        reset.setOnClickListener(v->new android.app.AlertDialog.Builder(MainActivity.this)
+                .setTitle("Demo cüzdanını sıfırla")
+                .setMessage("Tüm kapanmış demo işlem geçmişi silinecek ve sanal bakiye 1.000 USDT olarak yenilenecek. Açık pozisyon varsa sıfırlama yapılamaz. Devam edilsin mi?")
+                .setNegativeButton("VAZGEÇ",null)
+                .setPositiveButton("SIFIRLA",(dialog,which)->{
+                    try{paper.resetWallet(1000.0);prefs.edit().putString("paper_state",paper.exportState()).apply();render();}
+                    catch(Exception ex){new android.app.AlertDialog.Builder(MainActivity.this).setMessage(ex.getMessage()).setPositiveButton("TAMAM",null).show();}
+                }).show());
+        content.addView(reset);
     }
 
     private void riskPage(){

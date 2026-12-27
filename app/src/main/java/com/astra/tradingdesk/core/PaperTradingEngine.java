@@ -27,8 +27,12 @@ public final class PaperTradingEngine {
     }
 
     private final List<Position> positions=new ArrayList<>();
+    private double initialBalance=1000.0;
+    private double availableBalance=1000.0;
     private double realizedTotal;
     private long nextCloseSequence=1;
+    private static final int MAX_OPEN_POSITIONS=5;
+    private static final double MAX_RISK_PER_POSITION_PERCENT=2.0;
 
     public synchronized Position openLong(String symbol,double quantity,double entry,double stop,
                                            double target,double feePercent) {
@@ -36,7 +40,19 @@ public final class PaperTradingEngine {
                 ||!positive(stop)||!positive(target)||stop>=entry||target<=entry
                 ||!Double.isFinite(feePercent)||feePercent<0||feePercent>2)
             throw new IllegalArgumentException("Demo pozisyon parametreleri geçersiz.");
-        Position p=new Position(symbol.trim().toUpperCase(),quantity,entry,stop,target,feePercent/100.0);
+        int openCount=0;
+        for(Position existing:positions)if(!existing.closed)openCount++;
+        if(openCount>=MAX_OPEN_POSITIONS)
+            throw new IllegalArgumentException("En fazla "+MAX_OPEN_POSITIONS+" açık demo Spot pozisyonu tutulabilir.");
+        double feeRate=feePercent/100.0;
+        double required=quantity*entry*(1.0+feeRate);
+        if(!Double.isFinite(required)||required>availableBalance+1e-8)
+            throw new IllegalArgumentException("Demo bakiyesi yetersiz. Kullanılabilir bakiye: "+availableBalance+" USDT.");
+        double plannedRisk=(entry-stop)*quantity+fees(entry,stop,quantity,feeRate);
+        if(!Double.isFinite(plannedRisk)||plannedRisk>initialBalance*MAX_RISK_PER_POSITION_PERCENT/100.0+1e-8)
+            throw new IllegalArgumentException("İşlem riski başlangıç sanal bakiyesinin %2 sınırını aşıyor.");
+        Position p=new Position(symbol.trim().toUpperCase(),quantity,entry,stop,target,feeRate);
+        availableBalance-=required;
         positions.add(p);return p;
     }
 
@@ -67,15 +83,27 @@ public final class PaperTradingEngine {
         p.markPrice=price;p.realizedPnl=(price-p.entryPrice)*p.quantity
                 -fees(p.entryPrice,price,p.quantity,p.feeRate);
         p.exitReason=reason;p.closed=true;p.closedSequence=nextCloseSequence++;realizedTotal+=p.realizedPnl;
+        availableBalance+=price*p.quantity*(1.0-p.feeRate);
     }
     private static double fees(double entry,double exit,double qty,double rate){return (entry+exit)*qty*rate;}
     private static boolean positive(double v){return Double.isFinite(v)&&v>0;}
     public synchronized List<Position> getPositions(){return Collections.unmodifiableList(new ArrayList<>(positions));}
     public synchronized double getRealizedTotal(){return realizedTotal;}
+    public synchronized double getInitialBalance(){return initialBalance;}
+    public synchronized double getAvailableBalance(){return availableBalance;}
+    public synchronized double getUnrealizedTotal(){double total=0;for(Position p:positions)if(!p.closed)total+=p.getUnrealizedPnl();return total;}
+    public synchronized double getEquity(){double total=availableBalance;for(Position p:positions)if(!p.closed)total+=p.markPrice*p.quantity*(1.0-p.feeRate);return total;}
+    /** Reset the local demo wallet. Open positions must be closed first. */
+    public synchronized void resetWallet(double balance){
+        if(!positive(balance)||balance>1_000_000_000.0)throw new IllegalArgumentException("Demo bakiye 0 ile 1.000.000.000 USDT arasında olmalı.");
+        for(Position p:positions)if(!p.closed)throw new IllegalStateException("Önce açık demo pozisyonlarını kapatın.");
+        positions.clear();initialBalance=balance;availableBalance=balance;realizedTotal=0;nextCloseSequence=1;
+    }
 
     /** Compact local snapshot for SharedPreferences; no account or exchange credentials are stored. */
     public synchronized String exportState() {
         StringBuilder out=new StringBuilder();
+        out.append("@WALLET|").append(initialBalance).append('|').append(availableBalance);
         for(Position p:positions) {
             if(out.length()>0)out.append("\n");
             out.append(p.symbol).append('|').append(p.quantity).append('|').append(p.entryPrice).append('|')
@@ -88,11 +116,19 @@ public final class PaperTradingEngine {
 
     /** Restore only structurally and financially valid local records. */
     public synchronized void restoreState(String snapshot) {
-        positions.clear();realizedTotal=0;nextCloseSequence=1;
+        positions.clear();realizedTotal=0;nextCloseSequence=1;initialBalance=1000.0;availableBalance=1000.0;
         if(snapshot==null||snapshot.trim().isEmpty())return;
+        boolean walletFound=false;
         for(String row:snapshot.split("\\n")) {
             try {
                 String[] v=row.split("\\|",-1);
+                if(v.length==3&&"@WALLET".equals(v[0])){
+                    double initial=Double.parseDouble(v[1]),available=Double.parseDouble(v[2]);
+                    if(positive(initial)&&initial<=1_000_000_000.0&&Double.isFinite(available)&&available>=0){
+                        initialBalance=initial;availableBalance=available;walletFound=true;
+                    }
+                    continue;
+                }
                 if((v.length!=10&&v.length!=11)||v[0].trim().isEmpty()
                         ||!("true".equalsIgnoreCase(v[7])||"false".equalsIgnoreCase(v[7])))continue;
                 double quantity=Double.parseDouble(v[1]),entry=Double.parseDouble(v[2]);
@@ -112,5 +148,11 @@ public final class PaperTradingEngine {
                 positions.add(p);if(p.closed)realizedTotal+=p.realizedPnl;
             } catch(Exception ignored) { /* Ignore malformed local records, keep valid ones. */ }
         }
+        double calculatedAvailable=initialBalance+realizedTotal;
+        for(Position p:positions)if(!p.closed)calculatedAvailable-=p.quantity*p.entryPrice*(1.0+p.feeRate);
+        if(!Double.isFinite(calculatedAvailable)||calculatedAvailable<0)calculatedAvailable=0;
+        double tolerance=Math.max(0.01,initialBalance*1e-8);
+        if(!walletFound||Math.abs(availableBalance-calculatedAvailable)>tolerance)
+            availableBalance=calculatedAvailable;
     }
 }
