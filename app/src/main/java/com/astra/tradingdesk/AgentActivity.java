@@ -47,7 +47,7 @@ import java.util.concurrent.Executors;
 /** Free on-device IRIS agent: intent router + bounded Binance/analysis tools. */
 public class AgentActivity extends Activity {
     private static final String[] API_BASES={"https://api.binance.com","https://api1.binance.com","https://api2.binance.com","https://api3.binance.com","https://data-api.binance.vision"};
-    private final int BG=Color.rgb(7,12,24), PANEL=Color.rgb(17,26,44), MUTED=Color.rgb(145,160,183), CYAN=Color.rgb(0,220,210), GREEN=Color.rgb(0,215,145), RED=Color.rgb(255,86,112), WHITE=Color.WHITE;
+    private final int BG=Color.rgb(9,7,19), PANEL=Color.rgb(22,17,37), MUTED=Color.rgb(166,154,190), CYAN=Color.rgb(190,128,255), GREEN=Color.rgb(80,224,170), RED=Color.rgb(255,104,139), WHITE=Color.rgb(249,245,255);
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
     private LinearLayout messages;
@@ -98,7 +98,7 @@ public class AgentActivity extends Activity {
         TextView title=text("IRIS AI",23,Color.rgb(207,170,255),true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         Button cloudSetup=new Button(this);cloudSetup.setText("⚙");cloudSetup.setTextSize(16);cloudSetup.setAllCaps(false);cloudSetup.setTextColor(Color.rgb(210,180,255));cloudSetup.setBackground(shape(PANEL,Color.rgb(100,65,155)));header.addView(cloudSetup,new LinearLayout.LayoutParams(dp(44),dp(40)));cloudSetup.setOnClickListener(v->showCloudSettings());
         TextView mode=text("IRIS CORE",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
-        TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
+        TextView sub=text("Kişisel yapay zekâ asistanın  •  Sohbet ve piyasa zekâsı",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
         wakeEnabled=getSharedPreferences("iris_voice_settings",MODE_PRIVATE).getBoolean("wake_enabled",false);
         wakeController=new VoiceWakeController(this,new VoiceWakeController.Listener(){
@@ -139,6 +139,10 @@ public class AgentActivity extends Activity {
         improveParams.topMargin=dp(7);
         root.addView(selfImproveButton,improveParams);
         selfImproveButton.setOnClickListener(v->toggleSelfImproveMode());
+        LinearLayout shortcuts=new LinearLayout(this);shortcuts.setGravity(Gravity.CENTER_VERTICAL);shortcuts.setPadding(0,dp(5),0,dp(8));
+        String[] prompts={"Piyasayı tara","BTC analiz et","Ne yapabilirsin?"};
+        for(String prompt:prompts){Button chip=new Button(this);chip.setText(prompt);chip.setTextSize(9);chip.setAllCaps(false);chip.setTextColor(Color.rgb(218,190,255));chip.setPadding(dp(5),0,dp(5),0);chip.setBackground(shape(Color.rgb(27,20,45),Color.rgb(91,62,130)));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(38),1);cp.setMargins(0,0,dp(5),0);shortcuts.addView(chip,cp);chip.setOnClickListener(v->{input.setText(prompt.equals("Ne yapabilirsin?")?"Yardım":prompt);submit();});}
+        root.addView(shortcuts);
         modelButton.setOnClickListener(v->{if(modelManager.getStatus().downloaded){loadLocalModel();return;}try{long id=modelManager.startDownload();if(id>0)Toast.makeText(this,"Model indirme kuyruğa alındı.",Toast.LENGTH_LONG).show();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});
         scroll=new ScrollView(this); scroll.setFillViewport(true); messages=new LinearLayout(this); messages.setOrientation(1); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout composer=new LinearLayout(this); composer.setGravity(Gravity.CENTER_VERTICAL); composer.setPadding(0,dp(8),0,0);
@@ -240,9 +244,11 @@ public class AgentActivity extends Activity {
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private void addMessage(String who,String body,boolean user){
-        LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(13),dp(10),dp(13),dp(10));card.setBackground(shape(user?Color.rgb(8,48,57):PANEL,0));
-        TextView label=text(who,10,user?CYAN:GREEN,true);TextView content=text(body,13,WHITE,false);content.setPadding(0,dp(5),0,0);card.addView(label);card.addView(content);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(9));messages.addView(card,p);
+        LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(11),dp(14),dp(11));
+        card.setBackground(shape(user?Color.rgb(48,27,76):Color.rgb(24,19,40),user?Color.rgb(112,72,160):Color.rgb(58,45,82)));
+        TextView label=text(user?"SEN":"✦  "+who,10,user?Color.rgb(214,174,255):GREEN,true);
+        TextView content=text(body,13,WHITE,false);content.setPadding(0,dp(5),0,0);content.setLineSpacing(dp(2),1.0f);card.addView(label);card.addView(content);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(user?dp(300):-1,-2);p.gravity=user?Gravity.RIGHT:Gravity.LEFT;p.setMargins(0,0,0,dp(10));messages.addView(card,p);
         scroll.post(()->scroll.fullScroll(ScrollView.FOCUS_DOWN));
     }
     private void submit(){
