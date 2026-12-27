@@ -75,6 +75,9 @@ public class AgentActivity extends Activity {
     private boolean modelLoading=false;
     private String modelError=null;
     private TextView modelStatus;
+    private TextView btcPriceView;
+    private TextView btcChangeView;
+    private MarketSparklineView btcSparkline;
     private Button modelButton;
     private Button selfImproveButton;
     private boolean selfImproveEnabled=false;
