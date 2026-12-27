@@ -34,6 +34,7 @@ import com.astra.tradingdesk.core.IrisGeminiProvider;
 import com.astra.tradingdesk.core.IrisGroqProvider;
 import com.astra.tradingdesk.core.IrisOpenRouterProvider;
 import com.astra.tradingdesk.core.IrisCloudClient;
+import com.astra.tradingdesk.core.IrisAccountClient;
 import com.astra.tradingdesk.core.IrisMultiAgentCoordinator;
 import com.astra.tradingdesk.core.VoiceWakeController;
 import java.io.BufferedReader;
@@ -452,28 +453,75 @@ public class AgentActivity extends Activity {
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
 
     private boolean isCloudConfigured(){
-        try{return !providerKeys.get("iris_server_url").trim().isEmpty()&&!providerKeys.get("iris_server_token").trim().isEmpty();}catch(Exception e){return false;}
+        try{return !providerKeys.get("iris_server_url").trim().isEmpty()&&!providerKeys.get("iris_account_access_token").trim().isEmpty();}catch(Exception e){return false;}
     }
     private IrisCloudClient cloudClient() throws Exception {
-        return new IrisCloudClient(providerKeys.get("iris_server_url"),providerKeys.get("iris_server_token"));
+        String token=providerKeys.get("iris_account_access_token");
+        if(token.trim().isEmpty())throw new IllegalStateException("Önce ⚙ sunucu ayarlarından IRIS hesabınla giriş yap.");
+        return new IrisCloudClient(providerKeys.get("iris_server_url"),token);
     }
     private void showCloudSettings(){
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(4));
-        TextView note=text("IRIS-AI sunucu adresi ve erişim anahtarı. Yalnızca HTTPS adresleri kabul edilir. Anahtar Android Keystore ile şifrelenir; APK içine gömülmez.",11,MUTED,false);panel.addView(note);
+        TextView note=text("IRIS-AI hesabınla giriş yap. Erişim token'ı Android Keystore ile şifrelenir; parola cihazda saklanmaz. Yeni hesap için kayıt anahtarı gerekir. Yalnızca HTTPS sunucuları kabul edilir.",11,MUTED,false);panel.addView(note);
         EditText endpoint=new EditText(this);endpoint.setSingleLine(true);endpoint.setTextColor(WHITE);endpoint.setHintTextColor(MUTED);endpoint.setHint("https://iris-ai.example.com");endpoint.setTextSize(13);endpoint.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
-        EditText token=secretInput("IRIS sunucu erişim anahtarı");
-        try{String savedEndpoint=providerKeys.get("iris_server_url");endpoint.setText(savedEndpoint.isEmpty()?"https://iris-ai-mh5j.onrender.com":savedEndpoint);token.setText(providerKeys.get("iris_server_token"));}catch(Exception ignored){endpoint.setText("https://iris-ai-mh5j.onrender.com");}
-        panel.addView(endpoint);panel.addView(token);
-        new AlertDialog.Builder(this).setTitle("IRIS-AI • SUNUCU BAĞLANTISI").setView(panel)
-          .setNeutralButton("BAĞLANTIYI TEST ET",(d,w)->{
-              String url=endpoint.getText().toString().trim(),key=token.getText().toString().trim();
-              worker.execute(()->{String result;try{new IrisCloudClient(url,key).checkHealth();result="Bağlantı başarılı. IRIS-AI sunucusu yanıt veriyor.";}catch(Exception e){result="Bağlantı başarısız: "+(e.getMessage()==null?"Bilinmeyen hata":e.getMessage());}final String msg=result;main.post(()->addMessage("IRIS / SUNUCU",msg,false));});
-          })
-          .setNegativeButton("KAPAT",null)
-          .setPositiveButton("KAYDET",(d,w)->{
-              try{providerKeys.put("iris_server_url",endpoint.getText().toString().trim());providerKeys.put("iris_server_token",token.getText().toString().trim());addMessage("IRIS / SUNUCU","IRIS-AI bağlantı ayarları güvenli alana kaydedildi.",false);}
-              catch(Exception e){addMessage("IRIS / SUNUCU","Ayarlar kaydedilemedi: "+e.getMessage(),false);}
-          }).show();
+        EditText username=new EditText(this);username.setSingleLine(true);username.setTextColor(WHITE);username.setHintTextColor(MUTED);username.setHint("Kullanıcı adı");username.setTextSize(13);
+        EditText password=secretInput("Parola (en az 12 karakter)");
+        EditText registrationKey=secretInput("Kayıt anahtarı (yalnızca yeni hesap)");
+        try{
+            String savedEndpoint=providerKeys.get("iris_server_url");
+            endpoint.setText(savedEndpoint.isEmpty()?"https://iris-ai-mh5j.onrender.com":savedEndpoint);
+            username.setText(agentPrefs.getString("iris_account_username",""));
+        }catch(Exception ignored){endpoint.setText("https://iris-ai-mh5j.onrender.com");}
+        panel.addView(endpoint);panel.addView(username);panel.addView(password);panel.addView(registrationKey);
+        TextView status=text("Oturum: "+(isCloudConfigured()?"GİRİŞ YAPILMIŞ":"GİRİŞ YAPILMAMIŞ"),10,isCloudConfigured()?GREEN:MUTED,true);panel.addView(status);
+        Button login=new Button(this);login.setText("GİRİŞ YAP");login.setAllCaps(false);login.setTextColor(WHITE);login.setBackground(shape(Color.rgb(95,35,170),Color.rgb(180,100,255)));panel.addView(login);
+        Button register=new Button(this);register.setText("YENİ HESAP OLUŞTUR");register.setAllCaps(false);register.setTextColor(WHITE);register.setBackground(shape(PANEL,Color.rgb(130,75,190)));panel.addView(register);
+        Button test=new Button(this);test.setText("OTURUMU TEST ET");test.setAllCaps(false);test.setTextColor(CYAN);test.setBackground(shape(PANEL,Color.rgb(100,65,155)));panel.addView(test);
+        Button save=new Button(this);save.setText("SUNUCU ADRESİNİ KAYDET");save.setAllCaps(false);save.setTextColor(CYAN);save.setBackground(shape(PANEL,Color.rgb(75,54,111)));panel.addView(save);
+        Button logout=new Button(this);logout.setText("OTURUMU KAPAT");logout.setAllCaps(false);logout.setTextColor(RED);logout.setBackground(shape(PANEL,Color.rgb(120,55,80)));panel.addView(logout);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("IRIS-AI • GÜVENLİ HESAP").setView(panel).setNegativeButton("KAPAT",null).create();
+        login.setOnClickListener(v->authenticateIrisAccount(endpoint.getText().toString(),username.getText().toString(),password.getText().toString(),null,false,status,login,register));
+        register.setOnClickListener(v->authenticateIrisAccount(endpoint.getText().toString(),username.getText().toString(),password.getText().toString(),registrationKey.getText().toString(),true,status,login,register));
+        test.setOnClickListener(v->{
+            login.setEnabled(false);register.setEnabled(false);status.setText("Sunucu ve hesap oturumu doğrulanıyor…");
+            worker.execute(()->{
+                String result;
+                try{new IrisCloudClient(endpoint.getText().toString(),providerKeys.get("iris_account_access_token")).checkHealth();result="Bağlantı ve hesap doğrulaması başarılı.";}
+                catch(Exception e){result="Test başarısız: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
+                final String message=result;main.post(()->{login.setEnabled(true);register.setEnabled(true);status.setText(message);status.setTextColor(message.startsWith("Bağlantı ve hesap")?GREEN:RED);addMessage("IRIS / HESAP",message,false);});
+            });
+        });
+        save.setOnClickListener(v->{
+            try{providerKeys.put("iris_server_url",endpoint.getText().toString().trim());addMessage("IRIS / SUNUCU","HTTPS sunucu adresi güvenli ayarlara kaydedildi.",false);status.setText("Sunucu adresi kaydedildi.");}
+            catch(Exception e){status.setText("Kaydedilemedi: "+e.getMessage());}
+        });
+        logout.setOnClickListener(v->{
+            try{providerKeys.remove("iris_account_access_token");agentPrefs.edit().remove("iris_account_expires_at").remove("cloud_conversation_id").apply();status.setText("Oturum kapatıldı.");status.setTextColor(MUTED);addMessage("IRIS / HESAP","IRIS hesabından güvenli çıkış yapıldı.",false);}
+            catch(Exception e){status.setText("Çıkış tamamlanamadı: "+e.getMessage());}
+        });
+        dialog.show();
+    }
+    private void authenticateIrisAccount(String baseUrl,String usernameValue,String passwordValue,String registrationKeyValue,boolean createAccount,TextView status,Button login,Button register){
+        String user=usernameValue==null?"":usernameValue.trim(),pass=passwordValue==null?"":passwordValue;
+        if(user.length()<3||pass.isEmpty()||(createAccount&&pass.length()<12)){
+            status.setText(createAccount?"Kullanıcı adı en az 3, yeni hesap parolası en az 12 karakter olmalı.":"Kullanıcı adı ve parola gerekli.");status.setTextColor(RED);return;
+        }
+        login.setEnabled(false);register.setEnabled(false);status.setText(createAccount?"IRIS hesabı oluşturuluyor…":"IRIS hesabına giriş yapılıyor…");status.setTextColor(CYAN);
+        worker.execute(()->{
+            String message;
+            try{
+                IrisAccountClient account=new IrisAccountClient(baseUrl);
+                IrisAccountClient.Session session=createAccount?account.register(user,pass,registrationKeyValue):account.login(user,pass);
+                providerKeys.put("iris_server_url",baseUrl.trim());
+                providerKeys.put("iris_account_access_token",session.accessToken);
+                agentPrefs.edit().putString("iris_account_username",user).putString("iris_account_user_id",session.userId)
+                        .putLong("iris_account_expires_at",System.currentTimeMillis()+session.expiresIn*1000L)
+                        .remove("cloud_conversation_id").apply();
+                message=(createAccount?"Hesap oluşturuldu. ":"Giriş başarılı. ")+ "Güvenli oturum açıldı; erişim token'ı yaklaşık "+Math.max(1,session.expiresIn/60)+" dakika geçerli.";
+            }catch(Exception e){message="Hesap işlemi başarısız: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
+            final String result=message;
+            main.post(()->{login.setEnabled(true);register.setEnabled(true);status.setText(result);status.setTextColor(result.startsWith("Hesap oluşturuldu")||result.startsWith("Giriş başarılı")?GREEN:RED);addMessage("IRIS / HESAP",result,false);});
+        });
     }
     private void runCloudChat(String question){
         working=true;send.setEnabled(false);addMessage("IRIS / DÜŞÜNÜYOR","IRIS-AI yanıt hazırlıyor…",false);
