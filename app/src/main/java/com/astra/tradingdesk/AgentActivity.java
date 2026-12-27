@@ -33,6 +33,7 @@ import com.astra.tradingdesk.core.IrisProviderKeyStore;
 import com.astra.tradingdesk.core.IrisGeminiProvider;
 import com.astra.tradingdesk.core.IrisGroqProvider;
 import com.astra.tradingdesk.core.IrisOpenRouterProvider;
+import com.astra.tradingdesk.core.IrisCloudClient;
 import com.astra.tradingdesk.core.IrisMultiAgentCoordinator;
 import com.astra.tradingdesk.core.VoiceWakeController;
 import java.io.BufferedReader;
@@ -47,7 +48,7 @@ import java.util.concurrent.Executors;
 /** Free on-device IRIS agent: intent router + bounded Binance/analysis tools. */
 public class AgentActivity extends Activity {
     private static final String[] API_BASES={"https://api.binance.com","https://api1.binance.com","https://api2.binance.com","https://api3.binance.com","https://data-api.binance.vision"};
-    private final int BG=Color.rgb(7,12,24), PANEL=Color.rgb(17,26,44), MUTED=Color.rgb(145,160,183), CYAN=Color.rgb(0,220,210), GREEN=Color.rgb(0,215,145), RED=Color.rgb(255,86,112), WHITE=Color.WHITE;
+    private final int BG=Color.rgb(9,7,19), PANEL=Color.rgb(22,17,37), MUTED=Color.rgb(166,154,190), CYAN=Color.rgb(190,128,255), GREEN=Color.rgb(80,224,170), RED=Color.rgb(255,104,139), WHITE=Color.rgb(249,245,255);
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
     private LinearLayout messages;
@@ -74,6 +75,9 @@ public class AgentActivity extends Activity {
     private boolean modelLoading=false;
     private String modelError=null;
     private TextView modelStatus;
+    private TextView btcPriceView;
+    private TextView btcChangeView;
+    private MarketSparklineView btcSparkline;
     private Button modelButton;
     private Button selfImproveButton;
     private boolean selfImproveEnabled=false;
@@ -95,9 +99,13 @@ public class AgentActivity extends Activity {
         LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(8)); root.setBackgroundColor(BG); setContentView(root);
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView back=text("←",25,Color.rgb(195,145,255),true);back.setPadding(0,0,dp(12),0);header.addView(back);back.setOnClickListener(v->finish());
-        TextView title=text("IRIS AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        TextView mode=text("YEREL AI • ÜCRETSİZ",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
-        TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
+        TextView title=text("IRIS AI",23,Color.rgb(207,170,255),true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        Button cloudSetup=new Button(this);cloudSetup.setText("⚙");cloudSetup.setTextSize(16);cloudSetup.setAllCaps(false);cloudSetup.setTextColor(Color.rgb(210,180,255));cloudSetup.setBackground(shape(PANEL,Color.rgb(100,65,155)));header.addView(cloudSetup,new LinearLayout.LayoutParams(dp(44),dp(40)));cloudSetup.setOnClickListener(v->showCloudSettings());
+        TextView mode=text("IRIS CORE",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
+        TextView sub=text("Kişisel yapay zekâ asistanın  •  Sohbet ve piyasa zekâsı",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
+        ScrollView pageScroll=new ScrollView(this);pageScroll.setFillViewport(false);pageScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout pageContent=new LinearLayout(this);pageContent.setOrientation(1);pageScroll.addView(pageContent);
+        root.addView(pageScroll,new LinearLayout.LayoutParams(-1,0,1));
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
         wakeEnabled=getSharedPreferences("iris_voice_settings",MODE_PRIVATE).getBoolean("wake_enabled",false);
         wakeController=new VoiceWakeController(this,new VoiceWakeController.Listener(){
@@ -120,35 +128,155 @@ public class AgentActivity extends Activity {
         paperTradingBook=new IrisPaperTradingBook(this);
         providerKeys=new IrisProviderKeyStore(this);
         agentPrefs=getSharedPreferences("iris_multi_agent_settings",MODE_PRIVATE);
+
+        // IRIS AI-only conversation screen: portrait-first, purple neon, voice + text.
         selfImproveEnabled=getSharedPreferences("iris_self_improve",MODE_PRIVATE).getBoolean("enabled",false);
-        LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
-        LinearLayout modelTop=new LinearLayout(this); modelTop.setGravity(Gravity.CENTER_VERTICAL);
-        TextView modelTitle=text("TÜRKÇE YEREL DİL MODELİ",11,CYAN,true); modelTop.addView(modelTitle,new LinearLayout.LayoutParams(0,-2,1));
-        modelButton=new Button(this); modelButton.setText("İNDİR • ~1.1 GB"); modelButton.setTextSize(10); modelButton.setAllCaps(false); modelButton.setTextColor(CYAN); modelButton.setBackground(shape(BG,0)); modelTop.addView(modelButton); modelPanel.addView(modelTop);
-        modelStatus=text("Qwen2.5-1.5B • Türkçe destekli cihaz içi model",10,MUTED,false); modelStatus.setPadding(0,dp(5),0,0); modelPanel.addView(modelStatus);
-        TextView modelInfo=text("Ücretsiz GGUF model + llama.cpp yerel motoru. İndirildikten sonra model telefonda belleğe yüklenir; internet yalnızca piyasa verisi içindir.",9,MUTED,false);modelInfo.setPadding(0,dp(3),0,0);modelPanel.addView(modelInfo);
-        root.addView(modelPanel,new LinearLayout.LayoutParams(-1,-2));
-        selfImproveButton=new Button(this);
-        selfImproveButton.setAllCaps(false);
-        selfImproveButton.setTextSize(11);
-        selfImproveButton.setTextColor(Color.rgb(220,185,255));
+        LinearLayout hero=new LinearLayout(this);
+        hero.setOrientation(1);hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setPadding(dp(12),dp(14),dp(12),dp(14));
+        hero.setBackground(shape(Color.rgb(20,10,38),Color.rgb(128,54,220)));
+        TextView status=text("●  ÇEVRİMİÇİ",10,GREEN,true);
+        status.setGravity(Gravity.CENTER);hero.addView(status);
+        TextView avatar=text("◉",52,Color.rgb(232,202,255),true);
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(shape(Color.rgb(48,20,78),Color.rgb(173,76,255)));
+        LinearLayout.LayoutParams avatarP=new LinearLayout.LayoutParams(dp(104),dp(104));
+        avatarP.topMargin=dp(10);avatarP.bottomMargin=dp(8);hero.addView(avatar,avatarP);
+        TextView welcome=text("Merhaba! Ben IRIS 👋",19,WHITE,true);
+        welcome.setGravity(Gravity.CENTER);hero.addView(welcome);
+        TextView intro=text("Sorularını sorabilir, piyasa analizi isteyebilir veya benimle sesli sohbet edebilirsin.",11,MUTED,false);
+        intro.setGravity(Gravity.CENTER);intro.setPadding(dp(8),dp(5),dp(8),0);hero.addView(intro);
+        pageContent.addView(hero,new LinearLayout.LayoutParams(-1,-2));
+
+        TextView quickTitle=text("NASIL YARDIMCI OLABİLİRİM?",10,CYAN,true);
+        quickTitle.setPadding(dp(4),dp(14),dp(4),dp(7));pageContent.addView(quickTitle);
+        String[][] quick={{"▥  Analiz Yap","Piyasayı tara"},{"◎  Strateji Öner","BTC analiz et"},{"₿  Piyasa Özeti","Piyasa durumu"},{"?  Soru Sor","Ne yapabilirsin?"},{"⌂  Eğitim Modu","Teknik analiz öğret"},{"☷  Genel Sohbet","Merhaba IRIS"}};
+        for(int row=0;row<3;row++){
+            LinearLayout line=new LinearLayout(this);line.setGravity(Gravity.CENTER);
+            for(int col=0;col<2;col++){
+                final String prompt=quick[row*2+col][1];
+                Button chip=new Button(this);chip.setText(quick[row*2+col][0]);chip.setAllCaps(false);
+                chip.setTextSize(11);chip.setTextColor(WHITE);
+                chip.setBackground(shape(Color.rgb(25,14,45),Color.rgb(116,48,190)));
+                LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(46),1);
+                if(col==1)cp.leftMargin=dp(7);line.addView(chip,cp);
+                chip.setOnClickListener(v->{input.setText(prompt);submit();});
+            }
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+            if(row>0)lp.topMargin=dp(7);pageContent.addView(line,lp);
+        }
+
+        LinearLayout voicePanel=new LinearLayout(this);
+        voicePanel.setGravity(Gravity.CENTER_VERTICAL);voicePanel.setPadding(dp(12),dp(10),dp(12),dp(10));
+        voicePanel.setBackground(shape(Color.rgb(18,9,34),Color.rgb(155,57,244)));
+        LinearLayout voiceInfo=new LinearLayout(this);voiceInfo.setOrientation(1);
+        TextView voiceTitle=text("SESLİ SOHBET",12,WHITE,true);voiceInfo.addView(voiceTitle);
+        TextView voiceHint=text("IRIS ile konuş…",10,MUTED,false);voiceInfo.addView(voiceHint);
+        voicePanel.addView(voiceInfo,new LinearLayout.LayoutParams(0,-2,1));
+        Button voiceStart=new Button(this);voiceStart.setText("🎙");
+        voiceStart.setTextSize(25);voiceStart.setAllCaps(false);voiceStart.setTextColor(WHITE);
+        voiceStart.setBackground(shape(Color.rgb(107,35,183),Color.rgb(207,119,255)));
+        voicePanel.addView(voiceStart,new LinearLayout.LayoutParams(dp(70),dp(70)));
+        Button voiceStop=new Button(this);voiceStop.setText("DURDUR");
+        voiceStop.setTextSize(9);voiceStop.setAllCaps(false);voiceStop.setTextColor(CYAN);
+        voiceStop.setBackground(shape(Color.rgb(27,15,43),Color.rgb(98,52,145)));
+        LinearLayout.LayoutParams stopP=new LinearLayout.LayoutParams(dp(76),dp(44));
+        stopP.leftMargin=dp(8);voicePanel.addView(voiceStop,stopP);
+        LinearLayout.LayoutParams voiceP=new LinearLayout.LayoutParams(-1,-2);
+        voiceP.topMargin=dp(14);pageContent.addView(voicePanel,voiceP);
+        voiceStart.setOnClickListener(v->startVoiceInput());
+        voiceStop.setOnClickListener(v->{if(tts!=null)tts.stop();});
+
+        TextView chatHeading=text("SOHBET  /  MESAJLAR",11,CYAN,true);
+        chatHeading.setPadding(dp(4),dp(15),dp(4),dp(7));pageContent.addView(chatHeading);
+        messages=new LinearLayout(this);messages.setOrientation(1);
+        messages.setPadding(0,0,0,dp(12));pageContent.addView(messages,new LinearLayout.LayoutParams(-1,-2));
+
+        LinearLayout advanced=new LinearLayout(this);advanced.setGravity(Gravity.CENTER_VERTICAL);
+        modelButton=new Button(this);modelButton.setText("YEREL MODEL");
+        modelButton.setTextSize(9);modelButton.setAllCaps(false);modelButton.setTextColor(CYAN);
+        modelButton.setBackground(shape(PANEL,Color.rgb(75,54,111)));
+        advanced.addView(modelButton,new LinearLayout.LayoutParams(0,dp(36),1));
+        selfImproveButton=new Button(this);selfImproveButton.setText("KENDİNİ GELİŞTİR");
+        selfImproveButton.setTextSize(9);selfImproveButton.setAllCaps(false);selfImproveButton.setTextColor(Color.rgb(220,185,255));
         selfImproveButton.setBackground(shape(PANEL,Color.rgb(105,65,150)));
+        LinearLayout.LayoutParams improveP=new LinearLayout.LayoutParams(0,dp(36),1);
+        improveP.leftMargin=dp(7);advanced.addView(selfImproveButton,improveP);
+        LinearLayout.LayoutParams advancedP=new LinearLayout.LayoutParams(-1,-2);
+        advancedP.topMargin=dp(6);pageContent.addView(advanced,advancedP);
+        modelStatus=text("Qwen2.5-1.5B • Türkçe yerel model",9,MUTED,false);
+        pageContent.addView(modelStatus);
         updateSelfImproveButton();
-        LinearLayout.LayoutParams improveParams=new LinearLayout.LayoutParams(-1,dp(44));
-        improveParams.topMargin=dp(7);
-        root.addView(selfImproveButton,improveParams);
         selfImproveButton.setOnClickListener(v->toggleSelfImproveMode());
         modelButton.setOnClickListener(v->{if(modelManager.getStatus().downloaded){loadLocalModel();return;}try{long id=modelManager.startDownload();if(id>0)Toast.makeText(this,"Model indirme kuyruğa alındı.",Toast.LENGTH_LONG).show();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});
-        scroll=new ScrollView(this); scroll.setFillViewport(true); messages=new LinearLayout(this); messages.setOrientation(1); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout composer=new LinearLayout(this); composer.setGravity(Gravity.CENTER_VERTICAL); composer.setPadding(0,dp(8),0,0);
-        input=new EditText(this); input.setSingleLine(true); input.setTextColor(WHITE); input.setHintTextColor(MUTED); input.setHint("IRIS'e görev ver…"); input.setTextSize(14); input.setPadding(dp(12),dp(10),dp(12),dp(10)); input.setBackground(shape(PANEL,Color.rgb(40,58,78))); input.setImeOptions(EditorInfo.IME_ACTION_SEND); input.setInputType(InputType.TYPE_CLASS_TEXT);
-        composer.addView(input,new LinearLayout.LayoutParams(0,dp(50),1));
-        wakeToggle=new Button(this);wakeToggle.setText(wakeEnabled?"IRIS'İ DİNLE: AÇIK":"IRIS'İ DİNLE: KAPALI");wakeToggle.setTextSize(9);wakeToggle.setAllCaps(false);wakeToggle.setTextColor(Color.rgb(205,160,255));wakeToggle.setBackground(shape(PANEL,Color.rgb(105,65,150)));composer.addView(wakeToggle,new LinearLayout.LayoutParams(dp(112),dp(50)));
-        voice=new Button(this);voice.setText("🎙");voice.setTextSize(18);voice.setTextColor(RED);voice.setAllCaps(false);voice.setBackground(shape(PANEL,0));composer.addView(voice,new LinearLayout.LayoutParams(dp(48),dp(50)));
-        send=new Button(this); send.setText("GÖNDER"); send.setTextColor(CYAN); send.setAllCaps(false); send.setBackground(shape(PANEL,0)); composer.addView(send); root.addView(composer);
-        send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput());wakeToggle.setOnClickListener(v->toggleWakeMode()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
-        addMessage("IRIS","Ben IRIS. Ücretsiz yerel Qwen modelim cihazında çalışır. Piyasa verileri Binance Spot'tan, emirler ise yalnızca demo ortamından gelir.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”, “demo portföy”.",false);
+
+        scroll=pageScroll;
+        LinearLayout composer=new LinearLayout(this);composer.setGravity(Gravity.CENTER_VERTICAL);
+        composer.setPadding(0,dp(8),0,0);
+        input=new EditText(this);input.setSingleLine(true);input.setTextColor(WHITE);
+        input.setHintTextColor(MUTED);input.setHint("Mesajını yaz…");input.setTextSize(14);
+        input.setPadding(dp(14),dp(10),dp(14),dp(10));
+        input.setBackground(shape(Color.rgb(20,13,35),Color.rgb(117,56,180)));
+        input.setImeOptions(EditorInfo.IME_ACTION_SEND);input.setInputType(InputType.TYPE_CLASS_TEXT);
+        composer.addView(input,new LinearLayout.LayoutParams(0,dp(52),1));
+        send=new Button(this);send.setText("➤");send.setTextSize(20);send.setTextColor(WHITE);
+        send.setAllCaps(false);send.setBackground(shape(Color.rgb(116,35,211),Color.rgb(190,105,255)));
+        LinearLayout.LayoutParams sendP=new LinearLayout.LayoutParams(dp(54),dp(52));
+        sendP.leftMargin=dp(7);composer.addView(send,sendP);root.addView(composer);
+        wakeToggle=new Button(this);wakeToggle.setText(wakeEnabled?"IRIS DİNLE: AÇIK":"IRIS DİNLE: KAPALI");
+        wakeToggle.setTextSize(8);wakeToggle.setAllCaps(false);wakeToggle.setTextColor(MUTED);
+        wakeToggle.setBackgroundColor(Color.TRANSPARENT);
+        root.addView(wakeToggle,new LinearLayout.LayoutParams(-1,dp(24)));
+        send.setOnClickListener(v->submit());input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
+        wakeToggle.setOnClickListener(v->toggleWakeMode());
+        voice=wakeToggle;
+        addMessage("IRIS","Merhaba! Ben IRIS. Sana piyasa analizi, strateji önerileri, teknik eğitim ve günlük konularda yardımcı olabilirim. İstersen mikrofon düğmesine dokunarak sesli konuşmayı başlatabilirsin.",false);
     }
+
+    private LinearLayout dashboardCard(){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(1);
+        card.setPadding(dp(11),dp(11),dp(11),dp(11));
+        card.setBackground(shape(Color.rgb(20,15,33),Color.rgb(75,54,111)));
+        return card;
+    }
+    private void addDashboardColumn(LinearLayout row,LinearLayout column,boolean wide,int index){
+        LinearLayout.LayoutParams p=wide?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2);
+        if(wide&&index>0)p.leftMargin=dp(8);else if(!wide&&index>0)p.topMargin=dp(8);
+        row.addView(column,p);
+    }
+    private void refreshDashboardMarketData(){
+        worker.execute(()->{
+            try{
+                JSONObject ticker=new JSONObject(get("/api/v3/ticker/24hr?symbol=BTCUSDT"));
+                JSONArray candles=new JSONArray(get("/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=32"));
+                double[] values=new double[candles.length()];
+                for(int i=0;i<candles.length();i++)values[i]=candles.getJSONArray(i).getDouble(4);
+                final double price=ticker.optDouble("lastPrice"),change=ticker.optDouble("priceChangePercent");
+                final double[] chart=values;
+                main.post(()->{
+                    if(btcPriceView!=null)btcPriceView.setText(String.format(Locale.US,"%,.2f USDT",price));
+                    if(btcChangeView!=null){btcChangeView.setText(String.format(Locale.US,"24 SAAT  %+.2f%%  •  BINANCE SPOT",change));btcChangeView.setTextColor(change>=0?GREEN:RED);}
+                    if(btcSparkline!=null)btcSparkline.setValues(chart);
+                });
+            }catch(Exception e){main.post(()->{if(btcChangeView!=null)btcChangeView.setText("Piyasa verisi alınamadı • "+e.getMessage());});}
+        });
+    }
+    private final class MarketSparklineView extends android.view.View{
+        private double[] values=new double[0];
+        private final android.graphics.Paint line=new android.graphics.Paint(3);
+        private final android.graphics.Paint glow=new android.graphics.Paint(3);
+        MarketSparklineView(){super(AgentActivity.this);line.setColor(GREEN);line.setStrokeWidth(dp(2));line.setStyle(android.graphics.Paint.Style.STROKE);line.setStrokeCap(android.graphics.Paint.Cap.ROUND);glow.setColor(Color.argb(35,80,224,170));glow.setStrokeWidth(dp(7));glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeCap(android.graphics.Paint.Cap.ROUND);}
+        void setValues(double[] v){values=v==null?new double[0]:v;invalidate();}
+        @Override protected void onDraw(android.graphics.Canvas canvas){
+            super.onDraw(canvas);if(values.length<2)return;
+            double min=values[0],max=values[0];for(double v:values){min=Math.min(min,v);max=Math.max(max,v);}
+            float pad=dp(5),w=getWidth()-2*pad,h=getHeight()-2*pad;float range=(float)Math.max(0.000001,max-min);
+            android.graphics.Path path=new android.graphics.Path();
+            for(int i=0;i<values.length;i++){float x=pad+w*i/(values.length-1);float y=pad+h-(float)(values[i]-min)/range*h;if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}
+            canvas.drawPath(path,glow);canvas.drawPath(path,line);
+        }
+    }
+
     @Override protected void onResume(){super.onResume();activityVisible=true;main.post(modelRefresh);if(wakeEnabled&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)wakeController.start();if(selfImproveEnabled)main.postDelayed(selfImproveCycle,2500);}
     @Override protected void onPause(){activityVisible=false;main.removeCallbacks(modelRefresh);main.removeCallbacks(selfImproveCycle);if(wakeController!=null)wakeController.stop();super.onPause();}
     @Override protected void onDestroy(){if(wakeController!=null)wakeController.stop();if(tts!=null){tts.stop();tts.shutdown();}worker.shutdownNow();if(inferenceBridge!=null)inferenceBridge.destroy();super.onDestroy();}
@@ -239,9 +367,11 @@ public class AgentActivity extends Activity {
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private void addMessage(String who,String body,boolean user){
-        LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(13),dp(10),dp(13),dp(10));card.setBackground(shape(user?Color.rgb(8,48,57):PANEL,0));
-        TextView label=text(who,10,user?CYAN:GREEN,true);TextView content=text(body,13,WHITE,false);content.setPadding(0,dp(5),0,0);card.addView(label);card.addView(content);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(9));messages.addView(card,p);
+        LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(11),dp(14),dp(11));
+        card.setBackground(shape(user?Color.rgb(48,27,76):Color.rgb(24,19,40),user?Color.rgb(112,72,160):Color.rgb(58,45,82)));
+        TextView label=text(user?"SEN":"✦  "+who,10,user?Color.rgb(214,174,255):GREEN,true);
+        TextView content=text(body,13,WHITE,false);content.setPadding(0,dp(5),0,0);content.setLineSpacing(dp(2),1.0f);card.addView(label);card.addView(content);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(user?dp(300):-1,-2);p.gravity=user?Gravity.RIGHT:Gravity.LEFT;p.setMargins(0,0,0,dp(10));messages.addView(card,p);
         scroll.post(()->scroll.fullScroll(ScrollView.FOCUS_DOWN));
     }
     private void submit(){
@@ -285,8 +415,9 @@ public class AgentActivity extends Activity {
         switch(request.intent){
             case HELP:
                 if(isHelpRequest(q)) addMessage("IRIS","Komutlar: “10 coin tara”, “BTC analiz et”, “Piyasa durumu”, “Demo portföyümü göster”. Komut verdiğinde ilgili uygulama ekranını açarım. Gerçek emir gönderilmez.",false);
+                else if(isCloudConfigured()) runCloudChat(q);
                 else if(modelReady) runTool("Yerel yapay zekâ yanıt hazırlıyor…",()->"Ek piyasa verisi istenmedi.",q);
-                else addMessage("IRIS","Genel sohbet için ücretsiz yerel modeli indir. Piyasa taraması ve analiz komutları yine kullanılabilir.",false);
+                else addMessage("IRIS","Genel sohbet için ⚙ ayarlarından IRIS-AI sunucusunu bağla. Yerel Qwen modelini de çevrimdışı yedek olarak kullanabilirsin.",false);
                 break;
             case MARKET_STATUS: openAppCommand("market","");break;
             case SCAN_1H: speak("Coinleri tarıyorum. En iyi 10 sonucu uygulamada açıyorum.");openAppCommand("scan","");break;
@@ -319,6 +450,46 @@ public class AgentActivity extends Activity {
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==AUDIO_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();else if(requestCode==AUDIO_PERMISSION)addMessage("IRIS","Sesli komut için mikrofon izni gerekli. İstersen yazılı sohbeti kullanabilirsin.",false);else if(requestCode==WAKE_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED){wakeEnabled=true;agentPrefsSafeWake(true);wakeToggle.setText("IRIS'İ DİNLE: AÇIK");if(activityVisible)wakeController.start();}else if(requestCode==WAKE_PERMISSION){wakeEnabled=false;wakeToggle.setText("IRIS'İ DİNLE: KAPALI");addMessage("IRIS","Uyandırma özelliği için mikrofon izni gerekiyor.",false);}}
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==VOICE_REQUEST&&resultCode==RESULT_OK&&data!=null){ArrayList<String> results=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(results!=null&&!results.isEmpty()){input.setText(results.get(0));submit();}}}
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
+
+    private boolean isCloudConfigured(){
+        try{return !providerKeys.get("iris_server_url").trim().isEmpty()&&!providerKeys.get("iris_server_token").trim().isEmpty();}catch(Exception e){return false;}
+    }
+    private IrisCloudClient cloudClient() throws Exception {
+        return new IrisCloudClient(providerKeys.get("iris_server_url"),providerKeys.get("iris_server_token"));
+    }
+    private void showCloudSettings(){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(4));
+        TextView note=text("IRIS-AI sunucu adresi ve erişim anahtarı. Yalnızca HTTPS adresleri kabul edilir. Anahtar Android Keystore ile şifrelenir; APK içine gömülmez.",11,MUTED,false);panel.addView(note);
+        EditText endpoint=new EditText(this);endpoint.setSingleLine(true);endpoint.setTextColor(WHITE);endpoint.setHintTextColor(MUTED);endpoint.setHint("https://iris-ai.example.com");endpoint.setTextSize(13);endpoint.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
+        EditText token=secretInput("IRIS sunucu erişim anahtarı");
+        try{String savedEndpoint=providerKeys.get("iris_server_url");endpoint.setText(savedEndpoint.isEmpty()?"https://iris-ai-mh5j.onrender.com":savedEndpoint);token.setText(providerKeys.get("iris_server_token"));}catch(Exception ignored){endpoint.setText("https://iris-ai-mh5j.onrender.com");}
+        panel.addView(endpoint);panel.addView(token);
+        new AlertDialog.Builder(this).setTitle("IRIS-AI • SUNUCU BAĞLANTISI").setView(panel)
+          .setNeutralButton("BAĞLANTIYI TEST ET",(d,w)->{
+              String url=endpoint.getText().toString().trim(),key=token.getText().toString().trim();
+              worker.execute(()->{String result;try{new IrisCloudClient(url,key).checkHealth();result="Bağlantı başarılı. IRIS-AI sunucusu yanıt veriyor.";}catch(Exception e){result="Bağlantı başarısız: "+(e.getMessage()==null?"Bilinmeyen hata":e.getMessage());}final String msg=result;main.post(()->addMessage("IRIS / SUNUCU",msg,false));});
+          })
+          .setNegativeButton("KAPAT",null)
+          .setPositiveButton("KAYDET",(d,w)->{
+              try{providerKeys.put("iris_server_url",endpoint.getText().toString().trim());providerKeys.put("iris_server_token",token.getText().toString().trim());addMessage("IRIS / SUNUCU","IRIS-AI bağlantı ayarları güvenli alana kaydedildi.",false);}
+              catch(Exception e){addMessage("IRIS / SUNUCU","Ayarlar kaydedilemedi: "+e.getMessage(),false);}
+          }).show();
+    }
+    private void runCloudChat(String question){
+        working=true;send.setEnabled(false);addMessage("IRIS / DÜŞÜNÜYOR","IRIS-AI yanıt hazırlıyor…",false);
+        worker.execute(()->{
+            String answer;String provider="IRIS-AI";
+            try{
+                String conversation=agentPrefs.getString("cloud_conversation_id","");
+                IrisCloudClient.Reply reply=cloudClient().chat(question,conversation);
+                answer=reply.text;provider=reply.provider;
+                if(reply.conversationId!=null&&!reply.conversationId.trim().isEmpty())agentPrefs.edit().putString("cloud_conversation_id",reply.conversationId).apply();
+            }catch(Exception e){answer="IRIS-AI bağlantısı kurulamadı: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage())+"\n\nSunucu ayarlarını ⚙ bölümünden kontrol edebilirsin.";}
+            final String result=answer,source=provider;
+            main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / "+source,result,false);speak(result);});
+        });
+    }
+
     private void runTool(String waiting,Job job,String userQuery){
         working=true;send.setEnabled(false);addMessage("IRIS / GÖREV",waiting,false);
         worker.execute(()->{String result;try{String raw=job.run();String prompt="Kullanıcının isteği: "+userQuery+"\n\nIRIS araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai="";if(agentPrefs.getBoolean("cloud_context_enabled",false)&&hasConfiguredRemoteAgent()){IrisMultiAgentCoordinator coordinator=new IrisMultiAgentCoordinator(remoteProviders(),modelReady?p->inferenceBridge.askBlocking(p,320):null);result=raw+"\n\n"+coordinator.analyze(prompt).format();}else{if(modelReady)ai=inferenceBridge.askBlocking(prompt,320);result=raw+(ai.isEmpty()?"":"\n\nIRIS YORUMU • YEREL QWEN\n"+ai);} }catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / SONUÇ",out,false);speak(out);});});
