@@ -23,9 +23,13 @@ public final class IrisCloudClient {
         this.baseUrl=value;this.token=token==null?"":token.trim();
     }
     public void checkHealth() throws Exception {
-        HttpURLConnection c=(HttpURLConnection)new URL(baseUrl+"/health").openConnection();
-        try{c.setRequestMethod("GET");c.setConnectTimeout(10000);c.setReadTimeout(10000);int code=c.getResponseCode();if(code<200||code>=300)throw new IllegalStateException("Sağlık kontrolü HTTP "+code);JSONObject b=new JSONObject(read(c.getInputStream()));if(!"ok".equalsIgnoreCase(b.optString("status")))throw new IllegalStateException("IRIS sunucusu hazır değil.");}
-        finally{c.disconnect();}
+        HttpURLConnection health=(HttpURLConnection)new URL(baseUrl+"/health").openConnection();
+        try{health.setRequestMethod("GET");health.setConnectTimeout(10000);health.setReadTimeout(10000);int code=health.getResponseCode();if(code<200||code>=300)throw new IllegalStateException("Sağlık kontrolü HTTP "+code);JSONObject b=new JSONObject(read(health.getInputStream()));if(!"ok".equalsIgnoreCase(b.optString("status")))throw new IllegalStateException("IRIS sunucusu hazır değil.");}
+        finally{health.disconnect();}
+        if(token.isEmpty())throw new IllegalStateException("Sunucu erişim anahtarı gerekli. Render'daki IRIS_API_TOKEN değerini gir.");
+        HttpURLConnection auth=(HttpURLConnection)new URL(baseUrl+"/v1/identity").openConnection();
+        try{auth.setRequestMethod("GET");auth.setConnectTimeout(10000);auth.setReadTimeout(10000);auth.setRequestProperty("Authorization","Bearer "+token);int code=auth.getResponseCode();if(code==401)throw new IllegalStateException("Erişim anahtarı hatalı.");if(code<200||code>=300)throw new IllegalStateException("Kimlik doğrulama HTTP "+code);read(auth.getInputStream());}
+        finally{auth.disconnect();}
     }
     public Reply chat(String message,String conversationId) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(baseUrl+"/v1/chat").openConnection();
