@@ -123,68 +123,103 @@ public class AgentActivity extends Activity {
         providerKeys=new IrisProviderKeyStore(this);
         agentPrefs=getSharedPreferences("iris_multi_agent_settings",MODE_PRIVATE);
 
-        // IRIS AI dashboard: character identity, primary scan action and demo overview.
-        LinearLayout irisDashboard=new LinearLayout(this);
-        irisDashboard.setOrientation(1);
-        irisDashboard.setPadding(dp(14),dp(14),dp(14),dp(14));
-        irisDashboard.setBackground(shape(Color.rgb(18,12,32),Color.rgb(111,72,169)));
-        LinearLayout identityRow=new LinearLayout(this);
-        identityRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView irisOrb=text("◉",42,Color.rgb(211,166,255),true);
-        irisOrb.setGravity(Gravity.CENTER);
-        irisOrb.setBackground(shape(Color.rgb(48,25,75),Color.rgb(146,91,210)));
-        identityRow.addView(irisOrb,new LinearLayout.LayoutParams(dp(66),dp(66)));
-        LinearLayout identityText=new LinearLayout(this);
-        identityText.setOrientation(1);
-        identityText.setPadding(dp(12),0,0,0);
-        identityText.addView(text("IRIS",22,WHITE,true));
-        identityText.addView(text("KİŞİSEL YAPAY ZEKÂ • PİYASA ASİSTANI",9,CYAN,true));
-        identityText.addView(text("Piyasayı analiz et, demo işlemlerini ve performansını takip et.",10,MUTED,false));
-        identityRow.addView(identityText,new LinearLayout.LayoutParams(0,-2,1));
-        irisDashboard.addView(identityRow);
-        Button primaryScan=new Button(this);
-        primaryScan.setText("✦  YAPAY ZEKÂ ANALİZİ BAŞLAT");
-        primaryScan.setAllCaps(false);
-        primaryScan.setTextSize(13);
-        primaryScan.setTextColor(WHITE);
-        primaryScan.setBackground(shape(Color.rgb(112,65,185),Color.rgb(180,123,255)));
-        LinearLayout.LayoutParams scanParams=new LinearLayout.LayoutParams(-1,dp(48));
-        scanParams.topMargin=dp(12);
-        irisDashboard.addView(primaryScan,scanParams);
+        // Responsive IRIS command deck: three-column landscape, stacked portrait.
+        final boolean wideDashboard=getResources().getConfiguration().screenWidthDp>=720;
+        LinearLayout dashboardShell=new LinearLayout(this);
+        dashboardShell.setOrientation(1);
+        dashboardShell.setPadding(dp(10),dp(10),dp(10),dp(10));
+        dashboardShell.setBackground(shape(Color.rgb(13,10,24),Color.rgb(91,61,137)));
+        LinearLayout dashboardColumns=new LinearLayout(this);
+        dashboardColumns.setOrientation(wideDashboard?0:1);
+        dashboardColumns.setGravity(Gravity.TOP);
+        dashboardShell.addView(dashboardColumns,new LinearLayout.LayoutParams(-1,-2));
+
+        // LEFT: navigation and IRIS identity.
+        LinearLayout leftPanel=dashboardCard();
+        leftPanel.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView navTitle=text("IRIS  /  MENÜ",10,CYAN,true);
+        leftPanel.addView(navTitle);
+        String[] navLabels={"◈  GENEL BAKIŞ","⌕  AKILLI TARAMA","◎  DEMO TRADER","▤  İŞLEM GEÇMİŞİ"};
+        String[] navPrompts={"Yardım","Piyasayı tara","Demo portföy","Demo işlem geçmişi"};
+        for(int i=0;i<navLabels.length;i++){
+            final String prompt=navPrompts[i];
+            Button nav=new Button(this);nav.setText(navLabels[i]);nav.setAllCaps(false);nav.setTextSize(9);
+            nav.setTextColor(i==0?WHITE:CYAN);nav.setBackground(shape(Color.rgb(25,19,40),Color.rgb(72,52,104)));
+            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(39));np.topMargin=dp(6);leftPanel.addView(nav,np);
+            nav.setOnClickListener(v->{input.setText(prompt);submit();});
+        }
+        TextView cosmic=text("✧",46,Color.rgb(222,190,255),true);
+        cosmic.setGravity(Gravity.CENTER);
+        cosmic.setBackground(shape(Color.rgb(43,25,68),Color.rgb(166,105,229)));
+        LinearLayout.LayoutParams cosmicP=new LinearLayout.LayoutParams(dp(92),dp(92));cosmicP.topMargin=dp(14);
+        leftPanel.addView(cosmic,cosmicP);
+        TextView irisName=text("IRIS",19,WHITE,true);irisName.setGravity(Gravity.CENTER);leftPanel.addView(irisName);
+        TextView irisRole=text("YAPAY ZEKA AJANI",9,CYAN,true);irisRole.setGravity(Gravity.CENTER);leftPanel.addView(irisRole);
+        addDashboardColumn(dashboardColumns,leftPanel,wideDashboard,0);
+
+        // CENTER: AI character, explanation and primary actions.
+        LinearLayout centerPanel=dashboardCard();
+        centerPanel.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView centerTitle=text("IRIS  •  AKILLI MERKEZ",11,CYAN,true);centerPanel.addView(centerTitle);
+        TextView centerIntro=text("Piyasa zekâsı ve demo işlem kontrolü",10,MUTED,false);
+        centerIntro.setGravity(Gravity.CENTER);centerIntro.setPadding(0,dp(5),0,dp(12));centerPanel.addView(centerIntro);
+        TextView character=text("◉",54,Color.rgb(221,188,255),true);
+        character.setGravity(Gravity.CENTER);
+        character.setBackground(shape(Color.rgb(49,27,77),Color.rgb(147,92,207)));
+        LinearLayout.LayoutParams characterP=new LinearLayout.LayoutParams(dp(112),dp(112));characterP.bottomMargin=dp(10);
+        centerPanel.addView(character,characterP);
+        TextView aiExplanation=text("Piyasayı tara, formasyonları incele ve demo performansını takip et. Gerçek emir gönderilmez.",10,WHITE,false);
+        aiExplanation.setGravity(Gravity.CENTER);aiExplanation.setPadding(dp(5),0,dp(5),dp(10));centerPanel.addView(aiExplanation);
+        Button primaryScan=new Button(this);primaryScan.setText("✦  YAPAY ZEKÂ ANALİZİ BAŞLAT");
+        primaryScan.setAllCaps(false);primaryScan.setTextSize(12);primaryScan.setTextColor(WHITE);
+        primaryScan.setBackground(shape(Color.rgb(105,62,177),Color.rgb(180,123,255)));
+        centerPanel.addView(primaryScan,new LinearLayout.LayoutParams(-1,dp(46)));
         primaryScan.setOnClickListener(v->{input.setText("Piyasayı tara");submit();});
-        LinearLayout quickActions=new LinearLayout(this);
-        quickActions.setGravity(Gravity.CENTER);
-        Button scanShortcut=new Button(this);
-        scanShortcut.setText("AKILLI TARAMA");
-        scanShortcut.setAllCaps(false);
-        scanShortcut.setTextSize(10);
-        scanShortcut.setTextColor(CYAN);
-        scanShortcut.setBackground(shape(PANEL,Color.rgb(91,62,130)));
-        quickActions.addView(scanShortcut,new LinearLayout.LayoutParams(0,dp(42),1));
-        Button demoShortcut=new Button(this);
-        demoShortcut.setText("DEMO TRADER");
-        demoShortcut.setAllCaps(false);
-        demoShortcut.setTextSize(10);
-        demoShortcut.setTextColor(GREEN);
-        demoShortcut.setBackground(shape(PANEL,Color.rgb(56,115,99)));
-        LinearLayout.LayoutParams demoParams=new LinearLayout.LayoutParams(0,dp(42),1);
-        demoParams.leftMargin=dp(8);
-        quickActions.addView(demoShortcut,demoParams);
-        LinearLayout.LayoutParams quickParams=new LinearLayout.LayoutParams(-1,-2);
-        quickParams.topMargin=dp(8);
-        irisDashboard.addView(quickActions,quickParams);
+        LinearLayout quickActions=new LinearLayout(this);quickActions.setGravity(Gravity.CENTER);
+        Button scanShortcut=new Button(this);scanShortcut.setText("AKILLI TARAMA");scanShortcut.setAllCaps(false);
+        scanShortcut.setTextSize(9);scanShortcut.setTextColor(CYAN);scanShortcut.setBackground(shape(PANEL,Color.rgb(91,62,130)));
+        quickActions.addView(scanShortcut,new LinearLayout.LayoutParams(0,dp(40),1));
+        Button demoShortcut=new Button(this);demoShortcut.setText("DEMO TRADER");demoShortcut.setAllCaps(false);
+        demoShortcut.setTextSize(9);demoShortcut.setTextColor(GREEN);demoShortcut.setBackground(shape(PANEL,Color.rgb(56,115,99)));
+        LinearLayout.LayoutParams demoP=new LinearLayout.LayoutParams(0,dp(40),1);demoP.leftMargin=dp(7);quickActions.addView(demoShortcut,demoP);
+        LinearLayout.LayoutParams quickP=new LinearLayout.LayoutParams(-1,-2);quickP.topMargin=dp(8);centerPanel.addView(quickActions,quickP);
         scanShortcut.setOnClickListener(v->{input.setText("Piyasayı tara");submit();});
         demoShortcut.setOnClickListener(v->{input.setText("Demo portföy");submit();});
-        TextView demoOverview=text("DEMO PORTFÖYÜ • CANLI EMİR YOK",10,GREEN,true);
-        demoOverview.setPadding(0,dp(12),0,dp(4));
-        irisDashboard.addView(demoOverview);
+        addDashboardColumn(dashboardColumns,centerPanel,wideDashboard,1);
+
+        // RIGHT: live BTC snapshot, demo performance and open demo positions.
+        LinearLayout rightPanel=dashboardCard();
+        rightPanel.addView(text("PİYASA  /  BTCUSDT",10,CYAN,true));
+        btcPriceView=text("Yükleniyor…",22,WHITE,true);btcPriceView.setPadding(0,dp(8),0,dp(2));rightPanel.addView(btcPriceView);
+        btcChangeView=text("Binance Spot verisi bekleniyor",10,MUTED,false);rightPanel.addView(btcChangeView);
+        btcSparkline=new MarketSparklineView();
+        LinearLayout.LayoutParams sparkP=new LinearLayout.LayoutParams(-1,dp(78));sparkP.topMargin=dp(8);rightPanel.addView(btcSparkline,sparkP);
+        rightPanel.addView(text("DEMO PORTFÖYÜ  •  CANLI EMİR YOK",10,GREEN,true));
         TextView demoSummary=text(paperTradingBook.getSummary(),10,MUTED,false);
-        demoSummary.setPadding(dp(10),dp(8),dp(10),dp(8));
-        demoSummary.setBackground(shape(Color.rgb(13,20,29),Color.rgb(48,85,78)));
-        irisDashboard.addView(demoSummary);
+        demoSummary.setPadding(dp(9),dp(8),dp(9),dp(8));demoSummary.setBackground(shape(Color.rgb(13,20,29),Color.rgb(48,85,78)));
+        LinearLayout.LayoutParams summaryP=new LinearLayout.LayoutParams(-1,-2);summaryP.topMargin=dp(6);rightPanel.addView(demoSummary,summaryP);
+        rightPanel.addView(text("AKTİF DEMO İŞLEMLERİ",10,CYAN,true));
+        TextView activeTrades=text("Açık pozisyonları ve işlem geçmişini IRIS sohbetinden görüntüleyebilirsin.",9,MUTED,false);
+        activeTrades.setPadding(0,dp(5),0,0);rightPanel.addView(activeTrades);
+        addDashboardColumn(dashboardColumns,rightPanel,wideDashboard,2);
+
+        // BOTTOM: compact operational shortcuts, matching the approved dashboard structure.
+        LinearLayout bottomStrip=new LinearLayout(this);bottomStrip.setOrientation(wideDashboard?0:1);
+        bottomStrip.setPadding(0,dp(8),0,0);
+        String[] bottomLabels={"PİYASA TARAMA","DEMO TRADER","İŞLEM GEÇMİŞİ"};
+        String[] bottomPrompts={"Piyasayı tara","Demo portföy","Demo işlem geçmişi"};
+        for(int i=0;i<bottomLabels.length;i++){
+            final String prompt=bottomPrompts[i];Button tile=new Button(this);tile.setText(bottomLabels[i]);
+            tile.setAllCaps(false);tile.setTextSize(9);tile.setTextColor(i==1?GREEN:CYAN);
+            tile.setBackground(shape(Color.rgb(24,18,39),Color.rgb(77,57,111)));
+            LinearLayout.LayoutParams tp=wideDashboard?new LinearLayout.LayoutParams(0,dp(38),1):new LinearLayout.LayoutParams(-1,dp(38));
+            if(wideDashboard&&i>0)tp.leftMargin=dp(7);else if(!wideDashboard&&i>0)tp.topMargin=dp(5);
+            bottomStrip.addView(tile,tp);tile.setOnClickListener(v->{input.setText(prompt);submit();});
+        }
+        dashboardShell.addView(bottomStrip);
         LinearLayout.LayoutParams dashboardParams=new LinearLayout.LayoutParams(-1,-2);
-        dashboardParams.bottomMargin=dp(8);
-        root.addView(irisDashboard,dashboardParams);
+        dashboardParams.bottomMargin=dp(8);root.addView(dashboardShell,dashboardParams);
+        refreshDashboardMarketData();
 
         selfImproveEnabled=getSharedPreferences("iris_self_improve",MODE_PRIVATE).getBoolean("enabled",false);
         LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
@@ -219,7 +254,51 @@ public class AgentActivity extends Activity {
         send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput());wakeToggle.setOnClickListener(v->toggleWakeMode()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
         addMessage("IRIS","Ben IRIS. Ücretsiz yerel Qwen modelim cihazında çalışır. Piyasa verileri Binance Spot'tan, emirler ise yalnızca demo ortamından gelir.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”, “demo portföy”.",false);
     }
-    @Override protected void onResume(){super.onResume();activityVisible=true;main.post(modelRefresh);if(wakeEnabled&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)wakeController.start();if(selfImproveEnabled)main.postDelayed(selfImproveCycle,2500);}
+
+    private LinearLayout dashboardCard(){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(1);
+        card.setPadding(dp(11),dp(11),dp(11),dp(11));
+        card.setBackground(shape(Color.rgb(20,15,33),Color.rgb(75,54,111)));
+        return card;
+    }
+    private void addDashboardColumn(LinearLayout row,LinearLayout column,boolean wide,int index){
+        LinearLayout.LayoutParams p=wide?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2);
+        if(wide&&index>0)p.leftMargin=dp(8);else if(!wide&&index>0)p.topMargin=dp(8);
+        row.addView(column,p);
+    }
+    private void refreshDashboardMarketData(){
+        worker.execute(()->{
+            try{
+                JSONObject ticker=new JSONObject(get("/api/v3/ticker/24hr?symbol=BTCUSDT"));
+                JSONArray candles=new JSONArray(get("/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=32"));
+                double[] values=new double[candles.length()];
+                for(int i=0;i<candles.length();i++)values[i]=candles.getJSONArray(i).getDouble(4);
+                final double price=ticker.optDouble("lastPrice"),change=ticker.optDouble("priceChangePercent");
+                final double[] chart=values;
+                main.post(()->{
+                    if(btcPriceView!=null)btcPriceView.setText(String.format(Locale.US,"%,.2f USDT",price));
+                    if(btcChangeView!=null){btcChangeView.setText(String.format(Locale.US,"24 SAAT  %+.2f%%  •  BINANCE SPOT",change));btcChangeView.setTextColor(change>=0?GREEN:RED);}
+                    if(btcSparkline!=null)btcSparkline.setValues(chart);
+                });
+            }catch(Exception e){main.post(()->{if(btcChangeView!=null)btcChangeView.setText("Piyasa verisi alınamadı • "+e.getMessage());});}
+        });
+    }
+    private final class MarketSparklineView extends android.view.View{
+        private double[] values=new double[0];
+        private final android.graphics.Paint line=new android.graphics.Paint(3);
+        private final android.graphics.Paint glow=new android.graphics.Paint(3);
+        MarketSparklineView(){super(AgentActivity.this);line.setColor(GREEN);line.setStrokeWidth(dp(2));line.setStyle(android.graphics.Paint.Style.STROKE);line.setStrokeCap(android.graphics.Paint.Cap.ROUND);glow.setColor(Color.argb(35,80,224,170));glow.setStrokeWidth(dp(7));glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeCap(android.graphics.Paint.Cap.ROUND);}
+        void setValues(double[] v){values=v==null?new double[0]:v;invalidate();}
+        @Override protected void onDraw(android.graphics.Canvas canvas){
+            super.onDraw(canvas);if(values.length<2)return;
+            double min=values[0],max=values[0];for(double v:values){min=Math.min(min,v);max=Math.max(max,v);}
+            float pad=dp(5),w=getWidth()-2*pad,h=getHeight()-2*pad;float range=(float)Math.max(0.000001,max-min);
+            android.graphics.Path path=new android.graphics.Path();
+            for(int i=0;i<values.length;i++){float x=pad+w*i/(values.length-1);float y=pad+h-(float)(values[i]-min)/range*h;if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}
+            canvas.drawPath(path,glow);canvas.drawPath(path,line);
+        }
+    }
+\n    @Override protected void onResume(){super.onResume();activityVisible=true;main.post(modelRefresh);if(wakeEnabled&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)wakeController.start();if(selfImproveEnabled)main.postDelayed(selfImproveCycle,2500);}
     @Override protected void onPause(){activityVisible=false;main.removeCallbacks(modelRefresh);main.removeCallbacks(selfImproveCycle);if(wakeController!=null)wakeController.stop();super.onPause();}
     @Override protected void onDestroy(){if(wakeController!=null)wakeController.stop();if(tts!=null){tts.stop();tts.shutdown();}worker.shutdownNow();if(inferenceBridge!=null)inferenceBridge.destroy();super.onDestroy();}
     private void updateSelfImproveButton(){
