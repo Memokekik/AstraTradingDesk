@@ -999,9 +999,10 @@ public class MainActivity extends Activity {
             double q=Double.parseDouble(qty.getText().toString()),en=Double.parseDouble(entry.getText().toString());
             double sl=Double.parseDouble(stop.getText().toString()),tp=Double.parseDouble(target.getText().toString());
             PaperTradingEngine.Position p=paper.openLong(pair,q,en,sl,tp,0.1);
-            prefs.edit().putString("paper_state",paper.exportState()).apply();            feedback.setText("Demo pozisyon açıldı: "+p.symbol+" • "+fmt.format(p.quantity)+" adet");
+            prefs.edit().putString("paper_state",paper.exportState()).apply();
+            android.widget.Toast.makeText(MainActivity.this,"Demo pozisyon açıldı: "+p.symbol,android.widget.Toast.LENGTH_SHORT).show();
             render();
-        }catch(Exception ex){feedback.setText("Bilgileri kontrol et. Long işlemde stop girişin altında, hedef üstünde olmalı.");}});
+        }catch(Exception ex){android.widget.Toast.makeText(MainActivity.this,"Demo işlem açılmadı: "+ex.getMessage(),android.widget.Toast.LENGTH_LONG).show();}});
         content.addView(form);
         heading("SANAL PORTFÖY  •  1.000 USDT BAŞLANGIÇ");
         line(content,"Başlangıç sanal bakiye",fmt.format(paper.getInitialBalance())+" USDT",WHITE);
@@ -1017,7 +1018,7 @@ public class MainActivity extends Activity {
         line(content,"Ortalama kayıp",fmt.format(stats.averageLoss)+" USDT",RED);
         line(content,"Kâr faktörü",Double.isInfinite(stats.profitFactor)?"∞":String.format(Locale.US,"%.2f",stats.profitFactor),CYAN);
         line(content,"İşlem başı beklenti",fmt.format(stats.expectancy)+" USDT",stats.expectancy>=0?GREEN:RED);
-        line(content,"Maksimum düşüş (1000 USDT baz)",String.format(Locale.US,"%.2f%%",stats.maxDrawdownPercent),stats.maxDrawdownPercent>5?RED:CYAN);
+        line(content,"Maksimum düşüş",String.format(Locale.US,"%.2f%%",stats.maxDrawdownPercent),stats.maxDrawdownPercent>5?RED:CYAN);
         LinearLayout learning=card();
         learning.addView(txt("✧  IRIS ÖĞRENME GÜNLÜĞÜ",12,WHITE,true));
         learning.addView(txt(learningJournal==null?"Öğrenme günlüğü başlatılıyor…":learningJournal.getSummary(),9,MUTED,false));
