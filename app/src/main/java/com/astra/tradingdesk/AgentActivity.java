@@ -95,8 +95,9 @@ public class AgentActivity extends Activity {
         LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(8)); root.setBackgroundColor(BG); setContentView(root);
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView back=text("←",25,Color.rgb(195,145,255),true);back.setPadding(0,0,dp(12),0);header.addView(back);back.setOnClickListener(v->finish());
-        TextView title=text("IRIS AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        TextView mode=text("YEREL AI • ÜCRETSİZ",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
+        TextView title=text("IRIS AI",23,Color.rgb(207,170,255),true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        Button cloudSetup=new Button(this);cloudSetup.setText("⚙");cloudSetup.setTextSize(16);cloudSetup.setAllCaps(false);cloudSetup.setTextColor(Color.rgb(210,180,255));cloudSetup.setBackground(shape(PANEL,Color.rgb(100,65,155)));header.addView(cloudSetup,new LinearLayout.LayoutParams(dp(44),dp(40)));cloudSetup.setOnClickListener(v->showCloudSettings());
+        TextView mode=text("IRIS CORE",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
         TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
         wakeEnabled=getSharedPreferences("iris_voice_settings",MODE_PRIVATE).getBoolean("wake_enabled",false);
@@ -285,8 +286,9 @@ public class AgentActivity extends Activity {
         switch(request.intent){
             case HELP:
                 if(isHelpRequest(q)) addMessage("IRIS","Komutlar: “10 coin tara”, “BTC analiz et”, “Piyasa durumu”, “Demo portföyümü göster”. Komut verdiğinde ilgili uygulama ekranını açarım. Gerçek emir gönderilmez.",false);
+                else if(isCloudConfigured()) runCloudChat(q);
                 else if(modelReady) runTool("Yerel yapay zekâ yanıt hazırlıyor…",()->"Ek piyasa verisi istenmedi.",q);
-                else addMessage("IRIS","Genel sohbet için ücretsiz yerel modeli indir. Piyasa taraması ve analiz komutları yine kullanılabilir.",false);
+                else addMessage("IRIS","Genel sohbet için ⚙ ayarlarından IRIS-AI sunucusunu bağla. Yerel Qwen modelini de çevrimdışı yedek olarak kullanabilirsin.",false);
                 break;
             case MARKET_STATUS: openAppCommand("market","");break;
             case SCAN_1H: speak("Coinleri tarıyorum. En iyi 10 sonucu uygulamada açıyorum.");openAppCommand("scan","");break;
@@ -319,6 +321,46 @@ public class AgentActivity extends Activity {
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==AUDIO_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();else if(requestCode==AUDIO_PERMISSION)addMessage("IRIS","Sesli komut için mikrofon izni gerekli. İstersen yazılı sohbeti kullanabilirsin.",false);else if(requestCode==WAKE_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED){wakeEnabled=true;agentPrefsSafeWake(true);wakeToggle.setText("IRIS'İ DİNLE: AÇIK");if(activityVisible)wakeController.start();}else if(requestCode==WAKE_PERMISSION){wakeEnabled=false;wakeToggle.setText("IRIS'İ DİNLE: KAPALI");addMessage("IRIS","Uyandırma özelliği için mikrofon izni gerekiyor.",false);}}
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==VOICE_REQUEST&&resultCode==RESULT_OK&&data!=null){ArrayList<String> results=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(results!=null&&!results.isEmpty()){input.setText(results.get(0));submit();}}}
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
+
+    private boolean isCloudConfigured(){
+        try{return !providerKeys.get("iris_server_url").trim().isEmpty();}catch(Exception e){return false;}
+    }
+    private IrisCloudClient cloudClient() throws Exception {
+        return new IrisCloudClient(providerKeys.get("iris_server_url"),providerKeys.get("iris_server_token"));
+    }
+    private void showCloudSettings(){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(4));
+        TextView note=text("IRIS-AI sunucu adresi ve erişim anahtarı. Yalnızca HTTPS adresleri kabul edilir. Anahtar Android Keystore ile şifrelenir; APK içine gömülmez.",11,MUTED,false);panel.addView(note);
+        EditText endpoint=new EditText(this);endpoint.setSingleLine(true);endpoint.setTextColor(WHITE);endpoint.setHintTextColor(MUTED);endpoint.setHint("https://iris-ai.example.com");endpoint.setTextSize(13);endpoint.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
+        EditText token=secretInput("IRIS sunucu erişim anahtarı");
+        try{endpoint.setText(providerKeys.get("iris_server_url"));token.setText(providerKeys.get("iris_server_token"));}catch(Exception ignored){}
+        panel.addView(endpoint);panel.addView(token);
+        new AlertDialog.Builder(this).setTitle("IRIS-AI • SUNUCU BAĞLANTISI").setView(panel)
+          .setNeutralButton("BAĞLANTIYI TEST ET",(d,w)->{
+              String url=endpoint.getText().toString().trim(),key=token.getText().toString().trim();
+              worker.execute(()->{String result;try{new IrisCloudClient(url,key).checkHealth();result="Bağlantı başarılı. IRIS-AI sunucusu yanıt veriyor.";}catch(Exception e){result="Bağlantı başarısız: "+(e.getMessage()==null?"Bilinmeyen hata":e.getMessage());}final String msg=result;main.post(()->addMessage("IRIS / SUNUCU",msg,false));});
+          })
+          .setNegativeButton("KAPAT",null)
+          .setPositiveButton("KAYDET",(d,w)->{
+              try{providerKeys.put("iris_server_url",endpoint.getText().toString().trim());providerKeys.put("iris_server_token",token.getText().toString().trim());addMessage("IRIS / SUNUCU","IRIS-AI bağlantı ayarları güvenli alana kaydedildi.",false);}
+              catch(Exception e){addMessage("IRIS / SUNUCU","Ayarlar kaydedilemedi: "+e.getMessage(),false);}
+          }).show();
+    }
+    private void runCloudChat(String question){
+        working=true;send.setEnabled(false);addMessage("IRIS / DÜŞÜNÜYOR","IRIS-AI yanıt hazırlıyor…",false);
+        worker.execute(()->{
+            String answer;String provider="IRIS-AI";
+            try{
+                String conversation=agentPrefs.getString("cloud_conversation_id","");
+                IrisCloudClient.Reply reply=cloudClient().chat(question,conversation);
+                answer=reply.text;provider=reply.provider;
+                if(reply.conversationId!=null&&!reply.conversationId.trim().isEmpty())agentPrefs.edit().putString("cloud_conversation_id",reply.conversationId).apply();
+            }catch(Exception e){answer="IRIS-AI bağlantısı kurulamadı: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage())+"\n\nSunucu ayarlarını ⚙ bölümünden kontrol edebilirsin.";}
+            final String result=answer,source=provider;
+            main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / "+source,result,false);speak(result);});
+        });
+    }
+
     private void runTool(String waiting,Job job,String userQuery){
         working=true;send.setEnabled(false);addMessage("IRIS / GÖREV",waiting,false);
         worker.execute(()->{String result;try{String raw=job.run();String prompt="Kullanıcının isteği: "+userQuery+"\n\nIRIS araçlarının gerçek çıktısı:\n"+raw+"\n\nBu verileri değiştirmeden Türkçe açıkla. Yalnızca bu çıktıda bulunan piyasa verilerine dayan; eksik veriyi uydurma. Gerekirse riskleri ve belirsizliği belirt.";String ai="";if(agentPrefs.getBoolean("cloud_context_enabled",false)&&hasConfiguredRemoteAgent()){IrisMultiAgentCoordinator coordinator=new IrisMultiAgentCoordinator(remoteProviders(),modelReady?p->inferenceBridge.askBlocking(p,320):null);result=raw+"\n\n"+coordinator.analyze(prompt).format();}else{if(modelReady)ai=inferenceBridge.askBlocking(prompt,320);result=raw+(ai.isEmpty()?"":"\n\nIRIS YORUMU • YEREL QWEN\n"+ai);} }catch(Exception e){result="Görev tamamlanamadı: "+e.getMessage();}final String out=result;main.post(()->{working=false;send.setEnabled(true);addMessage("IRIS / SONUÇ",out,false);speak(out);});});
