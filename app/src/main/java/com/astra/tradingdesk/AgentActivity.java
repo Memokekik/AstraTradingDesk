@@ -130,136 +130,108 @@ public class AgentActivity extends Activity {
         providerKeys=new IrisProviderKeyStore(this);
         agentPrefs=getSharedPreferences("iris_multi_agent_settings",MODE_PRIVATE);
 
-        // Responsive IRIS command deck: three-column landscape, stacked portrait.
-        final boolean wideDashboard=getResources().getConfiguration().screenWidthDp>=720;
-        LinearLayout dashboardShell=new LinearLayout(this);
-        dashboardShell.setOrientation(1);
-        dashboardShell.setPadding(dp(10),dp(10),dp(10),dp(10));
-        dashboardShell.setBackground(shape(Color.rgb(13,10,24),Color.rgb(91,61,137)));
-        LinearLayout dashboardColumns=new LinearLayout(this);
-        dashboardColumns.setOrientation(wideDashboard?0:1);
-        dashboardColumns.setGravity(Gravity.TOP);
-        dashboardShell.addView(dashboardColumns,new LinearLayout.LayoutParams(-1,-2));
-
-        // LEFT: navigation and IRIS identity.
-        LinearLayout leftPanel=dashboardCard();
-        leftPanel.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView navTitle=text("IRIS  /  MENÜ",10,CYAN,true);
-        leftPanel.addView(navTitle);
-        String[] navLabels={"◈  GENEL BAKIŞ","⌕  AKILLI TARAMA","◎  DEMO TRADER","▤  İŞLEM GEÇMİŞİ"};
-        String[] navPrompts={"Yardım","Piyasayı tara","Demo portföy","Demo işlem geçmişi"};
-        for(int i=0;i<navLabels.length;i++){
-            final String prompt=navPrompts[i];
-            Button nav=new Button(this);nav.setText(navLabels[i]);nav.setAllCaps(false);nav.setTextSize(9);
-            nav.setTextColor(i==0?WHITE:CYAN);nav.setBackground(shape(Color.rgb(25,19,40),Color.rgb(72,52,104)));
-            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(39));np.topMargin=dp(6);leftPanel.addView(nav,np);
-            nav.setOnClickListener(v->{input.setText(prompt);submit();});
-        }
-        TextView cosmic=text("✧",46,Color.rgb(222,190,255),true);
-        cosmic.setGravity(Gravity.CENTER);
-        cosmic.setBackground(shape(Color.rgb(43,25,68),Color.rgb(166,105,229)));
-        LinearLayout.LayoutParams cosmicP=new LinearLayout.LayoutParams(dp(92),dp(92));cosmicP.topMargin=dp(14);
-        leftPanel.addView(cosmic,cosmicP);
-        TextView irisName=text("IRIS",19,WHITE,true);irisName.setGravity(Gravity.CENTER);leftPanel.addView(irisName);
-        TextView irisRole=text("YAPAY ZEKA AJANI",9,CYAN,true);irisRole.setGravity(Gravity.CENTER);leftPanel.addView(irisRole);
-        addDashboardColumn(dashboardColumns,leftPanel,wideDashboard,0);
-
-        // CENTER: AI character, explanation and primary actions.
-        LinearLayout centerPanel=dashboardCard();
-        centerPanel.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView centerTitle=text("IRIS  •  AKILLI MERKEZ",11,CYAN,true);centerPanel.addView(centerTitle);
-        TextView centerIntro=text("Piyasa zekâsı ve demo işlem kontrolü",10,MUTED,false);
-        centerIntro.setGravity(Gravity.CENTER);centerIntro.setPadding(0,dp(5),0,dp(12));centerPanel.addView(centerIntro);
-        TextView character=text("◉",54,Color.rgb(221,188,255),true);
-        character.setGravity(Gravity.CENTER);
-        character.setBackground(shape(Color.rgb(49,27,77),Color.rgb(147,92,207)));
-        LinearLayout.LayoutParams characterP=new LinearLayout.LayoutParams(dp(112),dp(112));characterP.bottomMargin=dp(10);
-        centerPanel.addView(character,characterP);
-        TextView aiExplanation=text("Piyasayı tara, formasyonları incele ve demo performansını takip et. Gerçek emir gönderilmez.",10,WHITE,false);
-        aiExplanation.setGravity(Gravity.CENTER);aiExplanation.setPadding(dp(5),0,dp(5),dp(10));centerPanel.addView(aiExplanation);
-        Button primaryScan=new Button(this);primaryScan.setText("✦  YAPAY ZEKÂ ANALİZİ BAŞLAT");
-        primaryScan.setAllCaps(false);primaryScan.setTextSize(12);primaryScan.setTextColor(WHITE);
-        primaryScan.setBackground(shape(Color.rgb(105,62,177),Color.rgb(180,123,255)));
-        centerPanel.addView(primaryScan,new LinearLayout.LayoutParams(-1,dp(46)));
-        primaryScan.setOnClickListener(v->{input.setText("Piyasayı tara");submit();});
-        LinearLayout quickActions=new LinearLayout(this);quickActions.setGravity(Gravity.CENTER);
-        Button scanShortcut=new Button(this);scanShortcut.setText("AKILLI TARAMA");scanShortcut.setAllCaps(false);
-        scanShortcut.setTextSize(9);scanShortcut.setTextColor(CYAN);scanShortcut.setBackground(shape(PANEL,Color.rgb(91,62,130)));
-        quickActions.addView(scanShortcut,new LinearLayout.LayoutParams(0,dp(40),1));
-        Button demoShortcut=new Button(this);demoShortcut.setText("DEMO TRADER");demoShortcut.setAllCaps(false);
-        demoShortcut.setTextSize(9);demoShortcut.setTextColor(GREEN);demoShortcut.setBackground(shape(PANEL,Color.rgb(56,115,99)));
-        LinearLayout.LayoutParams demoP=new LinearLayout.LayoutParams(0,dp(40),1);demoP.leftMargin=dp(7);quickActions.addView(demoShortcut,demoP);
-        LinearLayout.LayoutParams quickP=new LinearLayout.LayoutParams(-1,-2);quickP.topMargin=dp(8);centerPanel.addView(quickActions,quickP);
-        scanShortcut.setOnClickListener(v->{input.setText("Piyasayı tara");submit();});
-        demoShortcut.setOnClickListener(v->{input.setText("Demo portföy");submit();});
-        addDashboardColumn(dashboardColumns,centerPanel,wideDashboard,1);
-
-        // RIGHT: live BTC snapshot, demo performance and open demo positions.
-        LinearLayout rightPanel=dashboardCard();
-        rightPanel.addView(text("PİYASA  /  BTCUSDT",10,CYAN,true));
-        btcPriceView=text("Yükleniyor…",22,WHITE,true);btcPriceView.setPadding(0,dp(8),0,dp(2));rightPanel.addView(btcPriceView);
-        btcChangeView=text("Binance Spot verisi bekleniyor",10,MUTED,false);rightPanel.addView(btcChangeView);
-        btcSparkline=new MarketSparklineView();
-        LinearLayout.LayoutParams sparkP=new LinearLayout.LayoutParams(-1,dp(78));sparkP.topMargin=dp(8);rightPanel.addView(btcSparkline,sparkP);
-        rightPanel.addView(text("DEMO PORTFÖYÜ  •  CANLI EMİR YOK",10,GREEN,true));
-        TextView demoSummary=text(paperTradingBook.getSummary(),10,MUTED,false);
-        demoSummary.setPadding(dp(9),dp(8),dp(9),dp(8));demoSummary.setBackground(shape(Color.rgb(13,20,29),Color.rgb(48,85,78)));
-        LinearLayout.LayoutParams summaryP=new LinearLayout.LayoutParams(-1,-2);summaryP.topMargin=dp(6);rightPanel.addView(demoSummary,summaryP);
-        rightPanel.addView(text("AKTİF DEMO İŞLEMLERİ",10,CYAN,true));
-        TextView activeTrades=text("Açık pozisyonları ve işlem geçmişini IRIS sohbetinden görüntüleyebilirsin.",9,MUTED,false);
-        activeTrades.setPadding(0,dp(5),0,0);rightPanel.addView(activeTrades);
-        addDashboardColumn(dashboardColumns,rightPanel,wideDashboard,2);
-
-        // BOTTOM: compact operational shortcuts, matching the approved dashboard structure.
-        LinearLayout bottomStrip=new LinearLayout(this);bottomStrip.setOrientation(wideDashboard?0:1);
-        bottomStrip.setPadding(0,dp(8),0,0);
-        String[] bottomLabels={"PİYASA TARAMA","DEMO TRADER","İŞLEM GEÇMİŞİ"};
-        String[] bottomPrompts={"Piyasayı tara","Demo portföy","Demo işlem geçmişi"};
-        for(int i=0;i<bottomLabels.length;i++){
-            final String prompt=bottomPrompts[i];Button tile=new Button(this);tile.setText(bottomLabels[i]);
-            tile.setAllCaps(false);tile.setTextSize(9);tile.setTextColor(i==1?GREEN:CYAN);
-            tile.setBackground(shape(Color.rgb(24,18,39),Color.rgb(77,57,111)));
-            LinearLayout.LayoutParams tp=wideDashboard?new LinearLayout.LayoutParams(0,dp(38),1):new LinearLayout.LayoutParams(-1,dp(38));
-            if(wideDashboard&&i>0)tp.leftMargin=dp(7);else if(!wideDashboard&&i>0)tp.topMargin=dp(5);
-            bottomStrip.addView(tile,tp);tile.setOnClickListener(v->{input.setText(prompt);submit();});
-        }
-        dashboardShell.addView(bottomStrip);
-        LinearLayout.LayoutParams dashboardParams=new LinearLayout.LayoutParams(-1,-2);
-        dashboardParams.bottomMargin=dp(8);pageContent.addView(dashboardShell,dashboardParams);
-        refreshDashboardMarketData();
-
+        // IRIS AI-only conversation screen: portrait-first, purple neon, voice + text.
         selfImproveEnabled=getSharedPreferences("iris_self_improve",MODE_PRIVATE).getBoolean("enabled",false);
-        LinearLayout modelPanel=new LinearLayout(this); modelPanel.setOrientation(1); modelPanel.setPadding(dp(12),dp(9),dp(12),dp(9)); modelPanel.setBackground(shape(PANEL,Color.rgb(35,65,83)));
-        LinearLayout modelTop=new LinearLayout(this); modelTop.setGravity(Gravity.CENTER_VERTICAL);
-        TextView modelTitle=text("TÜRKÇE YEREL DİL MODELİ",11,CYAN,true); modelTop.addView(modelTitle,new LinearLayout.LayoutParams(0,-2,1));
-        modelButton=new Button(this); modelButton.setText("İNDİR • ~1.1 GB"); modelButton.setTextSize(10); modelButton.setAllCaps(false); modelButton.setTextColor(CYAN); modelButton.setBackground(shape(BG,0)); modelTop.addView(modelButton); modelPanel.addView(modelTop);
-        modelStatus=text("Qwen2.5-1.5B • Türkçe destekli cihaz içi model",10,MUTED,false); modelStatus.setPadding(0,dp(5),0,0); modelPanel.addView(modelStatus);
-        TextView modelInfo=text("Ücretsiz GGUF model + llama.cpp yerel motoru. İndirildikten sonra model telefonda belleğe yüklenir; internet yalnızca piyasa verisi içindir.",9,MUTED,false);modelInfo.setPadding(0,dp(3),0,0);modelPanel.addView(modelInfo);
-        pageContent.addView(modelPanel,new LinearLayout.LayoutParams(-1,-2));
-        selfImproveButton=new Button(this);
-        selfImproveButton.setAllCaps(false);
-        selfImproveButton.setTextSize(11);
-        selfImproveButton.setTextColor(Color.rgb(220,185,255));
+        LinearLayout hero=new LinearLayout(this);
+        hero.setOrientation(1);hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setPadding(dp(12),dp(14),dp(12),dp(14));
+        hero.setBackground(shape(Color.rgb(20,10,38),Color.rgb(128,54,220)));
+        TextView status=text("●  ÇEVRİMİÇİ",10,GREEN,true);
+        status.setGravity(Gravity.CENTER);hero.addView(status);
+        TextView avatar=text("◉",52,Color.rgb(232,202,255),true);
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(shape(Color.rgb(48,20,78),Color.rgb(173,76,255)));
+        LinearLayout.LayoutParams avatarP=new LinearLayout.LayoutParams(dp(104),dp(104));
+        avatarP.topMargin=dp(10);avatarP.bottomMargin=dp(8);hero.addView(avatar,avatarP);
+        TextView welcome=text("Merhaba! Ben IRIS 👋",19,WHITE,true);
+        welcome.setGravity(Gravity.CENTER);hero.addView(welcome);
+        TextView intro=text("Sorularını sorabilir, piyasa analizi isteyebilir veya benimle sesli sohbet edebilirsin.",11,MUTED,false);
+        intro.setGravity(Gravity.CENTER);intro.setPadding(dp(8),dp(5),dp(8),0);hero.addView(intro);
+        pageContent.addView(hero,new LinearLayout.LayoutParams(-1,-2));
+
+        TextView quickTitle=text("NASIL YARDIMCI OLABİLİRİM?",10,CYAN,true);
+        quickTitle.setPadding(dp(4),dp(14),dp(4),dp(7));pageContent.addView(quickTitle);
+        String[][] quick={{"▥  Analiz Yap","Piyasayı tara"},{"◎  Strateji Öner","BTC analiz et"},{"₿  Piyasa Özeti","Piyasa durumu"},{"?  Soru Sor","Ne yapabilirsin?"},{"⌂  Eğitim Modu","Teknik analiz öğret"},{"☷  Genel Sohbet","Merhaba IRIS"}};
+        for(int row=0;row<3;row++){
+            LinearLayout line=new LinearLayout(this);line.setGravity(Gravity.CENTER);
+            for(int col=0;col<2;col++){
+                final String prompt=quick[row*2+col][1];
+                Button chip=new Button(this);chip.setText(quick[row*2+col][0]);chip.setAllCaps(false);
+                chip.setTextSize(11);chip.setTextColor(WHITE);
+                chip.setBackground(shape(Color.rgb(25,14,45),Color.rgb(116,48,190)));
+                LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(46),1);
+                if(col==1)cp.leftMargin=dp(7);line.addView(chip,cp);
+                chip.setOnClickListener(v->{input.setText(prompt);submit();});
+            }
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+            if(row>0)lp.topMargin=dp(7);pageContent.addView(line,lp);
+        }
+
+        LinearLayout voicePanel=new LinearLayout(this);
+        voicePanel.setGravity(Gravity.CENTER_VERTICAL);voicePanel.setPadding(dp(12),dp(10),dp(12),dp(10));
+        voicePanel.setBackground(shape(Color.rgb(18,9,34),Color.rgb(155,57,244)));
+        LinearLayout voiceInfo=new LinearLayout(this);voiceInfo.setOrientation(1);
+        TextView voiceTitle=text("SESLİ SOHBET",12,WHITE,true);voiceInfo.addView(voiceTitle);
+        TextView voiceHint=text("IRIS ile konuş…",10,MUTED,false);voiceInfo.addView(voiceHint);
+        voicePanel.addView(voiceInfo,new LinearLayout.LayoutParams(0,-2,1));
+        Button voiceStart=new Button(this);voiceStart.setText("🎙");
+        voiceStart.setTextSize(25);voiceStart.setAllCaps(false);voiceStart.setTextColor(WHITE);
+        voiceStart.setBackground(shape(Color.rgb(107,35,183),Color.rgb(207,119,255)));
+        voicePanel.addView(voiceStart,new LinearLayout.LayoutParams(dp(70),dp(70)));
+        Button voiceStop=new Button(this);voiceStop.setText("DURDUR");
+        voiceStop.setTextSize(9);voiceStop.setAllCaps(false);voiceStop.setTextColor(CYAN);
+        voiceStop.setBackground(shape(Color.rgb(27,15,43),Color.rgb(98,52,145)));
+        LinearLayout.LayoutParams stopP=new LinearLayout.LayoutParams(dp(76),dp(44));
+        stopP.leftMargin=dp(8);voicePanel.addView(voiceStop,stopP);
+        LinearLayout.LayoutParams voiceP=new LinearLayout.LayoutParams(-1,-2);
+        voiceP.topMargin=dp(14);pageContent.addView(voicePanel,voiceP);
+        voiceStart.setOnClickListener(v->startVoiceInput());
+        voiceStop.setOnClickListener(v->{if(tts!=null)tts.stop();});
+
+        TextView chatHeading=text("SOHBET  /  MESAJLAR",11,CYAN,true);
+        chatHeading.setPadding(dp(4),dp(15),dp(4),dp(7));pageContent.addView(chatHeading);
+        messages=new LinearLayout(this);messages.setOrientation(1);
+        messages.setPadding(0,0,0,dp(12));pageContent.addView(messages,new LinearLayout.LayoutParams(-1,-2));
+
+        LinearLayout advanced=new LinearLayout(this);advanced.setGravity(Gravity.CENTER_VERTICAL);
+        modelButton=new Button(this);modelButton.setText("YEREL MODEL");
+        modelButton.setTextSize(9);modelButton.setAllCaps(false);modelButton.setTextColor(CYAN);
+        modelButton.setBackground(shape(PANEL,Color.rgb(75,54,111)));
+        advanced.addView(modelButton,new LinearLayout.LayoutParams(0,dp(36),1));
+        selfImproveButton=new Button(this);selfImproveButton.setText("KENDİNİ GELİŞTİR");
+        selfImproveButton.setTextSize(9);selfImproveButton.setAllCaps(false);selfImproveButton.setTextColor(Color.rgb(220,185,255));
         selfImproveButton.setBackground(shape(PANEL,Color.rgb(105,65,150)));
+        LinearLayout.LayoutParams improveP=new LinearLayout.LayoutParams(0,dp(36),1);
+        improveP.leftMargin=dp(7);advanced.addView(selfImproveButton,improveP);
+        LinearLayout.LayoutParams advancedP=new LinearLayout.LayoutParams(-1,-2);
+        advancedP.topMargin=dp(6);pageContent.addView(advanced,advancedP);
+        modelStatus=text("Qwen2.5-1.5B • Türkçe yerel model",9,MUTED,false);
+        pageContent.addView(modelStatus);
         updateSelfImproveButton();
-        LinearLayout.LayoutParams improveParams=new LinearLayout.LayoutParams(-1,dp(44));
-        improveParams.topMargin=dp(7);
-        pageContent.addView(selfImproveButton,improveParams);
         selfImproveButton.setOnClickListener(v->toggleSelfImproveMode());
-        LinearLayout shortcuts=new LinearLayout(this);shortcuts.setGravity(Gravity.CENTER_VERTICAL);shortcuts.setPadding(0,dp(5),0,dp(8));
-        String[] prompts={"Piyasayı tara","BTC analiz et","Ne yapabilirsin?"};
-        for(String prompt:prompts){Button chip=new Button(this);chip.setText(prompt);chip.setTextSize(9);chip.setAllCaps(false);chip.setTextColor(Color.rgb(218,190,255));chip.setPadding(dp(5),0,dp(5),0);chip.setBackground(shape(Color.rgb(27,20,45),Color.rgb(91,62,130)));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(38),1);cp.setMargins(0,0,dp(5),0);shortcuts.addView(chip,cp);chip.setOnClickListener(v->{input.setText(prompt.equals("Ne yapabilirsin?")?"Yardım":prompt);submit();});}
-        pageContent.addView(shortcuts);
         modelButton.setOnClickListener(v->{if(modelManager.getStatus().downloaded){loadLocalModel();return;}try{long id=modelManager.startDownload();if(id>0)Toast.makeText(this,"Model indirme kuyruğa alındı.",Toast.LENGTH_LONG).show();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});
-        scroll=pageScroll; TextView chatHeading=text("SOHBET  /  MESAJLAR",11,CYAN,true);chatHeading.setPadding(dp(4),dp(14),dp(4),dp(8));pageContent.addView(chatHeading);messages=new LinearLayout(this);messages.setOrientation(1);messages.setPadding(0,0,0,dp(12));pageContent.addView(messages,new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout composer=new LinearLayout(this); composer.setGravity(Gravity.CENTER_VERTICAL); composer.setPadding(0,dp(8),0,0);
-        input=new EditText(this); input.setSingleLine(true); input.setTextColor(WHITE); input.setHintTextColor(MUTED); input.setHint("Mesajını yaz…"); input.setTextSize(14); input.setPadding(dp(12),dp(10),dp(12),dp(10)); input.setBackground(shape(PANEL,Color.rgb(40,58,78))); input.setImeOptions(EditorInfo.IME_ACTION_SEND); input.setInputType(InputType.TYPE_CLASS_TEXT);
-        composer.addView(input,new LinearLayout.LayoutParams(0,dp(50),1));
-        wakeToggle=new Button(this);wakeToggle.setText(wakeEnabled?"IRIS'İ DİNLE: AÇIK":"IRIS'İ DİNLE: KAPALI");wakeToggle.setTextSize(9);wakeToggle.setAllCaps(false);wakeToggle.setTextColor(Color.rgb(205,160,255));wakeToggle.setBackground(shape(PANEL,Color.rgb(105,65,150)));composer.addView(wakeToggle,new LinearLayout.LayoutParams(dp(112),dp(50)));
-        voice=new Button(this);voice.setText("🎙 SES");voice.setTextSize(11);voice.setTextColor(RED);voice.setAllCaps(false);voice.setBackground(shape(PANEL,0));composer.addView(voice,new LinearLayout.LayoutParams(dp(62),dp(50)));
-        send=new Button(this); send.setText("GÖNDER"); send.setTextColor(CYAN); send.setAllCaps(false); send.setBackground(shape(PANEL,0)); composer.addView(send); root.addView(composer);
-        send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput());wakeToggle.setOnClickListener(v->toggleWakeMode()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
-        addMessage("IRIS","Ben IRIS. Ücretsiz yerel Qwen modelim cihazında çalışır. Piyasa verileri Binance Spot'tan, emirler ise yalnızca demo ortamından gelir.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”, “demo portföy”.",false);
+
+        scroll=pageScroll;
+        LinearLayout composer=new LinearLayout(this);composer.setGravity(Gravity.CENTER_VERTICAL);
+        composer.setPadding(0,dp(8),0,0);
+        input=new EditText(this);input.setSingleLine(true);input.setTextColor(WHITE);
+        input.setHintTextColor(MUTED);input.setHint("Mesajını yaz…");input.setTextSize(14);
+        input.setPadding(dp(14),dp(10),dp(14),dp(10));
+        input.setBackground(shape(Color.rgb(20,13,35),Color.rgb(117,56,180)));
+        input.setImeOptions(EditorInfo.IME_ACTION_SEND);input.setInputType(InputType.TYPE_CLASS_TEXT);
+        composer.addView(input,new LinearLayout.LayoutParams(0,dp(52),1));
+        send=new Button(this);send.setText("➤");send.setTextSize(20);send.setTextColor(WHITE);
+        send.setAllCaps(false);send.setBackground(shape(Color.rgb(116,35,211),Color.rgb(190,105,255)));
+        LinearLayout.LayoutParams sendP=new LinearLayout.LayoutParams(dp(54),dp(52));
+        sendP.leftMargin=dp(7);composer.addView(send,sendP);root.addView(composer);
+        wakeToggle=new Button(this);wakeToggle.setText(wakeEnabled?"IRIS DİNLE: AÇIK":"IRIS DİNLE: KAPALI");
+        wakeToggle.setTextSize(8);wakeToggle.setAllCaps(false);wakeToggle.setTextColor(MUTED);
+        wakeToggle.setBackgroundColor(Color.TRANSPARENT);
+        root.addView(wakeToggle,new LinearLayout.LayoutParams(-1,dp(24)));
+        send.setOnClickListener(v->submit());input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
+        wakeToggle.setOnClickListener(v->toggleWakeMode());
+        voice=wakeToggle;
+        addMessage("IRIS","Merhaba! Ben IRIS. Sana piyasa analizi, strateji önerileri, teknik eğitim ve günlük konularda yardımcı olabilirim. İstersen mikrofon düğmesine dokunarak sesli konuşmayı başlatabilirsin.",false);
     }
 
     private LinearLayout dashboardCard(){
