@@ -24,6 +24,14 @@ Android tabanlı Binance Spot piyasa izleme ve teknik analiz terminali.
 - Çift tepe/dip tespiti kural tabanlıdır ve kesin formasyon/gelecek fiyat garantisi değildir.
 - Teknik puanlar yatırım tavsiyesi, başarı yüzdesi veya getiri garantisi değildir. Kripto varlıklar yüksek risklidir.
 
+## IRIS-AI hesap güvenliği
+- IRIS-AI hesabı kullanıcı adı ve parola ile açılır; yeni hesap kaydı sunucu kayıt anahtarı ister.
+- Parola uygulamada saklanmaz. Sunucudan alınan kısa ömürlü erişim token'ı Android Keystore ile şifrelenir.
+- Sohbet istekleri kullanıcıya ait Bearer token ile doğrulanır; eski ortak sunucu anahtarı Android istemcisinde hesap kimliği yerine kullanılmaz.
+- Erişim token'ı 15 dakika geçerlidir. Süresi dolduğunda kullanıcı yeniden giriş yapmalıdır; otomatik yenileme/şifre sıfırlama henüz sunucu tarafında bulunmaz.
+- Güvenli hesap sürümüne geçiş, IRIS-AI sunucusunun kimlik doğrulama kodu ile birlikte yapılmalıdır. Sunucu güncellenmeden bu Android dalını dağıtma.
+- Oturum kapatma token'ı cihazdan siler; sunucu tarafı oturum iptali henüz desteklenmez.
+
 ## Derleme ve test
 `gradle testDebugUnitTest`
 `gradle assembleDebug`
