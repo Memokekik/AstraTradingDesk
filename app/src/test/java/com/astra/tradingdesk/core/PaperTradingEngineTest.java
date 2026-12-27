@@ -6,6 +6,7 @@ import static org.junit.Assert.*;
 public class PaperTradingEngineTest {
     @Test public void targetClosesPositionAndIncludesFees() {
         PaperTradingEngine e=new PaperTradingEngine();
+        e.resetWallet(10000);
         PaperTradingEngine.Position p=e.openLong("BTCUSDT",0.01,100000,98000,103000,0.1);
         assertTrue(e.updatePrice("BTCUSDT",103000).contains(p));
         assertTrue(p.isClosed());
@@ -14,6 +15,7 @@ public class PaperTradingEngineTest {
     }
     @Test public void stopClosesPosition() {
         PaperTradingEngine e=new PaperTradingEngine();
+        e.resetWallet(10000);
         PaperTradingEngine.Position p=e.openLong("ETHUSDT",1,3000,2900,3200,0);
         e.updatePrice("ETHUSDT",2899);
         assertTrue(p.isClosed());
@@ -26,6 +28,7 @@ public class PaperTradingEngineTest {
     }
     @Test public void restoreIgnoresCorruptRecordsAndKeepsValidOnes() {
         PaperTradingEngine source=new PaperTradingEngine();
+        source.resetWallet(10000);
         source.openLong("BTCUSDT",0.01,100000,98000,103000,0.1);
         PaperTradingEngine.Position closed=source.openLong("ETHUSDT",1,3000,2900,3200,0.1);
         source.close(closed,3100);
@@ -38,6 +41,39 @@ public class PaperTradingEngineTest {
         assertEquals(2,restored.getPositions().size());
         assertEquals(source.getRealizedTotal(),restored.getRealizedTotal(),0.000001);
     }
+    @Test public void walletReservesEntryCashAndCreditsNetExitProceeds() {
+        PaperTradingEngine e=new PaperTradingEngine();
+        PaperTradingEngine.Position p=e.openLong("ETHUSDT",1,300,270,360,0.1);
+        assertEquals(699.7,e.getAvailableBalance(),0.000001);
+        assertEquals(1000.0,e.getEquity(),0.000001);
+        e.close(p,330);
+        assertEquals(1029.37,e.getAvailableBalance(),0.000001);
+        assertEquals(e.getAvailableBalance(),e.getEquity(),0.000001);
+        assertEquals(29.37,e.getRealizedTotal(),0.000001);
+    }
+
+    @Test(expected=IllegalArgumentException.class)
+    public void walletRejectsPositionThatExceedsAvailableCash() {
+        new PaperTradingEngine().openLong("BTCUSDT",1,2000,1900,2200,0.1);
+    }
+
+    @Test public void walletAndPositionsSurviveRestore() {
+        PaperTradingEngine source=new PaperTradingEngine();
+        source.openLong("ETHUSDT",1,300,270,360,0.1);
+        PaperTradingEngine restored=new PaperTradingEngine();
+        restored.restoreState(source.exportState());
+        assertEquals(source.getAvailableBalance(),restored.getAvailableBalance(),0.000001);
+        assertEquals(source.getEquity(),restored.getEquity(),0.000001);
+        assertEquals(1,restored.getPositions().size());
+    }
+
+    @Test public void walletCannotResetWithOpenPositions() {
+        PaperTradingEngine e=new PaperTradingEngine();
+        e.openLong("ETHUSDT",0.1,300,270,360,0.1);
+        try { e.resetWallet(5000); fail("Expected open-position guard"); }
+        catch(IllegalStateException expected) { assertTrue(expected.getMessage().contains("açık")); }
+    }
+
     @Test public void restoreRejectsNonFiniteAndInvalidOpenPositionState() {
         PaperTradingEngine restored=new PaperTradingEngine();
         restored.restoreState("BTCUSDT|NaN|100|90|120|0.001|100|false|0|");
