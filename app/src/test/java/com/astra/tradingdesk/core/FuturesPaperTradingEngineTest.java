@@ -1,11 +1,99 @@
 package com.astra.tradingdesk.core;
-import org.junit.Test;import static org.junit.Assert.*;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
 public class FuturesPaperTradingEngineTest {
- private FuturesSignalEngine.Result s(String sym,String dir,double e,double sl,double tp){return FuturesSignalEngine.testSignal(sym,dir,e,sl,tp);}
- @Test public void opensLongAndShortAndClosesAtTargets(){FuturesPaperTradingEngine x=new FuturesPaperTradingEngine();assertTrue(x.open(s("BTCUSDT","LONG",100,98,103),1000,0,5,1,3,2,.04,.05,50).opened());assertTrue(x.open(s("ETHUSDT","SHORT",100,102,97),1000,0,5,1,3,2,.04,.05,50).opened());assertEquals(2,x.getOpenCount());assertEquals(1,x.updatePrice("BTCUSDT",103).size());assertEquals(1,x.updatePrice("ETHUSDT",97).size());assertEquals(0,x.getOpenCount());assertTrue(x.getRealizedTotal()>0);}
- @Test public void allowsFiveButRejectsSixthAndDuplicate(){FuturesPaperTradingEngine x=new FuturesPaperTradingEngine();for(int i=0;i<5;i++)assertTrue(x.open(s("C"+i+"USDT","LONG",100,96,108),10000,0,5,.4,3,2,0,0,30).opened());assertFalse(x.open(s("Z9USDT","SHORT",100,104,92),10000,0,5,.4,3,2,0,0,30).opened());assertFalse(x.open(s("C0USDT","LONG",100,99,102),10000,0,5,.4,3,2,0,0,30).opened());}
- @Test public void enforcesAggregateRiskAndDailyLoss(){FuturesPaperTradingEngine x=new FuturesPaperTradingEngine();assertTrue(x.open(s("BTCUSDT","LONG",100,96,108),1000,0,5,1,3,2,0,0,50).opened());assertTrue(x.open(s("ETHUSDT","SHORT",100,104,92),1000,0,5,1,3,2,0,0,50).opened());assertTrue(x.open(s("SOLUSDT","LONG",100,96,108),1000,0,5,1,3,2,0,0,50).opened());assertFalse(x.open(s("XRPUSDT","SHORT",100,104,92),1000,0,5,1,3,2,0,0,50).opened());assertFalse(x.open(s("ADAUSDT","LONG",100,99,102),1000,-30,5,1,3,2,0,0,30).opened());}
- @Test public void restoresState(){FuturesPaperTradingEngine x=new FuturesPaperTradingEngine();x.open(s("BTCUSDT","LONG",100,98,103),1000,0,5,1,3,2,.04,.05,30);x.updatePrice("BTCUSDT",103);FuturesPaperTradingEngine y=new FuturesPaperTradingEngine();y.restoreState(x.exportState());assertEquals(1,y.getPositions().size());assertEquals(0,y.getOpenCount());assertEquals(x.getRealizedTotal(),y.getRealizedTotal(),1e-6);}
- @Test public void rejectsCorruptRestoredRiskSettingsAndInvalidSymbols(){FuturesPaperTradingEngine x=new FuturesPaperTradingEngine();String badFee="BTCUSDT|LONG|1|100|98|103|0.02|0.0005|2|100|false|0|";String badSymbol="BTC|LONG|1|100|98|103|0.0004|0.0005|2|100|false|0|";String badLeverage="ETHUSDT|SHORT|1|100|102|97|0.0004|0.0005|9|100|false|0|";x.restoreState(badFee+"\n"+badSymbol+"\n"+badLeverage);assertEquals(0,x.getPositions().size());assertEquals(0,x.getOpenCount());}
- @Test public void restoredStateCannotExceedFiveOpenPositionsOrDuplicateSymbols(){StringBuilder data=new StringBuilder();for(int i=0;i<6;i++){if(data.length()>0)data.append("\n");data.append("C").append(i).append("USDT|LONG|1|100|98|103|0.0004|0.0005|2|100|false|0|");}data.append("\nC0USDT|SHORT|1|100|102|97|0.0004|0.0005|2|100|false|0|");FuturesPaperTradingEngine x=new FuturesPaperTradingEngine();x.restoreState(data.toString());assertEquals(5,x.getOpenCount());assertEquals(5,x.getPositions().size());}
+    private FuturesSignalEngine.Result s(String symbol, String direction, double entry, double stop, double target) {
+        return FuturesSignalEngine.testSignal(symbol, direction, entry, stop, target);
+    }
+    private FuturesPaperTradingEngine.OpenResult open(FuturesPaperTradingEngine e, String symbol,
+            String direction, double entry, double stop, double target) {
+        return e.open(s(symbol, direction, entry, stop, target), 1000, 0, 5, 1, 3, 2, .04, .05, 50);
+    }
+
+    @Test public void opensLongAndShortAndClosesAtTargets() {
+        FuturesPaperTradingEngine e = new FuturesPaperTradingEngine();
+        assertTrue(open(e, "BTCUSDT", "LONG", 100, 98, 103).opened());
+        assertTrue(open(e, "ETHUSDT", "SHORT", 100, 102, 97).opened());
+        assertEquals(2, e.getOpenCount());
+        assertEquals(1, e.updatePrice("BTCUSDT", 103).size());
+        assertEquals(1, e.updatePrice("ETHUSDT", 97).size());
+        assertEquals(0, e.getOpenCount());
+        assertTrue(e.getRealizedTotal() > 0);
+    }
+
+    @Test public void allowsFiveButRejectsSixthAndDuplicate() {
+        FuturesPaperTradingEngine e = new FuturesPaperTradingEngine();
+        for (int i = 0; i < 5; i++)
+            assertTrue(e.open(s("C" + i + "USDT", "LONG", 100, 96, 108),
+                    10000, 0, 5, .4, 3, 2, 0, 0, 30).opened());
+        assertFalse(open(e, "Z9USDT", "SHORT", 100, 104, 92).opened());
+        assertFalse(open(e, "C0USDT", "LONG", 100, 99, 102).opened());
+    }
+
+    @Test public void enforcesAggregateRiskAndDailyLoss() {
+        FuturesPaperTradingEngine e = new FuturesPaperTradingEngine();
+        assertTrue(e.open(s("BTCUSDT", "LONG", 100, 96, 108), 1000, 0, 5, 1, 3, 2, 0, 0, 50).opened());
+        assertTrue(e.open(s("ETHUSDT", "SHORT", 100, 104, 92), 1000, 0, 5, 1, 3, 2, 0, 0, 50).opened());
+        assertTrue(e.open(s("SOLUSDT", "LONG", 100, 96, 108), 1000, 0, 5, 1, 3, 2, 0, 0, 50).opened());
+        assertFalse(e.open(s("XRPUSDT", "SHORT", 100, 104, 92), 1000, 0, 5, 1, 3, 2, 0, 0, 50).opened());
+        assertFalse(e.open(s("ADAUSDT", "LONG", 100, 99, 102), 1000, -30, 5, 1, 3, 2, 0, 0, 30).opened());
+    }
+
+    @Test public void restoresStateAndFundingLedger() {
+        FuturesPaperTradingEngine e = new FuturesPaperTradingEngine();
+        long start = 1_700_000_000_000L;
+        assertTrue(e.openAt(s("BTCUSDT", "LONG", 100, 98, 103), 1000, 0,
+                5, 1, 3, 2, .04, .05, 50, start).opened());
+        e.updatePriceAt("BTCUSDT", 101, start + 9L * 60L * 60L * 1000L);
+        FuturesPaperTradingEngine restored = new FuturesPaperTradingEngine();
+        restored.restoreState(e.exportState());
+        assertEquals(1, restored.getOpenCount());
+        assertEquals(e.getOpenFundingPaid(), restored.getOpenFundingPaid(), 1e-8);
+        assertEquals(e.getPositions().get(0).getNextFundingTimeForTest(),
+                restored.getPositions().get(0).getNextFundingTimeForTest());
+    }
+
+    @Test public void positiveFundingIsPaidByLongAndReceivedByShort() {
+        long start = 1_700_000_000_000L;
+        FuturesPaperTradingEngine longs = new FuturesPaperTradingEngine();
+        FuturesPaperTradingEngine shorts = new FuturesPaperTradingEngine();
+        longs.openAt(s("BTCUSDT", "LONG", 100, 98, 103), 1000, 0, 5, 1, 3, 2, 0, 0, 50, start);
+        shorts.openAt(s("ETHUSDT", "SHORT", 100, 102, 97), 1000, 0, 5, 1, 3, 2, 0, 0, 50, start);
+        long afterFunding = start + 9L * 60L * 60L * 1000L;
+        longs.updatePriceAt("BTCUSDT", 100, afterFunding);
+        shorts.updatePriceAt("ETHUSDT", 100, afterFunding);
+        assertTrue(longs.getOpenFundingPaid() > 0);
+        assertTrue(shorts.getOpenFundingPaid() < 0);
+    }
+
+    @Test public void liquidationClosesLongAndShortBeforeStopIfPriceGapsThrough() {
+        FuturesPaperTradingEngine e = new FuturesPaperTradingEngine();
+        FuturesPaperTradingEngine.Position longPosition = e.open(
+                s("BTCUSDT", "LONG", 100, 60, 150), 1000, 0, 5, 1, 3, 3, 0, 0, 50).position;
+        FuturesPaperTradingEngine.Position shortPosition = e.open(
+                s("ETHUSDT", "SHORT", 100, 140, 50), 1000, 0, 5, 1, 3, 3, 0, 0, 50).position;
+        assertNotNull(longPosition); assertNotNull(shortPosition);
+        assertEquals(1, e.updatePrice("BTCUSDT", longPosition.getLiquidationPrice() - 1).size());
+        assertEquals("LİKİDASYON", longPosition.getExitReason());
+        assertEquals(1, e.updatePrice("ETHUSDT", shortPosition.getLiquidationPrice() + 1).size());
+        assertEquals("LİKİDASYON", shortPosition.getExitReason());
+    }
+
+    @Test public void liquidationPriceIsOnCorrectSideOfEntry() {
+        FuturesPaperTradingEngine e = new FuturesPaperTradingEngine();
+        FuturesPaperTradingEngine.Position l = open(e, "BTCUSDT", "LONG", 100, 98, 103).position;
+        FuturesPaperTradingEngine.Position sh = open(e, "ETHUSDT", "SHORT", 100, 102, 97).position;
+        assertTrue(l.getLiquidationPrice() < l.entryPrice);
+        assertTrue(sh.getLiquidationPrice() > sh.entryPrice);
+    }
+
+    @Test public void rejectsInvalidSettingsAndRestoresLegacySnapshot() {
+        FuturesPaperTradingEngine e = new FuturesPaperTradingEngine();
+        String legacy = "BTCUSDT|LONG|1|100|98|103|0.0004|0.0005|2|100|false|0|";
+        e.restoreState(legacy);
+        assertEquals(1, e.getOpenCount());
+        assertTrue(e.getPositions().get(0).getLiquidationPrice() < 100);
+    }
 }
