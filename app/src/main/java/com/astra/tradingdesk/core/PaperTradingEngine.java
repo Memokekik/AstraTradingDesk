@@ -83,7 +83,7 @@ public final class PaperTradingEngine {
     public synchronized double getInitialBalance(){return initialBalance;}
     public synchronized double getAvailableBalance(){return availableBalance;}
     public synchronized double getUnrealizedTotal(){double total=0;for(Position p:positions)if(!p.closed)total+=p.getUnrealizedPnl();return total;}
-    public synchronized double getEquity(){double total=availableBalance;for(Position p:positions)if(!p.closed)total+=p.markPrice*p.quantity;return total;}
+    public synchronized double getEquity(){double total=availableBalance;for(Position p:positions)if(!p.closed)total+=p.markPrice*p.quantity*(1.0-p.feeRate);return total;}
     /** Reset the local demo wallet. Open positions must be closed first. */
     public synchronized void resetWallet(double balance){
         if(!positive(balance)||balance>1_000_000_000.0)throw new IllegalArgumentException("Demo bakiye 0 ile 1.000.000.000 USDT arasında olmalı.");
