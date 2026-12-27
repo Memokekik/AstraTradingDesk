@@ -339,7 +339,7 @@ public class AgentActivity extends Activity {
         TextView note=text("IRIS-AI sunucu adresi ve erişim anahtarı. Yalnızca HTTPS adresleri kabul edilir. Anahtar Android Keystore ile şifrelenir; APK içine gömülmez.",11,MUTED,false);panel.addView(note);
         EditText endpoint=new EditText(this);endpoint.setSingleLine(true);endpoint.setTextColor(WHITE);endpoint.setHintTextColor(MUTED);endpoint.setHint("https://iris-ai.example.com");endpoint.setTextSize(13);endpoint.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
         EditText token=secretInput("IRIS sunucu erişim anahtarı");
-        try{endpoint.setText(providerKeys.get("iris_server_url"));token.setText(providerKeys.get("iris_server_token"));}catch(Exception ignored){}
+        try{String savedEndpoint=providerKeys.get("iris_server_url");endpoint.setText(savedEndpoint.isEmpty()?"https://iris-ai-mh5j.onrender.com":savedEndpoint);token.setText(providerKeys.get("iris_server_token"));}catch(Exception ignored){endpoint.setText("https://iris-ai-mh5j.onrender.com");}
         panel.addView(endpoint);panel.addView(token);
         new AlertDialog.Builder(this).setTitle("IRIS-AI • SUNUCU BAĞLANTISI").setView(panel)
           .setNeutralButton("BAĞLANTIYI TEST ET",(d,w)->{
