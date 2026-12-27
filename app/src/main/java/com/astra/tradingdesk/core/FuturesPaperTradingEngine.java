@@ -35,6 +35,7 @@ public final class FuturesPaperTradingEngine {
         /** Initial isolated margin estimate; not a Binance account margin value. */
         public double getMargin() { return quantity * entryPrice / leverage; }
         public double getFundingPaid() { return fundingPaid; }
+        long getNextFundingTimeForTest() { return nextFundingTime; }
         public double getLiquidationPrice() {
             double buffer = 1.0 / leverage - MAINTENANCE_MARGIN_RATE;
             return "LONG".equals(direction) ? entryPrice * (1.0 - buffer)
