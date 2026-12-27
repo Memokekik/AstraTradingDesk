@@ -483,10 +483,11 @@ public class AgentActivity extends Activity {
         login.setOnClickListener(v->authenticateIrisAccount(endpoint.getText().toString(),username.getText().toString(),password.getText().toString(),null,false,status,login,register));
         register.setOnClickListener(v->authenticateIrisAccount(endpoint.getText().toString(),username.getText().toString(),password.getText().toString(),registrationKey.getText().toString(),true,status,login,register));
         test.setOnClickListener(v->{
+            String testUrl=endpoint.getText().toString().trim();
             login.setEnabled(false);register.setEnabled(false);status.setText("Sunucu ve hesap oturumu doğrulanıyor…");
             worker.execute(()->{
                 String result;
-                try{new IrisCloudClient(endpoint.getText().toString(),providerKeys.get("iris_account_access_token")).checkHealth();result="Bağlantı ve hesap doğrulaması başarılı.";}
+                try{new IrisCloudClient(testUrl,providerKeys.get("iris_account_access_token")).checkHealth();result="Bağlantı ve hesap doğrulaması başarılı.";}
                 catch(Exception e){result="Test başarısız: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
                 final String message=result;main.post(()->{login.setEnabled(true);register.setEnabled(true);status.setText(message);status.setTextColor(message.startsWith("Bağlantı ve hesap")?GREEN:RED);addMessage("IRIS / HESAP",message,false);});
             });
