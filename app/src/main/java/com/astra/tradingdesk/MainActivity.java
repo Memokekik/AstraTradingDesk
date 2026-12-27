@@ -584,9 +584,12 @@ public class MainActivity extends Activity {
             open.setOnClickListener(v->openTopFuturesDemo());content.addView(open);
         }
         heading("ÇOKLU FUTURES DEMO PORTFÖYÜ");
+        line(content,"Demo özkaynak",fmt.format(futuresEquity())+" USDT",WHITE);
+        line(content,"Günlük demo P/L",fmt.format(futuresDailyPnl())+" USDT",futuresDailyPnl()>=0?GREEN:RED);
         line(content,"Açık pozisyon",futuresPaper.getOpenCount()+"/5",CYAN);
         line(content,"Açık stop riski",fmt.format(futuresPaper.getOpenRisk())+" USDT",MUTED);
         line(content,"Kullanılan demo teminat",fmt.format(futuresPaper.getUsedMargin())+" USDT",MUTED);
+        line(content,"Net fonlama (simülasyon)",fmt.format(futuresPaper.getOpenFundingPaid())+" USDT",MUTED);
         Button refresh=button("AÇIK FUTURES POZİSYONLARINI GÜNCELLE");
         refresh.setOnClickListener(v->refreshFuturesDemoPrices());content.addView(refresh);
         for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions()){
@@ -595,6 +598,8 @@ public class MainActivity extends Activity {
             line(pc,"Giriş / son fiyat",fmt.format(p.entryPrice)+" / "+fmt.format(p.getMarkPrice()),WHITE);
             line(pc,"Miktar / kaldıraç",fmt.format(p.quantity)+" • "+fmt.format(p.leverage)+"x",MUTED);
             line(pc,"Stop / hedef",fmt.format(p.stopPrice)+" / "+fmt.format(p.targetPrice),WHITE);
+            line(pc,"Tahmini likidasyon",fmt.format(p.getLiquidationPrice())+" USDT",RED);
+            line(pc,"Fonlama (simülasyon)",fmt.format(p.getFundingPaid())+" USDT",MUTED);
             if(p.isClosed())line(pc,p.getExitReason()+" net P/L",fmt.format(p.getRealizedPnl())+" USDT",p.getRealizedPnl()>=0?GREEN:RED);
             else{
                 line(pc,"Tahmini net P/L",fmt.format(p.getUnrealizedPnl())+" USDT",p.getUnrealizedPnl()>=0?GREEN:RED);
@@ -604,7 +609,7 @@ public class MainActivity extends Activity {
             }
             content.addView(pc);
         }
-        content.addView(txt("Demo simülasyonudur. Fonlama ödemeleri henüz modellenmiyor; gerçek emir gönderilmez ve kaldıraç kâr garantisi değildir.",10,MUTED,false));
+        content.addView(txt("DEMO ONLY • Basitleştirilmiş %0,5 bakım teminatı ve 8 saatte bir örnek %0,01 fonlama oranı kullanılır; gerçek Binance fonlama/likidasyon hesabı değildir. Gerçek emir gönderilmez.",10,MUTED,false));
         handler.removeCallbacks(futuresPriceLoop);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);
     }
 
