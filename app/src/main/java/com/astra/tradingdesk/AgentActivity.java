@@ -32,6 +32,15 @@ import java.net.URL;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
 
 /** Free on-device IRIS agent: intent router + bounded Binance/analysis tools. */
 public class AgentActivity extends Activity {
@@ -47,6 +56,11 @@ public class AgentActivity extends Activity {
     private TextToSpeech tts;
     private static final int VOICE_REQUEST=7401;
     private static final int AUDIO_PERMISSION=7402;
+    private static final String IRIS_API="https://iris-ai-mh5j.onrender.com/v1/chat";
+    private static final String KEY_ALIAS="IRISCloudTokenKey";
+    private SharedPreferences cloudPrefs;
+    private String conversationId;
+    private String ownerId;
     private boolean working=false;
     private AstraModelManager modelManager;
     private AstraInferenceBridge inferenceBridge;
@@ -64,8 +78,15 @@ public class AgentActivity extends Activity {
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=text("IRIS AI",23,CYAN,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView back=text("‹ GERİ",11,CYAN,true);back.setPadding(dp(10),dp(8),dp(2),dp(8));back.setOnClickListener(v->finish());header.addView(back);
-        TextView mode=text("ÜCRETSİZ / CİHAZ İÇİ",9,GREEN,true); header.addView(mode); root.addView(header);
+        TextView mode=text("GEMINI • IRIS CLOUD",9,GREEN,true); header.addView(mode);
+        TextView cloudConfig=text("⚙",18,CYAN,true);cloudConfig.setPadding(dp(10),0,0,0);cloudConfig.setOnClickListener(v->promptForCloudToken());header.addView(cloudConfig);
+        root.addView(header);
         TextView sub=text("Piyasa ajanı • Binance Spot • 1 saatlik kapanmış mumlar",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
+        cloudPrefs=getSharedPreferences("iris_cloud",MODE_PRIVATE);
+        conversationId=cloudPrefs.getString("conversation_id",UUID.randomUUID().toString());
+        ownerId=cloudPrefs.getString("owner_id",null);
+        if(ownerId==null){ownerId=UUID.randomUUID().toString();cloudPrefs.edit().putString("owner_id",ownerId).apply();}
+        cloudPrefs.edit().putString("conversation_id",conversationId).apply();
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
         modelManager=new AstraModelManager(this);
         inferenceBridge=new AstraInferenceBridge(this);
@@ -84,7 +105,7 @@ public class AgentActivity extends Activity {
         voice=new Button(this);voice.setText("🎙");voice.setTextSize(18);voice.setTextColor(RED);voice.setAllCaps(false);voice.setBackground(shape(PANEL,0));composer.addView(voice,new LinearLayout.LayoutParams(dp(48),dp(50)));
         send=new Button(this); send.setText("GÖNDER"); send.setTextColor(CYAN); send.setAllCaps(false); send.setBackground(shape(PANEL,0)); composer.addView(send); root.addView(composer);
         send.setOnClickListener(v->submit());voice.setOnClickListener(v->startVoiceInput()); input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
-        addMessage("IRIS","Ben IRIS. Ücretli API kullanmıyorum. İsteklerini cihazda yorumlar, Binance'in ücretsiz Spot verileri ve uygulamadaki teknik analiz motoruyla görevleri yürütürüm.\n\nÖrnek: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”.",false);
+        addMessage("IRIS","Ben IRIS. Bulut zekâm IRIS-AI sunucusuna bağlı; sohbetlerde Gemini yanıtı, piyasa görevlerinde cihazdaki analiz motoru ve Binance Spot verileri kullanılır.\n\nÖrnek: “Bana yardımcı ol”, “1 saatlik piyasayı tara”, “BTC analiz et”. API bağlantısını ⚙ üzerinden yönetebilirsin.",false);
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));if(stroke>0)d.setStroke(dp(1),stroke);return d;}
@@ -102,13 +123,91 @@ public class AgentActivity extends Activity {
         switch(request.intent){
             case HELP:
                 if(isHelpRequest(q)) addMessage("IRIS","Komutlar: “1 saatlik piyasayı tara”, “BTC analiz et”, “Piyasa durumu”. Model indirildikten sonra genel sorularını da yerel Türkçe yapay zekâ yanıtlar. Gerçek emir gönderilmez.",false);
-                else if(modelReady) runTool("Yerel Türkçe model yanıt hazırlıyor…",()->"Ek piyasa verisi istenmedi.",q);
-                else addMessage("IRIS","Genel sohbet için önce ücretsiz Türkçe modeli indirip yüklemelisin. Şimdilik “1 saatlik piyasayı tara”, “BTC analiz et” ve “Piyasa durumu” komutları kullanılabilir.",false);
+                else runCloudChat(q);
                 break;
             case MARKET_STATUS: runTool("Piyasa özeti hazırlanıyor…",()->marketStatus(),q);break;
             case SCAN_1H: speak("Coinler taranıyor. Binance Spot piyasasında uygun sonuçları inceliyorum.");runTool("Coinler taranıyor… Binance Spot verileri alınıyor; teknik analiz, Price Action, SMC ve formasyonlar değerlendiriliyor.",()->scanMarket(""),q);break;
             case ANALYZE_SYMBOL: runTool(request.symbol+" için kapanmış 1 saatlik mumlar analiz ediliyor…",()->scanMarket(request.symbol),q);break;
         }
+    }
+
+    private SecretKey cloudSecretKey() throws Exception {
+        java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+        java.security.Key key=ks.getKey(KEY_ALIAS,null);
+        if(key instanceof SecretKey)return (SecretKey)key;
+        KeyGenerator generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(KEY_ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true).build());
+        return generator.generateKey();
+    }
+    private void storeCloudToken(String token) throws Exception {
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,cloudSecretKey());
+        byte[] encrypted=cipher.doFinal(token.getBytes("UTF-8"));
+        String packed=Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+"."+Base64.encodeToString(encrypted,Base64.NO_WRAP);
+        cloudPrefs.edit().putString("encrypted_token",packed).apply();
+    }
+    private String readCloudToken() throws Exception {
+        String packed=cloudPrefs.getString("encrypted_token",null);if(packed==null)return null;
+        String[] parts=packed.split("\\.",2);if(parts.length!=2)return null;
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE,cloudSecretKey(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
+        return new String(cipher.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),"UTF-8");
+    }
+    private void promptForCloudToken(){
+        EditText field=new EditText(this);field.setSingleLine(true);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        field.setHint("Render IRIS_API_TOKEN");field.setTextColor(WHITE);field.setHintTextColor(MUTED);
+        new AlertDialog.Builder(this).setTitle("IRIS-AI güvenli bağlantı")
+                .setMessage("Render ortamındaki IRIS_API_TOKEN değerini buraya bir kez yapıştır. Token cihazda Android Keystore ile şifrelenerek saklanır; GitHub'a veya uygulama kaynak koduna yazılmaz.")
+                .setView(field).setNegativeButton("İptal",null).setPositiveButton("Kaydet",(d,w)->{
+                    String token=field.getText().toString().trim();
+                    if(token.isEmpty()){Toast.makeText(this,"Token boş olamaz.",Toast.LENGTH_LONG).show();return;}
+                    try{storeCloudToken(token);Toast.makeText(this,"IRIS-AI bağlantı anahtarı güvenli kaydedildi.",Toast.LENGTH_LONG).show();}
+                    catch(Exception e){Toast.makeText(this,"Güvenli kayıt başarısız: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+                }).show();
+    }
+    private void runCloudChat(String question){
+        String token;
+        try{token=readCloudToken();}catch(Exception e){token=null;}
+        if(token==null||token.trim().isEmpty()){
+            promptForCloudToken();
+            addMessage("IRIS","IRIS-AI bağlantısını etkinleştirmek için ⚙ düğmesinden Render IRIS_API_TOKEN değerini bir kez kaydet. Token'ı sohbet ekranına veya GitHub'a yazma.",false);
+            return;
+        }
+        working=true;send.setEnabled(false);addMessage("IRIS / BULUT","IRIS-AI'ye bağlanıyor…",false);
+        final String bearer=token;
+        worker.execute(()->{
+            HttpURLConnection connection=null;String answer=null;String error=null;String provider="IRIS-AI";
+            try{
+                connection=(HttpURLConnection)new URL(IRIS_API).openConnection();
+                connection.setRequestMethod("POST");connection.setConnectTimeout(12000);connection.setReadTimeout(25000);
+                connection.setDoOutput(true);connection.setRequestProperty("Authorization","Bearer "+bearer);
+                connection.setRequestProperty("Content-Type","application/json; charset=UTF-8");
+                connection.setRequestProperty("Accept","application/json");
+                JSONObject payload=new JSONObject();payload.put("message",question);
+                payload.put("conversation_id",conversationId);payload.put("owner_id",ownerId);
+                byte[] body=payload.toString().getBytes("UTF-8");
+                connection.getOutputStream().write(body);connection.getOutputStream().close();
+                int code=connection.getResponseCode();
+                InputStream stream=(code>=200&&code<300)?connection.getInputStream():connection.getErrorStream();
+                StringBuilder response=new StringBuilder();
+                if(stream!=null){BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));String line;while((line=reader.readLine())!=null)response.append(line);reader.close();}
+                if(code>=200&&code<300){
+                    JSONObject json=new JSONObject(response.toString());answer=json.optString("reply","");provider=json.optString("provider","IRIS-AI");
+                    String returnedId=json.optString("conversation_id",conversationId);
+                    if(!returnedId.isEmpty()){conversationId=returnedId;cloudPrefs.edit().putString("conversation_id",conversationId).apply();}
+                    if(answer.trim().isEmpty())throw new Exception("Sunucu boş yanıt döndürdü.");
+                }else if(code==401||code==403)throw new Exception("Kimlik doğrulama başarısız (HTTP "+code+"). ⚙ bölümünden Render token'ını yeniden kaydet.");
+                else throw new Exception("IRIS-AI HTTP "+code+": "+response.toString());
+            }catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
+            finally{if(connection!=null)connection.disconnect();}
+            final String result=answer,problem=error,usedProvider=provider;
+            main.post(()->{
+                working=false;send.setEnabled(true);
+                if(problem==null){addMessage("IRIS • "+usedProvider,result,false);speak(result);}
+                else addMessage("IRIS","IRIS-AI bağlantısı kurulamadı: "+problem,false);
+            });
+        });
     }
     private interface Job { String run() throws Exception; }
     private void speak(String message){if(tts!=null){String safe=message==null?"":message;if(safe.length()>900)safe=safe.substring(0,900);tts.speak(safe,TextToSpeech.QUEUE_FLUSH,null,"iris_voice");}}
