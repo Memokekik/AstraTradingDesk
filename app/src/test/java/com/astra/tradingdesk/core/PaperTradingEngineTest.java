@@ -60,7 +60,7 @@ public class PaperTradingEngineTest {
 
     @Test(expected=IllegalArgumentException.class)
     public void walletRejectsPositionThatExceedsAvailableCash() {
-        new PaperTradingEngine().openLong("BTCUSDT",1,2000,1900,2200,0.1);
+        new PaperTradingEngine().openLong("BTCUSDT",0.5,3000,2990,3200,0.1);
     }
 
     @Test public void walletAndPositionsSurviveRestore() {
