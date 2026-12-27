@@ -3,7 +3,7 @@ on:
   push:
     branches: [ "iris/step-01-futures-state-validation", "feature/iris-step2", "feature/iris-step3-voice-ai", "feature/iris-step3-app-actions", "feature/iris-step3-fixes", "feature/iris-ai-integration-modern-ui" ]
   pull_request:
-    branches: [ "build/iris-compose-apk", "feature/iris-step3-voice-ai", "feature/iris-step3-app-actions" ]
+    branches: [ "baseline/iris-approved-20261226", "build/iris-compose-apk", "feature/iris-step3-voice-ai", "feature/iris-step3-app-actions" ]
   workflow_dispatch:
 permissions:
   contents: read
