@@ -31,6 +31,8 @@ public final class PaperTradingEngine {
     private double availableBalance=1000.0;
     private double realizedTotal;
     private long nextCloseSequence=1;
+    private static final int MAX_OPEN_POSITIONS=5;
+    private static final double MAX_RISK_PER_POSITION_PERCENT=2.0;
 
     public synchronized Position openLong(String symbol,double quantity,double entry,double stop,
                                            double target,double feePercent) {
@@ -38,10 +40,17 @@ public final class PaperTradingEngine {
                 ||!positive(stop)||!positive(target)||stop>=entry||target<=entry
                 ||!Double.isFinite(feePercent)||feePercent<0||feePercent>2)
             throw new IllegalArgumentException("Demo pozisyon parametreleri geçersiz.");
+        int openCount=0;
+        for(Position existing:positions)if(!existing.closed)openCount++;
+        if(openCount>=MAX_OPEN_POSITIONS)
+            throw new IllegalArgumentException("En fazla "+MAX_OPEN_POSITIONS+" açık demo Spot pozisyonu tutulabilir.");
         double feeRate=feePercent/100.0;
         double required=quantity*entry*(1.0+feeRate);
         if(!Double.isFinite(required)||required>availableBalance+1e-8)
             throw new IllegalArgumentException("Demo bakiyesi yetersiz. Kullanılabilir bakiye: "+availableBalance+" USDT.");
+        double plannedRisk=(entry-stop)*quantity+fees(entry,stop,quantity,feeRate);
+        if(!Double.isFinite(plannedRisk)||plannedRisk>initialBalance*MAX_RISK_PER_POSITION_PERCENT/100.0+1e-8)
+            throw new IllegalArgumentException("İşlem riski başlangıç sanal bakiyesinin %2 sınırını aşıyor.");
         Position p=new Position(symbol.trim().toUpperCase(),quantity,entry,stop,target,feeRate);
         availableBalance-=required;
         positions.add(p);return p;
