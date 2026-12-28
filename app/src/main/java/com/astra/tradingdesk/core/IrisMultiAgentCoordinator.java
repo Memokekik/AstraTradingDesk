@@ -10,6 +10,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
 
 /** Local-first multi-agent fan-out. Agents only advise; they cannot submit orders. */
 public final class IrisMultiAgentCoordinator {
@@ -123,13 +124,20 @@ public final class IrisMultiAgentCoordinator {
         String s=e.getMessage(); if(s==null || s.trim().isEmpty()) s=e.getClass().getSimpleName();
         return s.length()>350?s.substring(0,350):s;
     }
+    /** Count only a standalone, explicit KARAR line; quoted examples and narrative mentions are not votes. */
+    private static boolean hasExplicitVote(String text, String vote) {
+        if (text == null) return false;
+        String expression = "(?im)^\\s*KARAR\\s*[:：-]\\s*" + vote + "\\s*$";
+        return Pattern.compile(expression).matcher(text).find();
+    }
+
     private static String buildConsensus(List<AgentReply> replies) {
         int al=0,sat=0,bekle=0,ok=0;
         for(AgentReply r:replies) if(r.success) {
             ok++; String s=r.text.toUpperCase(Locale.ROOT);
-            if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*AL\\b.*")) al++;
-            else if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*SAT\\b.*")) sat++;
-            else if(s.matches("(?s).*\\bKARAR\\s*[:：-]\\s*BEKLE\\b.*")) bekle++;
+            if(hasExplicitVote(s,"AL")) al++;
+            else if(hasExplicitVote(s,"SAT")) sat++;
+            else if(hasExplicitVote(s,"BEKLE")) bekle++;
         }
         if(ok==0) return "Uzlaşı: Ajanlardan yanıt alınamadı. Yerel analiz/araç çıktısını kullan.";
         if(al+sat+bekle==0) return "Uzlaşı: Standart KARAR: AL/SAT/BEKLE etiketi bulunmadı; metinler bağımsız görüş olarak sunuldu, otomatik çoğunluk oyu üretilmedi.";
