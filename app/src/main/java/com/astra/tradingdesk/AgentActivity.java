@@ -63,6 +63,11 @@ public class AgentActivity extends Activity {
     private static final int VOICE_REQUEST=7401;
     private static final int AUDIO_PERMISSION=7402;
     private boolean working=false;
+    private boolean restoringHistory=false;
+    private String currentConversationId=java.util.UUID.randomUUID().toString();
+    private static final int ATTACHMENT_REQUEST=7404;
+    private static final int MAX_HISTORY=20;
+    private static final int MAX_ATTACHMENT_CHARS=24000;
     private boolean activityVisible=false;
     private boolean wakeEnabled=false;
     private static final int WAKE_PERMISSION=7403;
@@ -170,7 +175,7 @@ public class AgentActivity extends Activity {
         send=new Button(this);send.setText("↑");send.setTextSize(22);send.setTextColor(WHITE);send.setAllCaps(false);send.setBackground(shape(Color.rgb(112,62,165),Color.rgb(175,116,220)));
         composerShell.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
         LinearLayout.LayoutParams composerP=new LinearLayout.LayoutParams(-1,-2);composerP.topMargin=dp(7);root.addView(composerShell,composerP);
-        attach.setOnClickListener(v->showChatTools());
+        attach.setOnClickListener(v->openAttachmentPicker());
         voice.setOnClickListener(v->startVoiceInput());
         wakeToggle=new Button(this);wakeToggle.setText(wakeEnabled?"◉ IRIS UYANDIRMA AÇIK":"◉ IRIS UYANDIRMA KAPALI");
         wakeToggle.setTextSize(8);wakeToggle.setAllCaps(false);wakeToggle.setTextColor(MUTED);wakeToggle.setBackgroundColor(Color.TRANSPARENT);
@@ -186,15 +191,15 @@ public class AgentActivity extends Activity {
         voice.setOnLongClickListener(v->{showChatSidebar();return true;});
         scroll=scroll;
         send.setOnClickListener(v->submit());input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
-        addMessage("IRIS","Merhaba! Ben IRIS. Sana piyasa analizi, strateji önerileri, teknik eğitim ve günlük konularda yardımcı olabilirim. İstersen mikrofon düğmesine dokunarak sesli konuşmayı başlatabilirsin.",false);
+        if(!restoreCurrentConversation())addMessage("IRIS","Merhaba! Ben IRIS. Sana piyasa analizi, strateji önerileri, teknik eğitim ve günlük konularda yardımcı olabilirim. İstersen mikrofon düğmesine dokunarak sesli konuşmayı başlatabilirsin.",false);
     }
 
     private void showChatSidebar(){
-        final String[] items={"＋  Yeni sohbet","◷  Son konuşmalar","✧  Model ve sağlayıcılar","▤  Bilgi tabanı","⚙  Ajan ayarları","◉  Yerel modeli yönet","✦  Kendini geliştir","☁  IRIS hesabı ve bulut","🎙  Sesli uyandırma"};
+        final String[] items={"＋  Yeni sohbet","◷  Sohbet geçmişi","✧  Model ve sağlayıcılar","▤  Öğrenme ve ajan ayarları","⚙  Ajan ayarları","◉  Yerel modeli yönet","✦  Kendini geliştir","☁  IRIS hesabı ve bulut","🎙  Sesli uyandırma"};
         new AlertDialog.Builder(this).setTitle("IRIS MENÜ").setItems(items,(dialog,which)->{
             switch(which){
                 case 0: startNewChat();break;
-                case 1: new AlertDialog.Builder(this).setTitle("Son konuşmalar").setMessage("Bu sürümde sohbet geçmişi arayüzü hazırlanıyor. Mevcut sohbet ekranda korunuyor.").setPositiveButton("TAMAM",null).show();break;
+                case 1: showConversationHistory();break;
                 case 2: showModelChoices();break;
                 case 3: showAgentSettings();break;
                 case 4: showAgentSettings();break;
@@ -222,9 +227,92 @@ public class AgentActivity extends Activity {
         }).show();
     }
     private void startNewChat(){
+        currentConversationId=java.util.UUID.randomUUID().toString();
         if(messages!=null)messages.removeAllViews();
-        addMessage("IRIS","Yeni sohbet başladı. Sana nasıl yardımcı olabilirim?",false);
         if(input!=null)input.setText("");
+        addMessage("IRIS","Yeni sohbet başladı. Sana nasıl yardımcı olabilirim?",false);
+    }
+
+    private android.content.SharedPreferences chatPrefs(){return getSharedPreferences("iris_chat_history",MODE_PRIVATE);}
+    private JSONArray readConversationStore(){
+        try{return new JSONArray(chatPrefs().getString("conversations","[]"));}
+        catch(Exception e){return new JSONArray();}
+    }
+    private void persistConversation(){
+        if(restoringHistory||messages==null)return;
+        try{
+            JSONArray stored=readConversationStore(),current=new JSONArray();
+            String title="Yeni sohbet";
+            for(int i=0;i<messages.getChildCount();i++){
+                android.view.View child=messages.getChildAt(i);
+                if(!(child instanceof LinearLayout))continue;
+                LinearLayout card=(LinearLayout)child;if(card.getChildCount()<2)continue;
+                TextView label=(TextView)card.getChildAt(0),body=(TextView)card.getChildAt(1);
+                String who=String.valueOf(label.getText()),content=String.valueOf(body.getText());
+                boolean user="SEN".equals(who);
+                JSONObject item=new JSONObject();item.put("who",who);item.put("body",content);item.put("user",user);current.put(item);
+                if("Yeni sohbet".equals(title)&&user)title=content.length()>42?content.substring(0,42)+"…":content;
+            }
+            JSONObject conversation=new JSONObject();conversation.put("id",currentConversationId);conversation.put("title",title);
+            conversation.put("updated",System.currentTimeMillis());conversation.put("messages",current);
+            JSONArray next=new JSONArray();next.put(conversation);
+            for(int i=0;i<stored.length()&&next.length()<MAX_HISTORY;i++){
+                JSONObject old=stored.optJSONObject(i);
+                if(old!=null&&!currentConversationId.equals(old.optString("id")))next.put(old);
+            }
+            chatPrefs().edit().putString("conversations",next.toString()).putString("active_id",currentConversationId).apply();
+        }catch(Exception ignored){}
+    }
+    private boolean restoreCurrentConversation(){
+        String id=chatPrefs().getString("active_id","");JSONArray stored=readConversationStore();
+        for(int i=0;i<stored.length();i++){
+            JSONObject item=stored.optJSONObject(i);if(item==null||!id.equals(item.optString("id")))continue;
+            JSONArray saved=item.optJSONArray("messages");if(saved==null||saved.length()==0)return false;
+            currentConversationId=id;messages.removeAllViews();restoringHistory=true;
+            try{for(int j=0;j<saved.length();j++){JSONObject m=saved.optJSONObject(j);if(m!=null)addMessage(m.optString("who","IRIS"),m.optString("body",""),m.optBoolean("user",false));}}
+            finally{restoringHistory=false;}
+            return true;
+        }
+        return false;
+    }
+    private void showConversationHistory(){
+        JSONArray stored=readConversationStore();ArrayList<JSONObject> chats=new ArrayList<>();
+        for(int i=0;i<stored.length();i++){JSONObject c=stored.optJSONObject(i);if(c!=null)chats.add(c);}
+        if(chats.isEmpty()){new AlertDialog.Builder(this).setTitle("Sohbet geçmişi").setMessage("Henüz kaydedilmiş sohbet yok.").setPositiveButton("TAMAM",null).show();return;}
+        String[] labels=new String[chats.size()];
+        for(int i=0;i<chats.size();i++){JSONObject c=chats.get(i);String title=c.optString("title","Sohbet");long updated=c.optLong("updated",0);labels[i]=title+"  •  "+(updated>0?android.text.format.DateFormat.format("dd.MM HH:mm",updated):"");}
+        new AlertDialog.Builder(this).setTitle("SON KONUŞMALAR").setItems(labels,(d,which)->{
+            JSONObject chosen=chats.get(which);JSONArray saved=chosen.optJSONArray("messages");if(saved==null)return;
+            currentConversationId=chosen.optString("id",java.util.UUID.randomUUID().toString());messages.removeAllViews();restoringHistory=true;
+            try{for(int i=0;i<saved.length();i++){JSONObject m=saved.optJSONObject(i);if(m!=null)addMessage(m.optString("who","IRIS"),m.optString("body",""),m.optBoolean("user",false));}}
+            finally{restoringHistory=false;}
+            chatPrefs().edit().putString("active_id",currentConversationId).apply();
+        }).show();
+    }
+    private void openAttachmentPicker(){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/markdown","text/csv","application/json"});
+        try{startActivityForResult(intent,ATTACHMENT_REQUEST);}catch(Exception e){Toast.makeText(this,"Dosya seçici açılamadı: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+    private void readTextAttachment(Uri uri){
+        worker.execute(()->{
+            String content=null,error=null;
+            try(InputStream stream=getContentResolver().openInputStream(uri)){
+                if(stream==null)throw new IllegalStateException("Dosya açılamadı.");
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[4096];int n,total=0;
+                while((n=stream.read(buffer))>0){total+=n;if(total>MAX_ATTACHMENT_CHARS*4)throw new IllegalArgumentException("Dosya çok büyük. Yaklaşık 24 bin karakterlik metin ekleyebilirsin.");out.write(buffer,0,n);}
+                content=new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+                if(content.trim().isEmpty())throw new IllegalArgumentException("Dosyada okunabilir metin bulunamadı.");
+                if(content.length()>MAX_ATTACHMENT_CHARS)content=content.substring(0,MAX_ATTACHMENT_CHARS)+"\n[Dosya içeriği 24.000 karakterde sınırlandı.]";
+            }catch(Exception e){error=e.getMessage()==null?"Dosya okunamadı.":e.getMessage();}
+            final String fileText=content,failure=error;
+            main.post(()->{
+                if(failure!=null){addMessage("IRIS / DOSYA","Dosya eklenemedi: "+failure,false);return;}
+                String name=uri.getLastPathSegment()==null?"ekli dosya":uri.getLastPathSegment();
+                input.setText("Aşağıdaki ekli dosyayı incele ve özetle. Dosya: "+name+"\n\n"+fileText);
+                input.setSelection(input.getText().length());Toast.makeText(this,"Metin dosyası mesaja eklendi. Göndermek için oka dokun.",Toast.LENGTH_LONG).show();
+            });
+        });
     }
 
     private LinearLayout dashboardCard(){
@@ -366,6 +454,7 @@ public class AgentActivity extends Activity {
         TextView label=text(user?"SEN":"✦  "+who,10,user?Color.rgb(214,174,255):GREEN,true);
         TextView content=text(body,13,WHITE,false);content.setPadding(0,dp(5),0,0);content.setLineSpacing(dp(2),1.0f);card.addView(label);card.addView(content);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(user?dp(300):-1,-2);p.gravity=user?Gravity.RIGHT:Gravity.LEFT;p.setMargins(0,0,0,dp(10));messages.addView(card,p);
+        persistConversation();
         scroll.post(()->scroll.fullScroll(ScrollView.FOCUS_DOWN));
     }
     private void submit(){
@@ -442,7 +531,11 @@ public class AgentActivity extends Activity {
         catch(Exception e){addMessage("IRIS","Bu cihazda sesli tanıma hizmeti kullanılamıyor: "+e.getMessage(),false);}
     }
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==AUDIO_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();else if(requestCode==AUDIO_PERMISSION)addMessage("IRIS","Sesli komut için mikrofon izni gerekli. İstersen yazılı sohbeti kullanabilirsin.",false);else if(requestCode==WAKE_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED){wakeEnabled=true;agentPrefsSafeWake(true);wakeToggle.setText("IRIS'İ DİNLE: AÇIK");if(activityVisible)wakeController.start();}else if(requestCode==WAKE_PERMISSION){wakeEnabled=false;wakeToggle.setText("IRIS'İ DİNLE: KAPALI");addMessage("IRIS","Uyandırma özelliği için mikrofon izni gerekiyor.",false);}}
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==VOICE_REQUEST&&resultCode==RESULT_OK&&data!=null){ArrayList<String> results=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(results!=null&&!results.isEmpty()){input.setText(results.get(0));submit();}}}
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==VOICE_REQUEST&&resultCode==RESULT_OK&&data!=null){ArrayList<String> results=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(results!=null&&!results.isEmpty()){input.setText(results.get(0));submit();}}
+        else if(requestCode==ATTACHMENT_REQUEST&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null)readTextAttachment(data.getData());
+    }
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
 
     private boolean isCloudConfigured(){
