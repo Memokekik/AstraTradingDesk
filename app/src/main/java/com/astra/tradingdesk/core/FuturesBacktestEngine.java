@@ -142,8 +142,9 @@ public final class FuturesBacktestEngine {
             exit *= isLong ? 1 - slip : 1 + slip;
             double gross = (isLong ? exit - entry : entry - exit) * quantity;
             double fees = (entry + exit) * quantity * config.feePctPerSide / 100.0;
-            long heldMs = Math.max(0, exitTime - entryCandle.openTime);
-            long fundingEvents = heldMs / FUNDING_INTERVAL_MS;
+            long entryTime = entryCandle.openTime;
+            long fundingEvents = Math.max(0, exitTime / FUNDING_INTERVAL_MS
+                    - entryTime / FUNDING_INTERVAL_MS);
             double funding = entry * quantity * config.fundingRatePer8h / 100.0 * fundingEvents;
             double net = gross - fees - entry * quantity * slip - funding;
             equity += net;
