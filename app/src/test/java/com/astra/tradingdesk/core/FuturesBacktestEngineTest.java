@@ -63,6 +63,28 @@ public class FuturesBacktestEngineTest {
         assertTrue(result.endingEquity == result.startingEquity + result.netPnl);
     }
 
+    @Test public void historicalFundingUsesSignedExchangeRatesAtActualEventTimes() {
+        List<FuturesHistoricalDataProvider.FundingRate> rates = new ArrayList<>();
+        rates.add(new FuturesHistoricalDataProvider.FundingRate(2000L, 0.0001));
+        rates.add(new FuturesHistoricalDataProvider.FundingRate(3000L, -0.0002));
+        rates.add(new FuturesHistoricalDataProvider.FundingRate(4000L, 0.0003));
+
+        // Position is open only for the first two events: long pays +0.01% then receives 0.02%.
+        double longFunding = FuturesBacktestEngine.calculateHistoricalFunding(
+                1000.0, 2.0, true, 1500L, 3500L, rates);
+        assertEquals(-2.0, longFunding, 0.000001);
+
+        // A short has the opposite cashflow for the same events.
+        double shortFunding = FuturesBacktestEngine.calculateHistoricalFunding(
+                1000.0, 2.0, false, 1500L, 3500L, rates);
+        assertEquals(2.0, shortFunding, 0.000001);
+
+        // An event at the exact entry timestamp is excluded; the exit boundary is included.
+        double boundaryFunding = FuturesBacktestEngine.calculateHistoricalFunding(
+                1000.0, 1.0, true, 2000L, 3000L, rates);
+        assertEquals(-0.2, boundaryFunding, 0.000001);
+    }
+
     @Test public void conservativeDefaultsIncludeFeesSlippageAndFunding() {
         FuturesBacktestEngine.Config c =
                 FuturesBacktestEngine.Config.conservativeDefaults();
