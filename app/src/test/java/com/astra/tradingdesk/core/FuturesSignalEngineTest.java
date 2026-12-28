@@ -49,4 +49,23 @@ public class FuturesSignalEngineTest {
             fail("Non-finite candle should be rejected");
         } catch(IllegalArgumentException expected) { }
     }
+    @Test public void multiTimeframeRequiresAlignedTrendAndStructure() {
+        double[][] h1=market(true),m15=market(true),m5=market(true);
+        FuturesSignalEngine.Result aligned=FuturesSignalEngine.analyzeMultiTimeframe(
+                "BTCUSDT",h1[0],h1[1],h1[2],h1[3],h1[4],
+                m15[0],m15[1],m15[2],m15[3],m15[4],
+                m5[0],m5[1],m5[2],m5[3],m5[4]);
+        assertNotNull(aligned);
+        assertEquals("LONG",aligned.direction);
+        assertTrue(aligned.rewardRisk>=1.5);
+        assertTrue(aligned.stop<aligned.entry&&aligned.target>aligned.entry);
+
+        double[][] opposite=market(false);
+        FuturesSignalEngine.Result rejected=FuturesSignalEngine.analyzeMultiTimeframe(
+                "BTCUSDT",opposite[0],opposite[1],opposite[2],opposite[3],opposite[4],
+                opposite[0],opposite[1],opposite[2],opposite[3],opposite[4],
+                m5[0],m5[1],m5[2],m5[3],m5[4]);
+        assertNull(rejected);
+    }
+
 }
