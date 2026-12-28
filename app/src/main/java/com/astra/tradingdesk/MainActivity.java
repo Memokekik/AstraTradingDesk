@@ -555,7 +555,6 @@ public class MainActivity extends Activity {
     // Scans the highest-volume USDT spot pairs on CLOSED 1h candles. Runs every five minutes while app is open.
     private void scanOneHourMarket(){
         if(scanBusy)return;
-        if(autoFuturesDemoEnabled)scanAndExecuteAutoFutures();
         scanBusy=true;scanCandidates.clear();scanResults.clear();page="PİYASA";render();
         if(tickers.isEmpty()){
             worker.execute(()->{try{JSONArray a=new JSONArray(get("/api/v3/ticker/24hr"));ArrayList<JSONObject> list=new ArrayList<>();for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String s=o.optString("symbol");if(s.endsWith("USDT")&&!isStablecoinPair(s))list.add(o);}list.sort((x,y)->Double.compare(y.optDouble("quoteVolume"),x.optDouble("quoteVolume")));runOnUiThread(()->{tickers.clear();tickers.addAll(list);scanBusy=false;scanOneHourMarket();});}catch(Exception e){runOnUiThread(()->{scanBusy=false;status.setText("Binance verisi alınamadı: "+e.getMessage());render();});}});
@@ -679,7 +678,7 @@ public class MainActivity extends Activity {
                 for(FuturesPaperTradingEngine.Position p:open){Double price=prices.get(p.symbol);if(price!=null&&price>0){List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,price);updated++;closed+=done.size();}}
             }catch(Exception ignored){}
             saveFuturesPaper();final int u=updated,c=closed;futuresPriceBusy=false;
-            runOnUiThread(()->{status.setText(u+" Futures fiyatı güncellendi • "+c+" pozisyon stop/hedef ile kapandı.");if(page.equals("HIZLI"))render();});
+            runOnUiThread(()->{status.setText(u+" Futures fiyatı güncellendi • "+c+" pozisyon stop/hedef ile kapandı.");if(page.equals("HIZLI")||page.equals("FUTURES"))render();});
         });
     }
 
@@ -1043,6 +1042,20 @@ public class MainActivity extends Activity {
      * Runs the USDT-M Futures scanner alongside the Spot scan while IRIS autonomous
      * demo mode is enabled. This path is simulation-only and never submits exchange orders.
      */
+    private double[][] closedFuturesCandles(String symbol,String interval) throws Exception {
+        JSONArray rows=new JSONArray(getFutures("/fapi/v1/klines?symbol="+symbol+"&interval="+interval+"&limit=120"));
+        int n=rows.length();long now=System.currentTimeMillis();
+        while(n>0&&rows.getJSONArray(n-1).getLong(6)>=now)n--;
+        if(n<60)return null;
+        double[] o=new double[n],h=new double[n],l=new double[n],cl=new double[n],vol=new double[n];
+        for(int i=0;i<n;i++){JSONArray k=rows.getJSONArray(i);o[i]=k.getDouble(1);h[i]=k.getDouble(2);l[i]=k.getDouble(3);cl[i]=k.getDouble(4);vol[i]=k.getDouble(5);}
+        return new double[][]{o,h,l,cl,vol};
+    }
+
+    /**
+     * Independent Futures analysis. Auto-entry remains locked until a
+     * reproducible historical/out-of-sample validation gate is implemented.
+     */
     private void scanAndExecuteAutoFutures(){
         if(!autoFuturesDemoEnabled||autoFuturesBusy)return;
         autoFuturesBusy=true;
@@ -1059,46 +1072,29 @@ public class MainActivity extends Activity {
                         candidates.add(o);
                 }
                 candidates.sort((a,b)->Double.compare(b.optDouble("quoteVolume"),a.optDouble("quoteVolume")));
-                int limit=Math.min(35,candidates.size());
+                int limit=Math.min(15,candidates.size());
                 for(int i=0;i<limit;i++){
                     String sym=candidates.get(i).optString("symbol");
                     try{
-                        JSONArray rows=new JSONArray(getFutures("/fapi/v1/klines?symbol="+sym+"&interval=5m&limit=100"));
-                        int n=rows.length();long now=System.currentTimeMillis();
-                        while(n>0&&rows.getJSONArray(n-1).getLong(6)>=now)n--;
-                        if(n<60)continue;
-                        double[] o=new double[n],h=new double[n],l=new double[n],cl=new double[n],vol=new double[n];
-                        for(int j=0;j<n;j++){JSONArray k=rows.getJSONArray(j);o[j]=k.getDouble(1);h[j]=k.getDouble(2);l[j]=k.getDouble(3);cl[j]=k.getDouble(4);vol[j]=k.getDouble(5);}
-                        FuturesSignalEngine.Result signal=FuturesSignalEngine.analyze(sym,o,h,l,cl,vol);
+                        double[][] h1=closedFuturesCandles(sym,"1h");
+                        double[][] m15=closedFuturesCandles(sym,"15m");
+                        double[][] m5=closedFuturesCandles(sym,"5m");
+                        if(h1==null||m15==null||m5==null)continue;
+                        FuturesSignalEngine.Result signal=FuturesSignalEngine.analyzeMultiTimeframe(
+                                sym,h1[0],h1[1],h1[2],h1[3],h1[4],
+                                m15[0],m15[1],m15[2],m15[3],m15[4],
+                                m5[0],m5[1],m5[2],m5[3],m5[4]);
                         if(signal!=null)found.add(signal);
                         checked++;
                     }catch(Exception ex){errors++;}
-                    try{Thread.sleep(80);}catch(InterruptedException ex){Thread.currentThread().interrupt();break;}
+                    try{Thread.sleep(100);}catch(InterruptedException ex){Thread.currentThread().interrupt();break;}
                 }
             }catch(Exception ex){errors++;}
-            found.sort((a,b)->Integer.compare(Math.abs(b.score),Math.abs(a.score)));
-            int opened=0,skipped=0;
-            ArrayList<String> notes=new ArrayList<>();
-            if(autoFuturesDemoEnabled){
-                ensureFuturesDay();
-                for(FuturesSignalEngine.Result signal:found){
-                    if(futuresPaper.getOpenCount()>=5)break;
-                    try{
-                        FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(
-                                signal,futuresEquity(),futuresDailyPnl(),5,0.2,3,2.0,0.05,0.05,50);
-                        if(result.opened())opened++;else{skipped++;if(notes.size()<2)notes.add(result.message);}
-                    }catch(Exception ex){skipped++;if(notes.size()<2)notes.add(ex.getMessage());}
-                }
-                if(opened>0){
-                    saveFuturesPaper();
-                    if(activityResumed){handler.removeCallbacks(futuresPriceLoop);handler.postDelayed(futuresPriceLoop,15000);}
-                }
-            }
-            final int analyzed=checked,failures=errors,newPositions=opened,rejected=skipped;
-            final String detail=notes.isEmpty()?"":(" • "+String.join(" / ",notes));
-            autoFuturesStatus="Futures 5m: "+analyzed+" analiz • "+newPositions+" yeni demo pozisyon • "+rejected+" aday reddedildi • "+failures+" veri hatası"+detail;
+            found.sort((a,b)->Double.compare(b.rewardRisk,a.rewardRisk));
+            autoFuturesStatus="Futures 2.0 • 1h/15m/5m: "+checked+" analiz • "+found.size()
+                    +" çoklu zaman dilimi adayı • "+errors+" veri hatası • OTOMATİK AÇILIŞ KİLİTLİ: geçmiş ve ileri test doğrulaması bekleniyor.";
             autoFuturesBusy=false;
-            if(activityResumed&&(page.equals("HIZLI")||page.equals("FUTURES")))runOnUiThread(()->{if(page.equals("HIZLI")||page.equals("FUTURES"))render();});
+            if(activityResumed&&page.equals("FUTURES"))runOnUiThread(()->{if(page.equals("FUTURES"))render();});
         });
     }
 
