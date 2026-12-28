@@ -21,7 +21,9 @@ import java.util.List;
 public final class FuturesHistoricalDataProvider {
     private static final String BASE = "https://fapi.binance.com";
     private static final int KLINE_LIMIT = 1500;
+    private static final int MAX_CANDLES_PER_INTERVAL = 12000;
     private static final int FUNDING_LIMIT = 1000;
+    private static final int MAX_FUNDING_EVENTS = 10000;
     private static final int CONNECT_TIMEOUT_MS = 12000;
     private static final int READ_TIMEOUT_MS = 20000;
 
@@ -100,7 +102,7 @@ public final class FuturesHistoricalDataProvider {
             String symbol, String interval, long start, long end, long now) throws Exception {
         ArrayList<FuturesBacktestEngine.Candle> out = new ArrayList<>();
         long cursor = start;
-        while (cursor <= end && out.size() < KLINE_LIMIT) {
+        while (cursor <= end && out.size() < MAX_CANDLES_PER_INTERVAL) {
             String path = "/fapi/v1/klines?symbol=" + symbol + "&interval=" + interval
                     + "&startTime=" + cursor + "&endTime=" + end + "&limit=" + KLINE_LIMIT;
             JSONArray page = new JSONArray(request(path));
@@ -128,7 +130,7 @@ public final class FuturesHistoricalDataProvider {
             throws Exception {
         ArrayList<FundingRate> out = new ArrayList<>();
         long cursor = start;
-        while (cursor <= end && out.size() < FUNDING_LIMIT) {
+        while (cursor <= end && out.size() < MAX_FUNDING_EVENTS) {
             String path = "/fapi/v1/fundingRate?symbol=" + symbol + "&startTime=" + cursor
                     + "&endTime=" + end + "&limit=" + FUNDING_LIMIT;
             JSONArray page = new JSONArray(request(path));
