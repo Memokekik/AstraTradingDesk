@@ -127,7 +127,7 @@ public final class IrisMultiAgentCoordinator {
     /** Count only a standalone, explicit KARAR line; quoted examples and narrative mentions are not votes. */
     private static boolean hasExplicitVote(String text, String vote) {
         if (text == null) return false;
-        String expression = "(?im)^\\\\s*KARAR\\\\s*[:：-]\\\\s*" + vote + "\\\\s*$";
+        String expression = "(?im)^\\s*KARAR\\s*[:：-]\\s*" + vote + "\\s*$";
         return Pattern.compile(expression).matcher(text).find();
     }
 
