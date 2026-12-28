@@ -60,6 +60,12 @@ public final class FuturesHistoricalDataProvider {
         }
         public long fromTime() { return fiveMinutes.get(0).openTime; }
         public long toTime() { return fiveMinutes.get(fiveMinutes.size() - 1).closeTime; }
+
+        /** Runs the offline backtest with the exact historical funding events in this dataset. */
+        public FuturesBacktestEngine.Result runBacktest(FuturesBacktestEngine.Config config) {
+            return FuturesBacktestEngine.run(symbol, oneHour, fifteenMinutes, fiveMinutes,
+                    config, fundingRates);
+        }
     }
 
     /** Fetches up to 1500 closed candles per interval and all funding events in the 5m window. */
