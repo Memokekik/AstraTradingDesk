@@ -63,6 +63,11 @@ public class AgentActivity extends Activity {
     private static final int VOICE_REQUEST=7401;
     private static final int AUDIO_PERMISSION=7402;
     private boolean working=false;
+    private boolean restoringHistory=false;
+    private String currentConversationId=java.util.UUID.randomUUID().toString();
+    private static final int ATTACHMENT_REQUEST=7404;
+    private static final int MAX_HISTORY=20;
+    private static final int MAX_ATTACHMENT_CHARS=24000;
     private boolean activityVisible=false;
     private boolean wakeEnabled=false;
     private static final int WAKE_PERMISSION=7403;
@@ -97,16 +102,7 @@ public class AgentActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
-        LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(8)); root.setBackgroundColor(BG); setContentView(root);
-        LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back=text("←",25,Color.rgb(195,145,255),true);back.setPadding(0,0,dp(12),0);header.addView(back);back.setOnClickListener(v->finish());
-        TextView title=text("IRIS AI",23,Color.rgb(207,170,255),true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        Button cloudSetup=new Button(this);cloudSetup.setText("⚙");cloudSetup.setTextSize(16);cloudSetup.setAllCaps(false);cloudSetup.setTextColor(Color.rgb(210,180,255));cloudSetup.setBackground(shape(PANEL,Color.rgb(100,65,155)));header.addView(cloudSetup,new LinearLayout.LayoutParams(dp(44),dp(40)));cloudSetup.setOnClickListener(v->showCloudSettings());
-        TextView mode=text("IRIS CORE",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
-        TextView sub=text("Kişisel yapay zekâ asistanın  •  Sohbet ve piyasa zekâsı",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
-        ScrollView pageScroll=new ScrollView(this);pageScroll.setFillViewport(false);pageScroll.setVerticalScrollBarEnabled(false);
-        LinearLayout pageContent=new LinearLayout(this);pageContent.setOrientation(1);pageScroll.addView(pageContent);
-        root.addView(pageScroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(12),dp(8),dp(12),dp(6));root.setBackgroundColor(BG);setContentView(root);
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
         wakeEnabled=getSharedPreferences("iris_voice_settings",MODE_PRIVATE).getBoolean("wake_enabled",false);
         wakeController=new VoiceWakeController(this,new VoiceWakeController.Listener(){
@@ -130,108 +126,193 @@ public class AgentActivity extends Activity {
         providerKeys=new IrisProviderKeyStore(this);
         agentPrefs=getSharedPreferences("iris_multi_agent_settings",MODE_PRIVATE);
 
-        // IRIS AI-only conversation screen: portrait-first, purple neon, voice + text.
+        // ChatGPT-inspired IRIS chat layout: compact header, clean conversation canvas and fixed composer.
         selfImproveEnabled=getSharedPreferences("iris_self_improve",MODE_PRIVATE).getBoolean("enabled",false);
-        LinearLayout hero=new LinearLayout(this);
-        hero.setOrientation(1);hero.setGravity(Gravity.CENTER_HORIZONTAL);
-        hero.setPadding(dp(12),dp(14),dp(12),dp(14));
-        hero.setBackground(shape(Color.rgb(20,10,38),Color.rgb(128,54,220)));
-        TextView status=text("●  ÇEVRİMİÇİ",10,GREEN,true);
-        status.setGravity(Gravity.CENTER);hero.addView(status);
-        TextView avatar=text("◉",52,Color.rgb(232,202,255),true);
-        avatar.setGravity(Gravity.CENTER);
-        avatar.setBackground(shape(Color.rgb(48,20,78),Color.rgb(173,76,255)));
-        LinearLayout.LayoutParams avatarP=new LinearLayout.LayoutParams(dp(104),dp(104));
-        avatarP.topMargin=dp(10);avatarP.bottomMargin=dp(8);hero.addView(avatar,avatarP);
-        TextView welcome=text("Merhaba! Ben IRIS 👋",19,WHITE,true);
-        welcome.setGravity(Gravity.CENTER);hero.addView(welcome);
-        TextView intro=text("Sorularını sorabilir, piyasa analizi isteyebilir veya benimle sesli sohbet edebilirsin.",11,MUTED,false);
-        intro.setGravity(Gravity.CENTER);intro.setPadding(dp(8),dp(5),dp(8),0);hero.addView(intro);
-        pageContent.addView(hero,new LinearLayout.LayoutParams(-1,-2));
 
-        TextView quickTitle=text("NASIL YARDIMCI OLABİLİRİM?",10,CYAN,true);
-        quickTitle.setPadding(dp(4),dp(14),dp(4),dp(7));pageContent.addView(quickTitle);
-        String[][] quick={{"▥  Analiz Yap","Piyasayı tara"},{"◎  Strateji Öner","BTC analiz et"},{"₿  Piyasa Özeti","Piyasa durumu"},{"?  Soru Sor","Ne yapabilirsin?"},{"⌂  Eğitim Modu","Teknik analiz öğret"},{"☷  Genel Sohbet","Merhaba IRIS"}};
-        for(int row=0;row<3;row++){
-            LinearLayout line=new LinearLayout(this);line.setGravity(Gravity.CENTER);
-            for(int col=0;col<2;col++){
-                final String prompt=quick[row*2+col][1];
-                Button chip=new Button(this);chip.setText(quick[row*2+col][0]);chip.setAllCaps(false);
-                chip.setTextSize(11);chip.setTextColor(WHITE);
-                chip.setBackground(shape(Color.rgb(25,14,45),Color.rgb(116,48,190)));
-                LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(46),1);
-                if(col==1)cp.leftMargin=dp(7);line.addView(chip,cp);
-                chip.setOnClickListener(v->{input.setText(prompt);submit();});
-            }
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-            if(row>0)lp.topMargin=dp(7);pageContent.addView(line,lp);
-        }
+        LinearLayout toolbar=new LinearLayout(this);toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        Button menu=new Button(this);menu.setText("☰");menu.setTextSize(19);menu.setAllCaps(false);menu.setTextColor(WHITE);menu.setBackground(shape(PANEL,Color.rgb(72,48,103)));
+        toolbar.addView(menu,new LinearLayout.LayoutParams(dp(44),dp(42)));
+        LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);brand.setPadding(dp(10),0,0,0);
+        brand.addView(text("IRIS",19,WHITE,true));brand.addView(text("YAPAY ZEKÂ ASİSTANI",8,MUTED,true));
+        toolbar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        Button modelPicker=new Button(this);modelPicker.setText("IRIS CORE  ▾");modelPicker.setTextSize(9);modelPicker.setAllCaps(false);modelPicker.setTextColor(Color.rgb(221,192,255));modelPicker.setBackground(shape(Color.rgb(30,20,48),Color.rgb(103,68,145)));
+        toolbar.addView(modelPicker,new LinearLayout.LayoutParams(-2,dp(40)));
+        Button cloudSetup=new Button(this);cloudSetup.setText("⚙");cloudSetup.setTextSize(16);cloudSetup.setAllCaps(false);cloudSetup.setTextColor(WHITE);cloudSetup.setBackgroundColor(Color.TRANSPARENT);
+        LinearLayout.LayoutParams settingsP=new LinearLayout.LayoutParams(dp(40),dp(40));settingsP.leftMargin=dp(3);toolbar.addView(cloudSetup,settingsP);
+        root.addView(toolbar);
+        menu.setOnClickListener(v->showChatSidebar());
+        cloudSetup.setOnClickListener(v->showCloudSettings());
+        modelPicker.setOnClickListener(v->showModelChoices());
 
-        LinearLayout voicePanel=new LinearLayout(this);
-        voicePanel.setGravity(Gravity.CENTER_VERTICAL);voicePanel.setPadding(dp(12),dp(10),dp(12),dp(10));
-        voicePanel.setBackground(shape(Color.rgb(18,9,34),Color.rgb(155,57,244)));
-        LinearLayout voiceInfo=new LinearLayout(this);voiceInfo.setOrientation(1);
-        TextView voiceTitle=text("SESLİ SOHBET",12,WHITE,true);voiceInfo.addView(voiceTitle);
-        TextView voiceHint=text("IRIS ile konuş…",10,MUTED,false);voiceInfo.addView(voiceHint);
-        voicePanel.addView(voiceInfo,new LinearLayout.LayoutParams(0,-2,1));
-        Button voiceStart=new Button(this);voiceStart.setText("🎙");
-        voiceStart.setTextSize(25);voiceStart.setAllCaps(false);voiceStart.setTextColor(WHITE);
-        voiceStart.setBackground(shape(Color.rgb(107,35,183),Color.rgb(207,119,255)));
-        voicePanel.addView(voiceStart,new LinearLayout.LayoutParams(dp(70),dp(70)));
-        Button voiceStop=new Button(this);voiceStop.setText("DURDUR");
-        voiceStop.setTextSize(9);voiceStop.setAllCaps(false);voiceStop.setTextColor(CYAN);
-        voiceStop.setBackground(shape(Color.rgb(27,15,43),Color.rgb(98,52,145)));
-        LinearLayout.LayoutParams stopP=new LinearLayout.LayoutParams(dp(76),dp(44));
-        stopP.leftMargin=dp(8);voicePanel.addView(voiceStop,stopP);
-        LinearLayout.LayoutParams voiceP=new LinearLayout.LayoutParams(-1,-2);
-        voiceP.topMargin=dp(14);pageContent.addView(voicePanel,voiceP);
-        voiceStart.setOnClickListener(v->startVoiceInput());
-        voiceStop.setOnClickListener(v->{if(tts!=null)tts.stop();});
+        LinearLayout welcomePanel=new LinearLayout(this);welcomePanel.setOrientation(1);welcomePanel.setGravity(Gravity.CENTER_HORIZONTAL);
+        welcomePanel.setPadding(dp(8),dp(20),dp(8),dp(12));
+        TextView avatar=text("◉",35,Color.rgb(222,190,255),true);avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(shape(Color.rgb(39,23,59),Color.rgb(119,72,166)));
+        welcomePanel.addView(avatar,new LinearLayout.LayoutParams(dp(66),dp(66)));
+        TextView welcome=text("Bugün sana nasıl yardımcı olabilirim?",18,WHITE,true);welcome.setGravity(Gravity.CENTER);
+        welcome.setPadding(0,dp(13),0,dp(5));welcomePanel.addView(welcome);
+        TextView intro=text("Sor, araştır, analiz et veya birlikte üretelim.",11,MUTED,false);intro.setGravity(Gravity.CENTER);welcomePanel.addView(intro);
+        root.addView(welcomePanel,new LinearLayout.LayoutParams(-1,-2));
 
-        TextView chatHeading=text("SOHBET  /  MESAJLAR",11,CYAN,true);
-        chatHeading.setPadding(dp(4),dp(15),dp(4),dp(7));pageContent.addView(chatHeading);
-        messages=new LinearLayout(this);messages.setOrientation(1);
-        messages.setPadding(0,0,0,dp(12));pageContent.addView(messages,new LinearLayout.LayoutParams(-1,-2));
+        scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
+        messages=new LinearLayout(this);messages.setOrientation(1);messages.setPadding(dp(2),dp(5),dp(2),dp(12));
+        scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
-        LinearLayout advanced=new LinearLayout(this);advanced.setGravity(Gravity.CENTER_VERTICAL);
-        modelButton=new Button(this);modelButton.setText("YEREL MODEL");
-        modelButton.setTextSize(9);modelButton.setAllCaps(false);modelButton.setTextColor(CYAN);
-        modelButton.setBackground(shape(PANEL,Color.rgb(75,54,111)));
-        advanced.addView(modelButton,new LinearLayout.LayoutParams(0,dp(36),1));
-        selfImproveButton=new Button(this);selfImproveButton.setText("KENDİNİ GELİŞTİR");
-        selfImproveButton.setTextSize(9);selfImproveButton.setAllCaps(false);selfImproveButton.setTextColor(Color.rgb(220,185,255));
-        selfImproveButton.setBackground(shape(PANEL,Color.rgb(105,65,150)));
-        LinearLayout.LayoutParams improveP=new LinearLayout.LayoutParams(0,dp(36),1);
-        improveP.leftMargin=dp(7);advanced.addView(selfImproveButton,improveP);
-        LinearLayout.LayoutParams advancedP=new LinearLayout.LayoutParams(-1,-2);
-        advancedP.topMargin=dp(6);pageContent.addView(advanced,advancedP);
+        LinearLayout suggestions=new LinearLayout(this);suggestions.setGravity(Gravity.CENTER_VERTICAL);
+        String[][] quick={{"⌕  Piyasayı tara","Piyasayı tara"},{"₿  BTC analizi","BTC analiz et"},{"✧  Araştır","Bugün neler yapabilirsin?"}};
+        for(String[] item:quick){TextView chip=text(item[0],9,Color.rgb(226,210,246),true);chip.setPadding(dp(10),dp(9),dp(10),dp(9));chip.setBackground(shape(Color.rgb(25,18,39),Color.rgb(70,48,96)));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);cp.setMargins(dp(2),0,dp(2),0);suggestions.addView(chip,cp);chip.setOnClickListener(v->{input.setText(item[1]);submit();});}
+        root.addView(suggestions);
+
+        LinearLayout composerShell=new LinearLayout(this);composerShell.setGravity(Gravity.CENTER_VERTICAL);
+        composerShell.setPadding(dp(7),dp(5),dp(6),dp(5));composerShell.setBackground(shape(Color.rgb(23,17,34),Color.rgb(105,70,143)));
+        Button attach=new Button(this);attach.setText("+");attach.setTextSize(21);attach.setAllCaps(false);attach.setTextColor(Color.rgb(211,184,242));attach.setBackgroundColor(Color.TRANSPARENT);
+        composerShell.addView(attach,new LinearLayout.LayoutParams(dp(38),dp(44)));
+        input=new EditText(this);input.setSingleLine(true);input.setTextColor(WHITE);input.setHintTextColor(MUTED);input.setHint("IRIS'e mesaj yaz…");input.setTextSize(13);
+        input.setPadding(dp(7),dp(8),dp(5),dp(8));input.setBackgroundColor(Color.TRANSPARENT);input.setImeOptions(EditorInfo.IME_ACTION_SEND);input.setInputType(InputType.TYPE_CLASS_TEXT);
+        composerShell.addView(input,new LinearLayout.LayoutParams(0,dp(44),1));
+        voice=new Button(this);voice.setText("🎙");voice.setTextSize(17);voice.setAllCaps(false);voice.setTextColor(Color.rgb(218,190,255));voice.setBackgroundColor(Color.TRANSPARENT);
+        composerShell.addView(voice,new LinearLayout.LayoutParams(dp(42),dp(44)));
+        send=new Button(this);send.setText("↑");send.setTextSize(22);send.setTextColor(WHITE);send.setAllCaps(false);send.setBackground(shape(Color.rgb(112,62,165),Color.rgb(175,116,220)));
+        composerShell.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout.LayoutParams composerP=new LinearLayout.LayoutParams(-1,-2);composerP.topMargin=dp(7);root.addView(composerShell,composerP);
+        attach.setOnClickListener(v->openAttachmentPicker());
+        voice.setOnClickListener(v->startVoiceInput());
+        wakeToggle=new Button(this);wakeToggle.setText(wakeEnabled?"◉ IRIS UYANDIRMA AÇIK":"◉ IRIS UYANDIRMA KAPALI");
+        wakeToggle.setTextSize(8);wakeToggle.setAllCaps(false);wakeToggle.setTextColor(MUTED);wakeToggle.setBackgroundColor(Color.TRANSPARENT);
+        root.addView(wakeToggle,new LinearLayout.LayoutParams(-1,dp(22)));
+        wakeToggle.setOnClickListener(v->toggleWakeMode());
+
+        modelButton=new Button(this);modelButton.setText("YEREL MODEL");modelButton.setTextSize(9);modelButton.setAllCaps(false);modelButton.setTextColor(CYAN);modelButton.setBackground(shape(PANEL,Color.rgb(75,54,111)));
         modelStatus=text("Qwen2.5-1.5B • Türkçe yerel model",9,MUTED,false);
-        pageContent.addView(modelStatus);
+        selfImproveButton=new Button(this);selfImproveButton.setText("KENDİNİ GELİŞTİR");selfImproveButton.setTextSize(9);selfImproveButton.setAllCaps(false);selfImproveButton.setTextColor(Color.rgb(220,185,255));selfImproveButton.setBackground(shape(PANEL,Color.rgb(105,65,150)));
         updateSelfImproveButton();
         selfImproveButton.setOnClickListener(v->toggleSelfImproveMode());
         modelButton.setOnClickListener(v->{if(modelManager.getStatus().downloaded){loadLocalModel();return;}try{long id=modelManager.startDownload();if(id>0)Toast.makeText(this,"Model indirme kuyruğa alındı.",Toast.LENGTH_LONG).show();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});
-
-        scroll=pageScroll;
-        LinearLayout composer=new LinearLayout(this);composer.setGravity(Gravity.CENTER_VERTICAL);
-        composer.setPadding(0,dp(8),0,0);
-        input=new EditText(this);input.setSingleLine(true);input.setTextColor(WHITE);
-        input.setHintTextColor(MUTED);input.setHint("Mesajını yaz…");input.setTextSize(14);
-        input.setPadding(dp(14),dp(10),dp(14),dp(10));
-        input.setBackground(shape(Color.rgb(20,13,35),Color.rgb(117,56,180)));
-        input.setImeOptions(EditorInfo.IME_ACTION_SEND);input.setInputType(InputType.TYPE_CLASS_TEXT);
-        composer.addView(input,new LinearLayout.LayoutParams(0,dp(52),1));
-        send=new Button(this);send.setText("➤");send.setTextSize(20);send.setTextColor(WHITE);
-        send.setAllCaps(false);send.setBackground(shape(Color.rgb(116,35,211),Color.rgb(190,105,255)));
-        LinearLayout.LayoutParams sendP=new LinearLayout.LayoutParams(dp(54),dp(52));
-        sendP.leftMargin=dp(7);composer.addView(send,sendP);root.addView(composer);
-        wakeToggle=new Button(this);wakeToggle.setText(wakeEnabled?"IRIS DİNLE: AÇIK":"IRIS DİNLE: KAPALI");
-        wakeToggle.setTextSize(8);wakeToggle.setAllCaps(false);wakeToggle.setTextColor(MUTED);
-        wakeToggle.setBackgroundColor(Color.TRANSPARENT);
-        root.addView(wakeToggle,new LinearLayout.LayoutParams(-1,dp(24)));
+        voice.setOnLongClickListener(v->{showChatSidebar();return true;});
         send.setOnClickListener(v->submit());input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
-        wakeToggle.setOnClickListener(v->toggleWakeMode());
-        voice=wakeToggle;
-        addMessage("IRIS","Merhaba! Ben IRIS. Sana piyasa analizi, strateji önerileri, teknik eğitim ve günlük konularda yardımcı olabilirim. İstersen mikrofon düğmesine dokunarak sesli konuşmayı başlatabilirsin.",false);
+        if(!restoreCurrentConversation())addMessage("IRIS","Merhaba! Ben IRIS. Sana piyasa analizi, strateji önerileri, teknik eğitim ve günlük konularda yardımcı olabilirim. İstersen mikrofon düğmesine dokunarak sesli konuşmayı başlatabilirsin.",false);
+    }
+
+    private void showChatSidebar(){
+        final String[] items={"＋  Yeni sohbet","◷  Sohbet geçmişi","✧  Model ve sağlayıcılar","▤  Öğrenme ve ajan ayarları","⚙  Ajan ayarları","◉  Yerel modeli yönet","✦  Kendini geliştir","☁  IRIS hesabı ve bulut","🎙  Sesli uyandırma"};
+        new AlertDialog.Builder(this).setTitle("IRIS MENÜ").setItems(items,(dialog,which)->{
+            switch(which){
+                case 0: startNewChat();break;
+                case 1: showConversationHistory();break;
+                case 2: showModelChoices();break;
+                case 3: showAgentSettings();break;
+                case 4: showAgentSettings();break;
+                case 5: if(modelManager.getStatus().downloaded)loadLocalModel();else{try{modelManager.startDownload();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}}break;
+                case 6: toggleSelfImproveMode();break;
+                case 7: showCloudSettings();break;
+                case 8: toggleWakeMode();break;
+            }
+        }).show();
+    }
+    private void showModelChoices(){
+        final String[] choices={"IRIS Cloud (önerilen)","Yerel Qwen modeli","Gemini / Groq / OpenRouter ayarları"};
+        new AlertDialog.Builder(this).setTitle("MODEL SEÇİMİ").setItems(choices,(d,which)->{
+            if(which==0)showCloudSettings();
+            else if(which==1){if(modelManager.getStatus().downloaded)loadLocalModel();else{try{modelManager.startDownload();refreshModelStatus();Toast.makeText(this,"Yerel model indirme kuyruğuna alındı.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}}}
+            else showAgentSettings();
+        }).show();
+    }
+    private void showChatTools(){
+        final String[] tools={"Ajan ve model ayarları","Bilgi tabanı / öğrenme kayıtları","IRIS hesabı"};
+        new AlertDialog.Builder(this).setTitle("ARAÇLAR").setItems(tools,(d,which)->{
+            if(which==0)showAgentSettings();
+            else if(which==1)showAgentSettings();
+            else showCloudSettings();
+        }).show();
+    }
+    private void startNewChat(){
+        currentConversationId=java.util.UUID.randomUUID().toString();
+        if(messages!=null)messages.removeAllViews();
+        if(input!=null)input.setText("");
+        addMessage("IRIS","Yeni sohbet başladı. Sana nasıl yardımcı olabilirim?",false);
+    }
+
+    private android.content.SharedPreferences chatPrefs(){return getSharedPreferences("iris_chat_history",MODE_PRIVATE);}
+    private JSONArray readConversationStore(){
+        try{return new JSONArray(chatPrefs().getString("conversations","[]"));}
+        catch(Exception e){return new JSONArray();}
+    }
+    private void persistConversation(){
+        if(restoringHistory||messages==null)return;
+        try{
+            JSONArray stored=readConversationStore(),current=new JSONArray();
+            String title="Yeni sohbet";
+            int first=Math.max(0,messages.getChildCount()-60);
+            for(int i=first;i<messages.getChildCount();i++){
+                android.view.View child=messages.getChildAt(i);
+                if(!(child instanceof LinearLayout))continue;
+                LinearLayout card=(LinearLayout)child;if(card.getChildCount()<2)continue;
+                TextView label=(TextView)card.getChildAt(0),body=(TextView)card.getChildAt(1);
+                String shown=String.valueOf(label.getText()),content=String.valueOf(body.getText());
+                boolean user="SEN".equals(shown);String who=user?"SEN":shown.replaceFirst("^✦  ","");
+                JSONObject item=new JSONObject();item.put("who",who);item.put("body",content);item.put("user",user);current.put(item);
+                if("Yeni sohbet".equals(title)&&user)title=content.length()>42?content.substring(0,42)+"…":content;
+            }
+            JSONObject conversation=new JSONObject();conversation.put("id",currentConversationId);conversation.put("title",title);
+            conversation.put("updated",System.currentTimeMillis());conversation.put("messages",current);
+            JSONArray next=new JSONArray();next.put(conversation);
+            for(int i=0;i<stored.length()&&next.length()<MAX_HISTORY;i++){
+                JSONObject old=stored.optJSONObject(i);
+                if(old!=null&&!currentConversationId.equals(old.optString("id")))next.put(old);
+            }
+            chatPrefs().edit().putString("conversations",next.toString()).putString("active_id",currentConversationId).apply();
+        }catch(Exception ignored){}
+    }
+    private boolean restoreCurrentConversation(){
+        String id=chatPrefs().getString("active_id","");JSONArray stored=readConversationStore();
+        for(int i=0;i<stored.length();i++){
+            JSONObject item=stored.optJSONObject(i);if(item==null||!id.equals(item.optString("id")))continue;
+            JSONArray saved=item.optJSONArray("messages");if(saved==null||saved.length()==0)return false;
+            currentConversationId=id;messages.removeAllViews();restoringHistory=true;
+            try{for(int j=0;j<saved.length();j++){JSONObject m=saved.optJSONObject(j);if(m!=null)addMessage(m.optString("who","IRIS"),m.optString("body",""),m.optBoolean("user",false));}}
+            finally{restoringHistory=false;}
+            return true;
+        }
+        return false;
+    }
+    private void showConversationHistory(){
+        JSONArray stored=readConversationStore();ArrayList<JSONObject> chats=new ArrayList<>();
+        for(int i=0;i<stored.length();i++){JSONObject c=stored.optJSONObject(i);if(c!=null)chats.add(c);}
+        if(chats.isEmpty()){new AlertDialog.Builder(this).setTitle("Sohbet geçmişi").setMessage("Henüz kaydedilmiş sohbet yok.").setPositiveButton("TAMAM",null).show();return;}
+        String[] labels=new String[chats.size()];
+        for(int i=0;i<chats.size();i++){JSONObject c=chats.get(i);String title=c.optString("title","Sohbet");long updated=c.optLong("updated",0);labels[i]=title+"  •  "+(updated>0?android.text.format.DateFormat.format("dd.MM HH:mm",updated):"");}
+        new AlertDialog.Builder(this).setTitle("SON KONUŞMALAR").setItems(labels,(d,which)->{
+            JSONObject chosen=chats.get(which);JSONArray saved=chosen.optJSONArray("messages");if(saved==null)return;
+            currentConversationId=chosen.optString("id",java.util.UUID.randomUUID().toString());messages.removeAllViews();restoringHistory=true;
+            try{for(int i=0;i<saved.length();i++){JSONObject m=saved.optJSONObject(i);if(m!=null)addMessage(m.optString("who","IRIS"),m.optString("body",""),m.optBoolean("user",false));}}
+            finally{restoringHistory=false;}
+            chatPrefs().edit().putString("active_id",currentConversationId).apply();
+        }).show();
+    }
+    private void openAttachmentPicker(){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/markdown","text/csv","application/json"});
+        try{startActivityForResult(intent,ATTACHMENT_REQUEST);}catch(Exception e){Toast.makeText(this,"Dosya seçici açılamadı: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+    private void readTextAttachment(android.net.Uri uri){
+        worker.execute(()->{
+            String content=null,error=null;
+            try(InputStream stream=getContentResolver().openInputStream(uri)){
+                if(stream==null)throw new IllegalStateException("Dosya açılamadı.");
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[4096];int n,total=0;
+                while((n=stream.read(buffer))>0){total+=n;if(total>MAX_ATTACHMENT_CHARS*4)throw new IllegalArgumentException("Dosya çok büyük. Yaklaşık 24 bin karakterlik metin ekleyebilirsin.");out.write(buffer,0,n);}
+                content=new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+                if(content.trim().isEmpty())throw new IllegalArgumentException("Dosyada okunabilir metin bulunamadı.");
+                if(content.length()>MAX_ATTACHMENT_CHARS)content=content.substring(0,MAX_ATTACHMENT_CHARS)+"\n[Dosya içeriği 24.000 karakterde sınırlandı.]";
+            }catch(Exception e){error=e.getMessage()==null?"Dosya okunamadı.":e.getMessage();}
+            final String fileText=content,failure=error;
+            main.post(()->{
+                if(failure!=null){addMessage("IRIS / DOSYA","Dosya eklenemedi: "+failure,false);return;}
+                String name=uri.getLastPathSegment()==null?"ekli dosya":uri.getLastPathSegment();
+                input.setText("Aşağıdaki ekli dosyayı incele ve özetle. Dosya: "+name+"\n\n"+fileText);
+                input.setSelection(input.getText().length());Toast.makeText(this,"Metin dosyası mesaja eklendi. Göndermek için oka dokun.",Toast.LENGTH_LONG).show();
+            });
+        });
     }
 
     private LinearLayout dashboardCard(){
@@ -373,6 +454,7 @@ public class AgentActivity extends Activity {
         TextView label=text(user?"SEN":"✦  "+who,10,user?Color.rgb(214,174,255):GREEN,true);
         TextView content=text(body,13,WHITE,false);content.setPadding(0,dp(5),0,0);content.setLineSpacing(dp(2),1.0f);card.addView(label);card.addView(content);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(user?dp(300):-1,-2);p.gravity=user?Gravity.RIGHT:Gravity.LEFT;p.setMargins(0,0,0,dp(10));messages.addView(card,p);
+        persistConversation();
         scroll.post(()->scroll.fullScroll(ScrollView.FOCUS_DOWN));
     }
     private void submit(){
@@ -449,7 +531,11 @@ public class AgentActivity extends Activity {
         catch(Exception e){addMessage("IRIS","Bu cihazda sesli tanıma hizmeti kullanılamıyor: "+e.getMessage(),false);}
     }
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==AUDIO_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();else if(requestCode==AUDIO_PERMISSION)addMessage("IRIS","Sesli komut için mikrofon izni gerekli. İstersen yazılı sohbeti kullanabilirsin.",false);else if(requestCode==WAKE_PERMISSION&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED){wakeEnabled=true;agentPrefsSafeWake(true);wakeToggle.setText("IRIS'İ DİNLE: AÇIK");if(activityVisible)wakeController.start();}else if(requestCode==WAKE_PERMISSION){wakeEnabled=false;wakeToggle.setText("IRIS'İ DİNLE: KAPALI");addMessage("IRIS","Uyandırma özelliği için mikrofon izni gerekiyor.",false);}}
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==VOICE_REQUEST&&resultCode==RESULT_OK&&data!=null){ArrayList<String> results=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(results!=null&&!results.isEmpty()){input.setText(results.get(0));submit();}}}
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==VOICE_REQUEST&&resultCode==RESULT_OK&&data!=null){ArrayList<String> results=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(results!=null&&!results.isEmpty()){input.setText(results.get(0));submit();}}
+        else if(requestCode==ATTACHMENT_REQUEST&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null)readTextAttachment(data.getData());
+    }
     private boolean isHelpRequest(String q){String s=q.toLowerCase(Locale.ROOT);return s.contains("yardım")||s.contains("ne yap")||s.equals("help");}
 
     private boolean isCloudConfigured(){
