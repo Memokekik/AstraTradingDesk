@@ -243,7 +243,8 @@ public class AgentActivity extends Activity {
         try{
             JSONArray stored=readConversationStore(),current=new JSONArray();
             String title="Yeni sohbet";
-            for(int i=0;i<messages.getChildCount();i++){
+            int first=Math.max(0,messages.getChildCount()-60);
+            for(int i=first;i<messages.getChildCount();i++){
                 android.view.View child=messages.getChildAt(i);
                 if(!(child instanceof LinearLayout))continue;
                 LinearLayout card=(LinearLayout)child;if(card.getChildCount()<2)continue;
@@ -294,7 +295,7 @@ public class AgentActivity extends Activity {
         intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/markdown","text/csv","application/json"});
         try{startActivityForResult(intent,ATTACHMENT_REQUEST);}catch(Exception e){Toast.makeText(this,"Dosya seçici açılamadı: "+e.getMessage(),Toast.LENGTH_LONG).show();}
     }
-    private void readTextAttachment(Uri uri){
+    private void readTextAttachment(android.net.Uri uri){
         worker.execute(()->{
             String content=null,error=null;
             try(InputStream stream=getContentResolver().openInputStream(uri)){
