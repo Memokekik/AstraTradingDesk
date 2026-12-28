@@ -146,7 +146,7 @@ public final class FuturesBacktestEngine {
             long fundingEvents = Math.max(0, exitTime / FUNDING_INTERVAL_MS
                     - entryTime / FUNDING_INTERVAL_MS);
             double funding = entry * quantity * config.fundingRatePer8h / 100.0 * fundingEvents;
-            double net = gross - fees - entry * quantity * slip - funding;
+            double net = gross - fees - funding;
             equity += net;
             if (net > 0) { wins++; grossWin += net; }
             else { losses++; grossLoss += -net; }
