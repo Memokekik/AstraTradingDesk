@@ -584,7 +584,7 @@ public class MainActivity extends Activity {
     private void quickTradePage(){
         heading("FUTURES DEMO PORTFÖYÜ");
         content.addView(txt("USDT-M vadeli işlemler • Spot cüzdanından tamamen ayrı sanal bakiye ve pozisyonlar. Gerçek emir gönderilmez.",10,MUTED,false));
-        LinearLayout autoF=card();line(autoF,"Futures otonom demo",autoFuturesDemoEnabled?"AÇIK":"KAPALI",autoFuturesDemoEnabled?GREEN:CYAN);autoF.addView(txt(autoFuturesStatus,10,MUTED,false));Button autoFButton=button(autoFuturesDemoEnabled?"FUTURES OTOMASYONUNU DURDUR":"FUTURES OTOMASYONUNU BAŞLAT");autoF.addView(autoFButton);autoFButton.setOnClickListener(v->toggleAutoFuturesDemo());content.addView(autoF);
+        LinearLayout autoF=card();line(autoF,"Futures otomatik analiz",autoFuturesDemoEnabled?"AÇIK":"KAPALI",autoFuturesDemoEnabled?GREEN:CYAN);autoF.addView(txt(autoFuturesStatus,10,MUTED,false));Button autoFButton=button(autoFuturesDemoEnabled?"FUTURES OTOMATİK ANALİZİNİ DURDUR":"FUTURES OTOMATİK ANALİZİNİ BAŞLAT");autoF.addView(autoFButton);autoFButton.setOnClickListener(v->toggleAutoFuturesDemo());content.addView(autoF);
         Button backSpot=button("SPOT DEMO PORTFÖYÜNE GEÇ");backSpot.setOnClickListener(v->{page="PORTFÖY";render();});content.addView(backSpot);
         LinearLayout controls=card();
         LinearLayout modes=new LinearLayout(this);modes.setOrientation(0);
@@ -629,7 +629,7 @@ public class MainActivity extends Activity {
         for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions()){
             LinearLayout pc=card();int col="LONG".equals(p.direction)?GREEN:RED;
             line(pc,p.symbol+" • "+p.direction,p.isClosed()?"KAPALI":"AÇIK",col);
-            line(pc,"Giriş / son fiyat",fmt.format(p.entryPrice)+" / "+fmt.format(p.getMarkPrice()),WHITE);
+            line(pc,"Giriş / mark fiyat",fmt.format(p.entryPrice)+" / "+fmt.format(p.getMarkPrice()),WHITE);
             line(pc,"Miktar / kaldıraç",fmt.format(p.quantity)+" • "+fmt.format(p.leverage)+"x",MUTED);
             line(pc,"Stop / hedef",fmt.format(p.stopPrice)+" / "+fmt.format(p.targetPrice),WHITE);
             line(pc,"Tahmini likidasyon",fmt.format(p.getLiquidationPrice())+" USDT",RED);
@@ -672,9 +672,9 @@ public class MainActivity extends Activity {
         worker.execute(()->{
             int updated=0,closed=0;
             try{
-                JSONArray quotes=new JSONArray(getFutures("/fapi/v1/ticker/price"));
+                JSONArray quotes=new JSONArray(getFutures("/fapi/v1/premiumIndex"));
                 HashMap<String,Double> prices=new HashMap<>();
-                for(int i=0;i<quotes.length();i++){JSONObject q=quotes.getJSONObject(i);prices.put(q.optString("symbol"),q.optDouble("price"));}
+                for(int i=0;i<quotes.length();i++){JSONObject q=quotes.getJSONObject(i);prices.put(q.optString("symbol"),q.optDouble("markPrice"));}
                 for(FuturesPaperTradingEngine.Position p:open){Double price=prices.get(p.symbol);if(price!=null&&price>0){List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,price);updated++;closed+=done.size();}}
             }catch(Exception ignored){}
             saveFuturesPaper();final int u=updated,c=closed;futuresPriceBusy=false;
