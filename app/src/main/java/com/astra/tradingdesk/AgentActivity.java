@@ -249,8 +249,8 @@ public class AgentActivity extends Activity {
                 if(!(child instanceof LinearLayout))continue;
                 LinearLayout card=(LinearLayout)child;if(card.getChildCount()<2)continue;
                 TextView label=(TextView)card.getChildAt(0),body=(TextView)card.getChildAt(1);
-                String who=String.valueOf(label.getText()),content=String.valueOf(body.getText());
-                boolean user="SEN".equals(who);
+                String shown=String.valueOf(label.getText()),content=String.valueOf(body.getText());
+                boolean user="SEN".equals(shown);String who=user?"SEN":shown.replaceFirst("^✦  ","");
                 JSONObject item=new JSONObject();item.put("who",who);item.put("body",content);item.put("user",user);current.put(item);
                 if("Yeni sohbet".equals(title)&&user)title=content.length()>42?content.substring(0,42)+"…":content;
             }
