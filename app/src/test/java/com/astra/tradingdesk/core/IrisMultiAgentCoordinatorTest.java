@@ -65,7 +65,7 @@ public class IrisMultiAgentCoordinatorTest {
 
     @Test public void standaloneDecisionLineIsCaseInsensitiveAndCounted() {
         IrisMultiAgentCoordinator c=new IrisMultiAgentCoordinator(Collections.singletonList(
-                new FakeProvider("explicit","Analiz tamamlandı.\\nkarar: bekle\\nRisk yüksek.")),null);
+                new FakeProvider("explicit","Analiz tamamlandı.\nkarar: bekle\nRisk yüksek.")),null);
         assertTrue(c.analyze("test").consensus.contains("BEKLE (AL 0, SAT 0, BEKLE 1)"));
     }
 
