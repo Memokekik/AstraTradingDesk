@@ -68,6 +68,9 @@ public class FuturesBacktestEngineTest {
                 FuturesBacktestEngine.Config.conservativeDefaults();
         assertEquals(0.05, c.feePctPerSide, 0.000001);
         assertEquals(0.05, c.slippagePctPerSide, 0.000001);
-        assertEquals(0.01, c.fundingRatePer8h, 0.000001);\n        FuturesBacktestEngine.Config negativeFunding =\n                new FuturesBacktestEngine.Config(1000, 0.5, 0.05, 0.05, -0.01);\n        assertEquals(-0.01, negativeFunding.fundingRatePer8h, 0.000001);
+        assertEquals(0.01, c.fundingRatePer8h, 0.000001);
+        FuturesBacktestEngine.Config negativeFunding =
+                new FuturesBacktestEngine.Config(1000, 0.5, 0.05, 0.05, -0.01);
+        assertEquals(-0.01, negativeFunding.fundingRatePer8h, 0.000001);
     }
 }
