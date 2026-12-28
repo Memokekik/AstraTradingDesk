@@ -72,7 +72,7 @@ public class IrisMultiAgentCoordinatorTest {
         assertFalse(r.replies.get(1).success);
         assertTrue(r.replies.get(1).text.contains("servis çevrimdışı"));
         assertTrue(r.consensus.contains("AL"));
-        assertFalse(r.consensus.contains("SAT"));
+        assertTrue(r.consensus.contains("AL (AL 1, SAT 0, BEKLE 0)"));
     }
 
     @Test public void blankAgentReplyIsNotCountedAsSuccessfulVote() {
