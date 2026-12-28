@@ -698,26 +698,30 @@ public class MainActivity extends Activity {
                         candidates.add(o);
                 }
                 candidates.sort((a,b)->Double.compare(b.optDouble("quoteVolume"),a.optDouble("quoteVolume")));
-                int limit=Math.min(35,candidates.size());
+                int limit=Math.min(15,candidates.size());
+                String trendInterval="15m".equals(quickInterval)?"4h":"1h";
+                String structureInterval="15m".equals(quickInterval)?"1h":"15m";
                 for(int i=0;i<limit;i++){
                     String sym=candidates.get(i).optString("symbol");
                     try{
-                        JSONArray rows=new JSONArray(getFutures("/fapi/v1/klines?symbol="+sym+"&interval="+quickInterval+"&limit=100"));
-                        int n=rows.length();long now=System.currentTimeMillis();
-                        while(n>0&&rows.getJSONArray(n-1).getLong(6)>=now)n--;
-                        if(n<60)continue;
-                        double[] o=new double[n],h=new double[n],l=new double[n],cl=new double[n],vol=new double[n];
-                        for(int j=0;j<n;j++){JSONArray k=rows.getJSONArray(j);o[j]=k.getDouble(1);h[j]=k.getDouble(2);l[j]=k.getDouble(3);cl[j]=k.getDouble(4);vol[j]=k.getDouble(5);}
-                        FuturesSignalEngine.Result r=FuturesSignalEngine.analyze(sym,o,h,l,cl,vol);
-                        if(r!=null)found.add(r);checked++;
+                        double[][] trend=closedFuturesCandles(sym,trendInterval);
+                        double[][] structure=closedFuturesCandles(sym,structureInterval);
+                        double[][] entry=closedFuturesCandles(sym,quickInterval);
+                        if(trend==null||structure==null||entry==null)continue;
+                        FuturesSignalEngine.Result r=FuturesSignalEngine.analyzeMultiTimeframe(
+                                sym,trend[0],trend[1],trend[2],trend[3],trend[4],
+                                structure[0],structure[1],structure[2],structure[3],structure[4],
+                                entry[0],entry[1],entry[2],entry[3],entry[4]);
+                        if(r!=null)found.add(r);
+                        checked++;
                     }catch(Exception ex){errors++;}
-                    try{Thread.sleep(80);}catch(InterruptedException ex){Thread.currentThread().interrupt();break;}
+                    try{Thread.sleep(100);}catch(InterruptedException ex){Thread.currentThread().interrupt();break;}
                 }
             }catch(Exception ex){errors++;}
-            found.sort((a,b)->Integer.compare(Math.abs(b.score),Math.abs(a.score)));
+            found.sort((a,b)->Double.compare(b.rewardRisk,a.rewardRisk));
             ArrayList<FuturesSignalEngine.Result> top=new ArrayList<>(found.subList(0,Math.min(10,found.size())));
             final int ok=checked,fail=errors;
-            runOnUiThread(()->{quickSignals.clear();quickSignals.addAll(top);quickBusy=false;page="HIZLI";status.setText("Futures tarama • "+ok+" analiz • "+fail+" veri hatası • "+top.size()+" aday");render();});
+            runOnUiThread(()->{quickSignals.clear();quickSignals.addAll(top);quickBusy=false;page="FUTURES";status.setText("Futures çoklu zaman analizi • "+ok+" kontrol • "+fail+" veri hatası • "+top.size()+" teyitli aday");render();});
         });
     }
 
