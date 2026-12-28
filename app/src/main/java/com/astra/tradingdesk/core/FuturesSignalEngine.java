@@ -64,7 +64,7 @@ public final class FuturesSignalEngine {
         double entryPrice=m5Close[n-1];
         double atr=atr(m5High,m5Low,m5Close,14);
         double minDistance=Math.max(atr*1.25,entryPrice*0.0025);
-        double maxDistance=atr*2.75;
+        double maxDistance=atr*4.0;
         double stopDistance=direction>0?entryPrice-swingLow:swingHigh-entryPrice;
         stopDistance=Math.max(stopDistance,minDistance);
         if(!Double.isFinite(stopDistance)||stopDistance>maxDistance)return null;
