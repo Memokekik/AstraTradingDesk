@@ -69,4 +69,31 @@ public class IrisMultiAgentCoordinatorTest {
         assertTrue(c.analyze("test").consensus.contains("BEKLE (AL 0, SAT 0, BEKLE 1)"));
     }
 
+
+    @Test public void failedAgentIsReportedAndExcludedFromConsensus() {
+        IrisAiProvider failed=new IrisAiProvider() {
+            public String id(){return "offline";}
+            public String role(){return "risk uzmanı";}
+            public boolean isConfigured(){return true;}
+            public String generate(String prompt) throws Exception {throw new IllegalStateException("servis çevrimdışı");}
+        };
+        IrisMultiAgentCoordinator c=new IrisMultiAgentCoordinator(Arrays.asList(
+                new FakeProvider("a","KARAR: AL"),failed),null);
+        IrisMultiAgentCoordinator.Result r=c.analyze("test");
+        assertEquals(2,r.replies.size());
+        assertFalse(r.replies.get(1).success);
+        assertTrue(r.replies.get(1).text.contains("servis çevrimdışı"));
+        assertTrue(r.consensus.contains("AL"));
+        assertTrue(r.consensus.contains("AL (AL 1, SAT 0, BEKLE 0)"));
+    }
+
+    @Test public void blankAgentReplyIsNotCountedAsSuccessfulVote() {
+        IrisMultiAgentCoordinator c=new IrisMultiAgentCoordinator(Arrays.asList(
+                new FakeProvider("empty","   "),new FakeProvider("valid","KARAR: BEKLE")),null);
+        IrisMultiAgentCoordinator.Result r=c.analyze("test");
+        assertFalse(r.replies.get(0).success);
+        assertTrue(r.replies.get(1).success);
+        assertTrue(r.consensus.contains("BEKLE"));
+    }
+
 }
