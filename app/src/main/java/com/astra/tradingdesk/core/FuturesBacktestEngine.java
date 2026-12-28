@@ -15,17 +15,17 @@ public final class FuturesBacktestEngine {
     private FuturesBacktestEngine() {}
 
     public static final class Candle {
-        public final long closeTime;
+        public final long openTime, closeTime;
         public final double open, high, low, close, volume;
 
-        public Candle(long closeTime, double open, double high, double low,
+        public Candle(long openTime, long closeTime, double open, double high, double low,
                       double close, double volume) {
-            if (closeTime <= 0 || !positive(open) || !positive(high) || !positive(low)
+            if (openTime <= 0 || closeTime <= openTime || !positive(open) || !positive(high) || !positive(low)
                     || !positive(close) || !Double.isFinite(volume) || volume < 0
                     || high < Math.max(open, close) || low > Math.min(open, close)) {
                 throw new IllegalArgumentException("Geçersiz tarihsel mum.");
             }
-            this.closeTime = closeTime;
+            this.openTime = openTime; this.closeTime = closeTime;
             this.open = open; this.high = high; this.low = low;
             this.close = close; this.volume = volume;
         }
@@ -142,7 +142,7 @@ public final class FuturesBacktestEngine {
             exit *= isLong ? 1 - slip : 1 + slip;
             double gross = (isLong ? exit - entry : entry - exit) * quantity;
             double fees = (entry + exit) * quantity * config.feePctPerSide / 100.0;
-            long heldMs = Math.max(0, exitTime - entryCandle.closeTime);
+            long heldMs = Math.max(0, exitTime - entryCandle.openTime);
             long fundingEvents = heldMs / FUNDING_INTERVAL_MS;
             double funding = entry * quantity * config.fundingRatePer8h / 100.0 * fundingEvents;
             double net = gross - fees - entry * quantity * slip - funding;
@@ -151,7 +151,7 @@ public final class FuturesBacktestEngine {
             else { losses++; grossLoss += -net; }
             peak = Math.max(peak, equity);
             if (peak > 0) maxDd = Math.max(maxDd, (peak - equity) * 100.0 / peak);
-            trades.add(new Trade(signal.direction, entryCandle.closeTime, exitTime,
+            trades.add(new Trade(signal.direction, entryCandle.openTime, exitTime,
                     entry, exit, quantity, net, reason));
             i = Math.max(i, exitIndex);
             if (equity <= 0) break;
