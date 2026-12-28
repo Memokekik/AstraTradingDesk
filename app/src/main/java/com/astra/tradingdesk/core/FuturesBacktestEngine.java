@@ -69,6 +69,8 @@ public final class FuturesBacktestEngine {
         public final int wins, losses;
         public final double startingEquity, endingEquity, netPnl, winRatePct,
                 maxDrawdownPct, profitFactor;
+        /** Realized equity plus closed-candle unrealized equity; not tick-level intrabar drawdown. */
+        public final String maxDrawdownBasis = "REALIZED_AND_CLOSED_CANDLE_MARK_TO_MARKET";
         private Result(List<Trade> trades, int wins, int losses, double start,
                        double end, double maxDd, double grossWin, double grossLoss) {
             this.trades = Collections.unmodifiableList(new ArrayList<>(trades));
@@ -146,6 +148,21 @@ public final class FuturesBacktestEngine {
                     exit = isLong ? Math.max(bar.open, target) : Math.min(bar.open, target);
                     reason = "HEDEF"; exitTime = bar.closeTime; exitIndex = j; break;
                 }
+
+                // Track equity at each fully closed candle while the position is open.
+                // This captures unrealized drawdown without assuming an intrabar price path.
+                double markGross = (bar.close - entry) * quantity * (isLong ? 1.0 : -1.0);
+                double markFees = (entry + bar.close) * quantity * config.feePctPerSide / 100.0;
+                double markFunding = historicalFundingRates == null
+                        ? entry * quantity * config.fundingRatePer8h / 100.0
+                            * Math.max(0, bar.closeTime / FUNDING_INTERVAL_MS
+                                - entryTime / FUNDING_INTERVAL_MS) * (isLong ? 1.0 : -1.0)
+                        : calculateHistoricalFunding(entry, quantity, isLong, entryTime,
+                            bar.closeTime, historicalFundingRates);
+                double markedEquity = equity + markGross - markFees - markFunding;
+                peak = Math.max(peak, markedEquity);
+                if (peak > 0) maxDd = Math.max(maxDd,
+                        (peak - markedEquity) * 100.0 / peak);
             }
             exit *= isLong ? 1 - slip : 1 + slip;
             double gross = (isLong ? exit - entry : entry - exit) * quantity;
