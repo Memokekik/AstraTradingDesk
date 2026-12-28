@@ -136,6 +136,7 @@ public final class FuturesBacktestEngine {
             long exitTime = m5.get(m5.size() - 1).closeTime;
             String reason = "VERİ SONU";
             int exitIndex = m5.size() - 1;
+            long entryTime = entryCandle.openTime;
             for (int j = i; j < m5.size(); j++) {
                 Candle bar = m5.get(j);
                 boolean stopHit = isLong ? bar.low <= stop : bar.high >= stop;
@@ -167,7 +168,6 @@ public final class FuturesBacktestEngine {
             exit *= isLong ? 1 - slip : 1 + slip;
             double gross = (isLong ? exit - entry : entry - exit) * quantity;
             double fees = (entry + exit) * quantity * config.feePctPerSide / 100.0;
-            long entryTime = entryCandle.openTime;
             double funding = historicalFundingRates == null
                     ? entry * quantity * config.fundingRatePer8h / 100.0
                         * Math.max(0, exitTime / FUNDING_INTERVAL_MS - entryTime / FUNDING_INTERVAL_MS)
