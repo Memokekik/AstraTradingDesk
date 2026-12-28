@@ -97,16 +97,7 @@ public class AgentActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
-        LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(8)); root.setBackgroundColor(BG); setContentView(root);
-        LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back=text("←",25,Color.rgb(195,145,255),true);back.setPadding(0,0,dp(12),0);header.addView(back);back.setOnClickListener(v->finish());
-        TextView title=text("IRIS AI",23,Color.rgb(207,170,255),true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        Button cloudSetup=new Button(this);cloudSetup.setText("⚙");cloudSetup.setTextSize(16);cloudSetup.setAllCaps(false);cloudSetup.setTextColor(Color.rgb(210,180,255));cloudSetup.setBackground(shape(PANEL,Color.rgb(100,65,155)));header.addView(cloudSetup,new LinearLayout.LayoutParams(dp(44),dp(40)));cloudSetup.setOnClickListener(v->showCloudSettings());
-        TextView mode=text("IRIS CORE",9,GREEN,true);mode.setPadding(dp(7),0,0,0);header.addView(mode);root.addView(header);
-        TextView sub=text("Kişisel yapay zekâ asistanın  •  Sohbet ve piyasa zekâsı",10,MUTED,false); sub.setPadding(0,dp(4),0,dp(10)); root.addView(sub);
-        ScrollView pageScroll=new ScrollView(this);pageScroll.setFillViewport(false);pageScroll.setVerticalScrollBarEnabled(false);
-        LinearLayout pageContent=new LinearLayout(this);pageContent.setOrientation(1);pageScroll.addView(pageContent);
-        root.addView(pageScroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(12),dp(8),dp(12),dp(6));root.setBackgroundColor(BG);setContentView(root);
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("tr","TR"));});
         wakeEnabled=getSharedPreferences("iris_voice_settings",MODE_PRIVATE).getBoolean("wake_enabled",false);
         wakeController=new VoiceWakeController(this,new VoiceWakeController.Listener(){
@@ -196,6 +187,44 @@ public class AgentActivity extends Activity {
         scroll=scroll;
         send.setOnClickListener(v->submit());input.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){submit();return true;}return false;});
         addMessage("IRIS","Merhaba! Ben IRIS. Sana piyasa analizi, strateji önerileri, teknik eğitim ve günlük konularda yardımcı olabilirim. İstersen mikrofon düğmesine dokunarak sesli konuşmayı başlatabilirsin.",false);
+    }
+
+    private void showChatSidebar(){
+        final String[] items={"＋  Yeni sohbet","◷  Son konuşmalar","✧  Model ve sağlayıcılar","▤  Bilgi tabanı","⚙  Ajan ayarları","◉  Yerel modeli yönet","✦  Kendini geliştir","☁  IRIS hesabı ve bulut","🎙  Sesli uyandırma"};
+        new AlertDialog.Builder(this).setTitle("IRIS MENÜ").setItems(items,(dialog,which)->{
+            switch(which){
+                case 0: startNewChat();break;
+                case 1: new AlertDialog.Builder(this).setTitle("Son konuşmalar").setMessage("Bu sürümde sohbet geçmişi arayüzü hazırlanıyor. Mevcut sohbet ekranda korunuyor.").setPositiveButton("TAMAM",null).show();break;
+                case 2: showModelChoices();break;
+                case 3: showAgentSettings();break;
+                case 4: showAgentSettings();break;
+                case 5: if(modelManager.getStatus().downloaded)loadLocalModel();else{try{modelManager.startDownload();refreshModelStatus();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}}break;
+                case 6: toggleSelfImproveMode();break;
+                case 7: showCloudSettings();break;
+                case 8: toggleWakeMode();break;
+            }
+        }).show();
+    }
+    private void showModelChoices(){
+        final String[] choices={"IRIS Cloud (önerilen)","Yerel Qwen modeli","Gemini / Groq / OpenRouter ayarları"};
+        new AlertDialog.Builder(this).setTitle("MODEL SEÇİMİ").setItems(choices,(d,which)->{
+            if(which==0)showCloudSettings();
+            else if(which==1){if(modelManager.getStatus().downloaded)loadLocalModel();else{try{modelManager.startDownload();refreshModelStatus();Toast.makeText(this,"Yerel model indirme kuyruğuna alındı.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}}}
+            else showAgentSettings();
+        }).show();
+    }
+    private void showChatTools(){
+        final String[] tools={"Ajan ve model ayarları","Bilgi tabanı / öğrenme kayıtları","IRIS hesabı"};
+        new AlertDialog.Builder(this).setTitle("ARAÇLAR").setItems(tools,(d,which)->{
+            if(which==0)showAgentSettings();
+            else if(which==1)showAgentSettings();
+            else showCloudSettings();
+        }).show();
+    }
+    private void startNewChat(){
+        if(messages!=null)messages.removeAllViews();
+        addMessage("IRIS","Yeni sohbet başladı. Sana nasıl yardımcı olabilirim?",false);
+        if(input!=null)input.setText("");
     }
 
     private LinearLayout dashboardCard(){
