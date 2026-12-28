@@ -58,12 +58,10 @@ public final class IrisLearningJournal {
                 long exitCandleTime = 0L;
                 if (entryCandleTime > 0) {
                     long horizon = entryCandleTime + HORIZON_MS;
-                    for (int j = 0; j < candleCloseTimes.length; j++) {
-                        if (candleCloseTimes[j] >= horizon && positive(closes[j])) {
-                            exitPrice = closes[j];
-                            exitCandleTime = candleCloseTimes[j];
-                            break;
-                        }
+                    int exitIndex = findFirstEligibleExitIndex(candleCloseTimes, closes, horizon);
+                    if (exitIndex >= 0) {
+                        exitPrice = closes[exitIndex];
+                        exitCandleTime = candleCloseTimes[exitIndex];
                     }
                 } else if (wallNow - item.optLong("time", wallNow) >= HORIZON_MS) {
                     // Legacy journal entries did not store candle timestamps.
@@ -206,6 +204,16 @@ public final class IrisLearningJournal {
     private JSONArray read() {
         try { return new JSONArray(prefs.getString(KEY, "[]")); }
         catch (Exception ignored) { return new JSONArray(); }
+    }
+
+    /** Returns the first chronological closed candle at/after the horizon with a valid price. */
+    static int findFirstEligibleExitIndex(long[] candleCloseTimes, double[] closes, long horizon) {
+        if (candleCloseTimes == null || closes == null || candleCloseTimes.length != closes.length
+                || horizon <= 0) return -1;
+        for (int i = 0; i < candleCloseTimes.length; i++) {
+            if (candleCloseTimes[i] >= horizon && positive(closes[i])) return i;
+        }
+        return -1;
     }
 
     private static double average(double sum, int count) {
