@@ -11,6 +11,7 @@ import com.astra.tradingdesk.core.BacktestEngine;
 import com.astra.tradingdesk.core.IrisScanEngine;
 import com.astra.tradingdesk.core.AutoPaperTrader;
 import com.astra.tradingdesk.core.IrisLearningJournal;
+import com.astra.tradingdesk.core.IrisPaperTradeSync;
 import com.astra.tradingdesk.core.FuturesSignalEngine;
 import com.astra.tradingdesk.core.FuturesPaperTradingEngine;
 
@@ -56,6 +57,7 @@ public class MainActivity extends Activity {
     private double futuresDayStart=0;
     private boolean futuresPriceBusy=false;
     private IrisLearningJournal learningJournal;
+    private IrisPaperTradeSync paperTradeSync;
     private boolean autoDemoEnabled=false;
     private String autoDemoDay="";
     private double autoDemoDayStart=0;
@@ -86,8 +88,8 @@ public class MainActivity extends Activity {
         }catch(Exception ignored){}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
-    @Override protected void onResume(){super.onResume();activityResumed=true;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);if(liveChart!=null&&page.equals("TARAMA"))handler.post(liveChartLoop);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);paperTradeSync=new IrisPaperTradeSync(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
+    @Override protected void onResume(){super.onResume();activityResumed=true;if(paperTradeSync!=null)worker.execute(()->paperTradeSync.flush());handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);loadTickers();handler.postDelayed(refreshLoop,30000);if(autoDemoEnabled)handler.postDelayed(autoScanLoop,5000);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);if(liveChart!=null&&page.equals("TARAMA"))handler.post(liveChartLoop);}
     @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).apply();}super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){out.putString("iris_page",page);super.onSaveInstanceState(out);}
     @Override protected void onNewIntent(Intent intent){
@@ -189,12 +191,37 @@ public class MainActivity extends Activity {
             HashSet<String> included=new HashSet<>();for(JSONObject item:top)included.add(item.optString("symbol"));
             for(PaperTradingEngine.Position position:paper.getPositions()){
                 if(position.isClosed()||included.contains(position.symbol))continue;
-                try{JSONObject quote=new JSONObject(get("/api/v3/ticker/price?symbol="+position.symbol));paper.updatePrice(position.symbol,quote.optDouble("price"));}
+                try{JSONObject quote=new JSONObject(get("/api/v3/ticker/price?symbol="+position.symbol));for(PaperTradingEngine.Position closed:paper.updatePrice(position.symbol,quote.optDouble("price")))syncSpotPaperTrade(closed);}
                 catch(Exception ignored){/* Keep position open; retry on next refresh. */}
             }
-            runOnUiThread(()->{tickers.clear();tickers.addAll(top);for(JSONObject item:top){try{paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice"));}catch(Exception ignored){}}prefs.edit().putString("paper_state",paper.exportState()).apply();busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
+            runOnUiThread(()->{tickers.clear();tickers.addAll(top);for(JSONObject item:top){try{for(PaperTradingEngine.Position closed:paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice")))syncSpotPaperTrade(closed);}catch(Exception ignored){}}prefs.edit().putString("paper_state",paper.exportState()).apply();busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
         }catch(Exception e){runOnUiThread(()->{busy=false;status.setText("Bağlantı hatası: "+e.getMessage());});}});
     }
+    /** Queue a closed Spot demo result for the authenticated IRIS learning service. */
+    private void syncSpotPaperTrade(PaperTradingEngine.Position p){
+        if(p==null||!p.isClosed()||paperTradeSync==null)return;
+        try{
+            double gross=(p.getMarkPrice()-p.entryPrice)*p.quantity;
+            double fees=Math.max(0.0,gross-p.getRealizedPnl());
+            JSONObject event=new JSONObject();
+            event.put("trade_id","spot-"+UUID.randomUUID().toString());
+            event.put("symbol",p.symbol);
+            event.put("market","spot");
+            event.put("side","long");
+            event.put("timeframe",interval==null||interval.trim().isEmpty()?"1h":interval);
+            event.put("strategy","IRIS_DEMO_"+(p.getExitReason()==null?"CLOSE":p.getExitReason()));
+            event.put("entry_price",p.entryPrice);
+            event.put("exit_price",p.getMarkPrice());
+            event.put("quantity",p.quantity);
+            event.put("fees",fees);
+            event.put("notes","Kapanış: "+p.getExitReason()+"; yerel demo cüzdanı sonucu. Gerçek emir gönderilmedi.");
+            paperTradeSync.enqueue(event);
+            worker.execute(()->paperTradeSync.flush());
+        }catch(Exception ex){
+            android.util.Log.w("IRIS_PAPER_SYNC","Demo sonucu öğrenme kuyruğuna eklenemedi.",ex);
+        }
+    }
+
     private boolean isStablecoinPair(String symbol){
         if(!symbol.endsWith("USDT"))return true;
         String base=symbol.substring(0,symbol.length()-4);
@@ -1067,7 +1094,7 @@ public class MainActivity extends Activity {
             else{
                 line(c,"Tahmini net P/L",fmt.format(p.getUnrealizedPnl())+" USDT",p.getUnrealizedPnl()>=0?GREEN:RED);
                 Button close=button("GÜNCEL FİYATTAN KAPAT");
-                close.setOnClickListener(v->{JSONObject t=find(p.symbol);if(t==null){feedback.setText("Güncel fiyat henüz alınmadı.");return;}try{paper.close(p,t.optDouble("lastPrice"));prefs.edit().putString("paper_state",paper.exportState()).apply();render();}catch(Exception ex){feedback.setText("Pozisyon kapatılamadı.");}});
+                close.setOnClickListener(v->{JSONObject t=find(p.symbol);if(t==null){feedback.setText("Güncel fiyat henüz alınmadı.");return;}try{paper.close(p,t.optDouble("lastPrice"));syncSpotPaperTrade(p);prefs.edit().putString("paper_state",paper.exportState()).apply();render();}catch(Exception ex){feedback.setText("Pozisyon kapatılamadı.");}});
                 c.addView(close);
             }
             content.addView(c);
