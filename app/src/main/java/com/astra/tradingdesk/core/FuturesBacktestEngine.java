@@ -39,7 +39,7 @@ public final class FuturesBacktestEngine {
             if (!positive(startingEquity) || !positive(riskPct) || riskPct > 2
                     || !validRate(feePctPerSide, 0.5)
                     || !validRate(slippagePctPerSide, 1.0)
-                    || !validRate(fundingRatePer8h, 1.0)) {
+                    || !Double.isFinite(fundingRatePer8h) || Math.abs(fundingRatePer8h) > 1.0) {
                 throw new IllegalArgumentException("Backtest ayarları geçersiz.");
             }
             this.startingEquity = startingEquity; this.riskPct = riskPct;
@@ -145,7 +145,7 @@ public final class FuturesBacktestEngine {
             long entryTime = entryCandle.openTime;
             long fundingEvents = Math.max(0, exitTime / FUNDING_INTERVAL_MS
                     - entryTime / FUNDING_INTERVAL_MS);
-            double funding = entry * quantity * config.fundingRatePer8h / 100.0 * fundingEvents;
+            double funding = entry * quantity * config.fundingRatePer8h / 100.0 * fundingEvents\n                    * (isLong ? 1.0 : -1.0);
             double net = gross - fees - funding;
             equity += net;
             if (net > 0) { wins++; grossWin += net; }
