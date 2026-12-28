@@ -83,6 +83,14 @@ public final class FuturesBacktestEngine {
 
     public static Result run(String symbol, List<Candle> h1, List<Candle> m15,
                              List<Candle> m5, Config config) {
+        return run(symbol, h1, m15, m5, config, null);
+    }
+
+    /** Uses exchange-reported funding events when supplied; null keeps the explicit estimate fallback. */
+    public static Result run(String symbol, List<Candle> h1, List<Candle> m15,
+                             List<Candle> m5, Config config,
+                             List<FuturesHistoricalDataProvider.FundingRate> historicalFundingRates) {
+        validateFundingRates(historicalFundingRates);
         if (symbol == null || !symbol.matches("[A-Z0-9]{2,20}USDT")
                 || config == null) throw new IllegalArgumentException("Sembol veya ayarlar geçersiz.");
         validateSeries(h1); validateSeries(m15); validateSeries(m5);
@@ -143,10 +151,12 @@ public final class FuturesBacktestEngine {
             double gross = (isLong ? exit - entry : entry - exit) * quantity;
             double fees = (entry + exit) * quantity * config.feePctPerSide / 100.0;
             long entryTime = entryCandle.openTime;
-            long fundingEvents = Math.max(0, exitTime / FUNDING_INTERVAL_MS
-                    - entryTime / FUNDING_INTERVAL_MS);
-            double funding = entry * quantity * config.fundingRatePer8h / 100.0 * fundingEvents
-                    * (isLong ? 1.0 : -1.0);
+            double funding = historicalFundingRates == null
+                    ? entry * quantity * config.fundingRatePer8h / 100.0
+                        * Math.max(0, exitTime / FUNDING_INTERVAL_MS - entryTime / FUNDING_INTERVAL_MS)
+                        * (isLong ? 1.0 : -1.0)
+                    : calculateHistoricalFunding(entry, quantity, isLong, entryTime, exitTime,
+                        historicalFundingRates);
             double net = gross - fees - funding;
             equity += net;
             if (net > 0) { wins++; grossWin += net; }
@@ -160,6 +170,33 @@ public final class FuturesBacktestEngine {
         }
         return new Result(trades, wins, losses, config.startingEquity, equity,
                 maxDd, grossWin, grossLoss);
+    }
+
+    /** Positive result is a funding debit; negative result is a funding credit. */
+    static double calculateHistoricalFunding(double entryPrice, double quantity, boolean isLong,
+            long entryTime, long exitTime,
+            List<FuturesHistoricalDataProvider.FundingRate> rates) {
+        double total = 0;
+        double direction = isLong ? 1.0 : -1.0;
+        for (FuturesHistoricalDataProvider.FundingRate rate : rates) {
+            // Funding is charged only while the position is open at the exchange event time.
+            if (rate.fundingTime > entryTime && rate.fundingTime <= exitTime) {
+                total += entryPrice * quantity * rate.rate * direction;
+            }
+        }
+        return total;
+    }
+
+    private static void validateFundingRates(
+            List<FuturesHistoricalDataProvider.FundingRate> rates) {
+        if (rates == null) return;
+        long previous = 0;
+        for (FuturesHistoricalDataProvider.FundingRate rate : rates) {
+            if (rate == null || rate.fundingTime <= previous) {
+                throw new IllegalArgumentException("Fonlama kayıtları zaman sırasına göre ve tekrarsız olmalı.");
+            }
+            previous = rate.fundingTime;
+        }
     }
 
     private static void validateSeries(List<Candle> candles) {
