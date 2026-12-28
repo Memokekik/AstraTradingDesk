@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletionService;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -14,7 +16,7 @@ import java.util.regex.Pattern;
 
 /** Local-first multi-agent fan-out. Agents only advise; they cannot submit orders. */
 public final class IrisMultiAgentCoordinator {
-    private static final long TOTAL_TIMEOUT_SECONDS = 28L;
+    private static final long TOTAL_TIMEOUT_SECONDS = 15L;
     private static final int MAX_PARALLEL_AGENTS = 4;
 
     public interface LocalAgent { String generate(String prompt) throws Exception; }
@@ -57,8 +59,9 @@ public final class IrisMultiAgentCoordinator {
         int workerCount=Math.min(MAX_PARALLEL_AGENTS,Math.max(1,providers.size()+(local==null?0:1)));
         ExecutorService pool=Executors.newFixedThreadPool(workerCount);
         ArrayList<Future<AgentReply>> futures=new ArrayList<>();
+        CompletionService<AgentReply> completed=new ExecutorCompletionService<>(pool);
         try {
-            if (local!=null) futures.add(pool.submit(() -> {
+            if (local!=null) futures.add(completed.submit(() -> {
                 try { return new AgentReply("QWEN-LOCAL","Ana koordinatör",safe(local.generate(withRole(prompt,"yerel bağımsız analiz ve eleştirel kontrol"))),true); }
                 catch(Exception e) { return new AgentReply("QWEN-LOCAL","Ana koordinatör",message(e),false); }
             }));
@@ -72,28 +75,29 @@ public final class IrisMultiAgentCoordinator {
 
             ArrayList<AgentReply> replies=new ArrayList<>();
             long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(TOTAL_TIMEOUT_SECONDS);
-            for(Future<AgentReply> f:futures) {
+            int remainingAgents=futures.size();
+            while(remainingAgents>0) {
                 long remaining=deadline-System.nanoTime();
-                if(remaining<=0L) {
-                    f.cancel(true);
-                    replies.add(timeoutReply());
-                    continue;
-                }
+                if(remaining<=0L) break;
                 try {
-                    replies.add(f.get(remaining,TimeUnit.NANOSECONDS));
-                } catch(TimeoutException e) {
-                    f.cancel(true);
-                    replies.add(timeoutReply());
+                    Future<AgentReply> finished=completed.poll(remaining,TimeUnit.NANOSECONDS);
+                    if(finished==null) break;
+                    remainingAgents--;
+                    try {
+                        replies.add(finished.get());
+                    } catch(ExecutionException e) {
+                        Throwable cause=e.getCause();
+                        String detail=cause instanceof Exception?message((Exception)cause):"Beklenmeyen ajan hatası.";
+                        replies.add(new AgentReply("AJAN","Çalışma hatası",detail,false));
+                    }
                 } catch(InterruptedException e) {
                     Thread.currentThread().interrupt();
-                    f.cancel(true);
-                    replies.add(new AgentReply("AJAN","İptal","Analiz kullanıcı/iş parçacığı kesintisi nedeniyle durduruldu.",false));
                     break;
-                } catch(ExecutionException e) {
-                    Throwable cause=e.getCause();
-                    String detail=cause instanceof Exception?message((Exception)cause):"Beklenmeyen ajan hatası.";
-                    replies.add(new AgentReply("AJAN","Çalışma hatası",detail,false));
                 }
+            }
+            if(remainingAgents>0) {
+                for(Future<AgentReply> f:futures) if(!f.isDone()) f.cancel(true);
+                for(int i=0;i<remainingAgents;i++) replies.add(timeoutReply());
             }
             return new Result(replies,buildConsensus(replies));
         } finally {
@@ -113,7 +117,7 @@ public final class IrisMultiAgentCoordinator {
     }
 
     private static AgentReply timeoutReply() {
-        return new AgentReply("AJAN","Zaman aşımı","Tüm çoklu ajan analizi için toplam 28 saniyelik süre doldu.",false);
+        return new AgentReply("AJAN","Zaman aşımı","Hızlı yanıt için ayrılan toplam 15 saniyelik süre doldu.",false);
     }
 
     private static String safe(String value) {
