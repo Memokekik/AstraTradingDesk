@@ -59,6 +59,8 @@ public class MainActivity extends Activity {
     private IrisLearningJournal learningJournal;
     private IrisPaperTradeSync paperTradeSync;
     private boolean autoDemoEnabled=false;
+    private boolean autoFuturesBusy=false;
+    private String autoFuturesStatus="Henüz otomatik Futures taraması yapılmadı.";
     private String autoDemoDay="";
     private double autoDemoDayStart=0;
     private String autoDemoStatus="Henüz demo taraması yapılmadı.";
@@ -550,6 +552,7 @@ public class MainActivity extends Activity {
     // Scans the highest-volume USDT spot pairs on CLOSED 1h candles. Runs every five minutes while app is open.
     private void scanOneHourMarket(){
         if(scanBusy)return;
+        if(autoDemoEnabled)scanAndExecuteAutoFutures();
         scanBusy=true;scanCandidates.clear();scanResults.clear();page="PİYASA";render();
         if(tickers.isEmpty()){
             worker.execute(()->{try{JSONArray a=new JSONArray(get("/api/v3/ticker/24hr"));ArrayList<JSONObject> list=new ArrayList<>();for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String s=o.optString("symbol");if(s.endsWith("USDT")&&!isStablecoinPair(s))list.add(o);}list.sort((x,y)->Double.compare(y.optDouble("quoteVolume"),x.optDouble("quoteVolume")));runOnUiThread(()->{tickers.clear();tickers.addAll(list);scanBusy=false;scanOneHourMarket();});}catch(Exception e){runOnUiThread(()->{scanBusy=false;status.setText("Binance verisi alınamadı: "+e.getMessage());render();});}});
@@ -1031,6 +1034,69 @@ public class MainActivity extends Activity {
             else if(!result.messages.isEmpty())autoDemoStatus=result.messages.get(0);
         }catch(Exception e){autoDemoStatus="Güvenli duruş: "+e.getMessage();}
     }
+    /**
+     * Runs the USDT-M Futures scanner alongside the Spot scan while IRIS autonomous
+     * demo mode is enabled. This path is simulation-only and never submits exchange orders.
+     */
+    private void scanAndExecuteAutoFutures(){
+        if(!autoDemoEnabled||autoFuturesBusy)return;
+        autoFuturesBusy=true;
+        worker.execute(()->{
+            ArrayList<FuturesSignalEngine.Result> found=new ArrayList<>();
+            int checked=0,errors=0;
+            try{
+                JSONArray market=new JSONArray(getFutures("/fapi/v1/ticker/24hr"));
+                ArrayList<JSONObject> candidates=new ArrayList<>();
+                for(int i=0;i<market.length();i++){
+                    JSONObject o=market.getJSONObject(i);String sym=o.optString("symbol");
+                    if(sym.endsWith("USDT")&&"TRADING".equals(o.optString("status","TRADING"))
+                            &&!isStablecoinPair(sym)&&o.optDouble("quoteVolume")>=1000000)
+                        candidates.add(o);
+                }
+                candidates.sort((a,b)->Double.compare(b.optDouble("quoteVolume"),a.optDouble("quoteVolume")));
+                int limit=Math.min(35,candidates.size());
+                for(int i=0;i<limit;i++){
+                    String sym=candidates.get(i).optString("symbol");
+                    try{
+                        JSONArray rows=new JSONArray(getFutures("/fapi/v1/klines?symbol="+sym+"&interval=5m&limit=100"));
+                        int n=rows.length();long now=System.currentTimeMillis();
+                        while(n>0&&rows.getJSONArray(n-1).getLong(6)>=now)n--;
+                        if(n<60)continue;
+                        double[] o=new double[n],h=new double[n],l=new double[n],cl=new double[n],vol=new double[n];
+                        for(int j=0;j<n;j++){JSONArray k=rows.getJSONArray(j);o[j]=k.getDouble(1);h[j]=k.getDouble(2);l[j]=k.getDouble(3);cl[j]=k.getDouble(4);vol[j]=k.getDouble(5);}
+                        FuturesSignalEngine.Result signal=FuturesSignalEngine.analyze(sym,o,h,l,cl,vol);
+                        if(signal!=null)found.add(signal);
+                        checked++;
+                    }catch(Exception ex){errors++;}
+                    try{Thread.sleep(80);}catch(InterruptedException ex){Thread.currentThread().interrupt();break;}
+                }
+            }catch(Exception ex){errors++;}
+            found.sort((a,b)->Integer.compare(Math.abs(b.score),Math.abs(a.score)));
+            int opened=0,skipped=0;
+            ArrayList<String> notes=new ArrayList<>();
+            if(autoDemoEnabled){
+                ensureFuturesDay();
+                for(FuturesSignalEngine.Result signal:found){
+                    if(futuresPaper.getOpenCount()>=5)break;
+                    try{
+                        FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(
+                                signal,futuresEquity(),futuresDailyPnl(),5,0.2,3,2.0,0.05,0.05,50);
+                        if(result.opened())opened++;else{skipped++;if(notes.size()<2)notes.add(result.message);}
+                    }catch(Exception ex){skipped++;if(notes.size()<2)notes.add(ex.getMessage());}
+                }
+                if(opened>0){
+                    saveFuturesPaper();
+                    if(activityResumed){handler.removeCallbacks(futuresPriceLoop);handler.postDelayed(futuresPriceLoop,15000);}
+                }
+            }
+            final int analyzed=checked,failures=errors,newPositions=opened,rejected=skipped;
+            final String detail=notes.isEmpty()?"":(" • "+String.join(" / ",notes));
+            autoFuturesStatus="Futures 5m: "+analyzed+" analiz • "+newPositions+" yeni demo pozisyon • "+rejected+" aday reddedildi • "+failures+" veri hatası"+detail;
+            autoFuturesBusy=false;
+            if(activityResumed&&page.equals("HIZLI"))runOnUiThread(()->{if(page.equals("HIZLI"))render();});
+        });
+    }
+
     private void toggleAutoDemo(){
         autoDemoEnabled=!autoDemoEnabled;
         prefs.edit().putBoolean("auto_demo_enabled",autoDemoEnabled).apply();
@@ -1043,8 +1109,8 @@ public class MainActivity extends Activity {
         content.addView(txt("Yalnızca sanal portföy. Binance'e emir gönderilmez; gerçek bakiye kullanılmaz.",10,MUTED,false));
         LinearLayout auto=card();
         line(auto,"IRIS otonom demo",autoDemoEnabled?"AÇIK":"KAPALI",autoDemoEnabled?GREEN:CYAN);
-        auto.addView(txt("Son durum: "+autoDemoStatus,11,autoDemoStatus.contains("açıldı")?GREEN:MUTED,false));
-        auto.addView(txt("1.000 USDT sanal sermaye • işlem başına %1 risk • günlük %3 zarar durdurma • en fazla 3 açık pozisyon • toplam açık pozisyon büyüklüğü en fazla %30 sermaye. Yalnızca AL puanı 22+ olan adaylar değerlendirilir.",10,MUTED,false));
+        auto.addView(txt("Spot: "+autoDemoStatus,11,autoDemoStatus.contains("açıldı")?GREEN:MUTED,false));auto.addView(txt("Futures: "+autoFuturesStatus,11,autoFuturesStatus.contains("yeni demo pozisyon")?GREEN:MUTED,false));
+        auto.addView(txt("SPOT: 1.000 USDT sanal cüzdan • işlem başına %1 risk • en fazla 3 açık pozisyon. FUTURES: ayrı 1.000 USDT sanal özkaynak • 2x demo kaldıraç (3x üst sınır) • en fazla 5 açık LONG/SHORT pozisyon • toplam açık risk %3 • günlük zarar durdurma %3. Her iki piyasa eş zamanlı taranır; yalnızca demo işlem yapılır.",10,MUTED,false));
         Button autoButton=button(autoDemoEnabled?"OTONOM DEMO'YU DURDUR":"OTONOM DEMO'YU BAŞLAT");auto.addView(autoButton);autoButton.setOnClickListener(v->toggleAutoDemo());
         content.addView(auto);
         LinearLayout form=card();
