@@ -96,4 +96,10 @@ public class IrisMultiAgentCoordinatorTest {
         assertTrue(r.consensus.contains("BEKLE"));
     }
 
+    @Test public void unstructuredTextDoesNotCreateVote() {
+        IrisMultiAgentCoordinator c=new IrisMultiAgentCoordinator(Collections.singletonList(
+                new FakeProvider("vague","Bence AL düşünülebilir ama emin değilim.")),null);
+        assertTrue(c.analyze("test").consensus.contains("Standart KARAR"));
+    }
+
 }
