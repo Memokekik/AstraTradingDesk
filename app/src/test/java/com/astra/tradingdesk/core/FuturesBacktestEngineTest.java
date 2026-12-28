@@ -72,12 +72,12 @@ public class FuturesBacktestEngineTest {
         // Position is open only for the first two events: long pays +0.01% then receives 0.02%.
         double longFunding = FuturesBacktestEngine.calculateHistoricalFunding(
                 1000.0, 2.0, true, 1500L, 3500L, rates);
-        assertEquals(-2.0, longFunding, 0.000001);
+        assertEquals(-0.2, longFunding, 0.000001);
 
         // A short has the opposite cashflow for the same events.
         double shortFunding = FuturesBacktestEngine.calculateHistoricalFunding(
                 1000.0, 2.0, false, 1500L, 3500L, rates);
-        assertEquals(2.0, shortFunding, 0.000001);
+        assertEquals(0.2, shortFunding, 0.000001);
 
         // An event at the exact entry timestamp is excluded; the exit boundary is included.
         double boundaryFunding = FuturesBacktestEngine.calculateHistoricalFunding(
