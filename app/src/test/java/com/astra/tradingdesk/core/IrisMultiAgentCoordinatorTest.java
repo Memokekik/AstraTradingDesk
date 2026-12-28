@@ -57,4 +57,16 @@ public class IrisMultiAgentCoordinatorTest {
         assertFalse(received.get().contains("\\nUzman rolün:"));
         assertTrue(received.get().contains("\n\nBTC analizi"));
     }
+    @Test public void narrativeMentionOfDecisionDoesNotBecomeVote() {
+        IrisMultiAgentCoordinator c=new IrisMultiAgentCoordinator(Collections.singletonList(
+                new FakeProvider("narrative","Önceki raporda KARAR: AL yazıyordu; bu yalnızca bir açıklama.")),null);
+        assertTrue(c.analyze("test").consensus.contains("Standart KARAR"));
+    }
+
+    @Test public void standaloneDecisionLineIsCaseInsensitiveAndCounted() {
+        IrisMultiAgentCoordinator c=new IrisMultiAgentCoordinator(Collections.singletonList(
+                new FakeProvider("explicit","Analiz tamamlandı.\\nkarar: bekle\\nRisk yüksek.")),null);
+        assertTrue(c.analyze("test").consensus.contains("BEKLE (AL 0, SAT 0, BEKLE 1)"));
+    }
+
 }
