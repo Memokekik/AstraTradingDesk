@@ -63,6 +63,32 @@ public class FuturesBacktestEngineTest {
         assertTrue(result.endingEquity == result.startingEquity + result.netPnl);
     }
 
+    @Test public void historicalProviderRejectsInvalidSymbolsAndFundingRecords() {
+        try {
+            FuturesHistoricalDataProvider.validateSymbol("BTCBUSD");
+            fail("Only USDT-M symbols are accepted");
+        } catch (IllegalArgumentException expected) { }
+        try {
+            new FuturesHistoricalDataProvider.FundingRate(0L, 0.0001);
+            fail("Funding timestamp must be positive");
+        } catch (IllegalArgumentException expected) { }
+        try {
+            new FuturesHistoricalDataProvider.FundingRate(1000L, Double.NaN);
+            fail("Funding rate must be finite");
+        } catch (IllegalArgumentException expected) { }
+    }
+
+    @Test public void rejectsDuplicateHistoricalFundingEvents() {
+        List<FuturesHistoricalDataProvider.FundingRate> rates = new ArrayList<>();
+        rates.add(new FuturesHistoricalDataProvider.FundingRate(2000L, 0.0001));
+        rates.add(new FuturesHistoricalDataProvider.FundingRate(2000L, 0.0002));
+        try {
+            FuturesBacktestEngine.run("BTCUSDT", null, null, null,
+                    FuturesBacktestEngine.Config.conservativeDefaults(), rates);
+            fail("Duplicate funding event timestamps must be rejected");
+        } catch (IllegalArgumentException expected) { }
+    }
+
     @Test public void historicalFundingUsesSignedExchangeRatesAtActualEventTimes() {
         List<FuturesHistoricalDataProvider.FundingRate> rates = new ArrayList<>();
         rates.add(new FuturesHistoricalDataProvider.FundingRate(2000L, 0.0001));
