@@ -766,7 +766,7 @@ public class MainActivity extends Activity {
                                 futuresResearchJournal.getEvidenceScore(candidate.symbol,candidate.direction);
                         report.append("IRIS yön kanıt puanı: ")
                                 .append(evidence.ready?evidence.score+"/100":"VERİ YETERSİZ")
-                                .append(" • ").append(evidence.explanation).append("\\n");
+                                .append(" • ").append(evidence.explanation).append("\n");
                     }catch(Exception ex){
                         report.append(candidate.symbol).append(" tarihsel veri hatası: ")
                                 .append(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage())
