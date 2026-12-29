@@ -355,7 +355,7 @@ public class MainActivity extends Activity {
         double equity=sharedEquity();
         String[][] metric={{"Toplam Bakiye",fmt.format(equity)+" USDT"},{"Net Kâr/Zarar",fmt.format(sharedWallet.getRealizedPnl())+" USDT"},{"Başarı Oranı",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent)},{"Maks. Düşüş",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.maxDrawdownPercent)}};
         if(wide){LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(7),0,dp(7));for(int i=0;i<metric.length;i++){int color=i==0?CYAN:(i==1?(sharedWallet.getRealizedPnl()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)mp.setMargins(dp(5),0,0,0);metrics.addView(tile,mp);}center.addView(metrics);}
-        else{for(int rowIndex=0;rowIndex<2;rowIndex++){LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(4),0,dp(4));for(int col=0;col<2;col++){int i=rowIndex*2+col;int color=i==0?CYAN:(i==1?(paper.getRealizedTotal()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(col>0)mp.setMargins(dp(6),0,0,0);metrics.addView(tile,mp);}center.addView(metrics);}}
+        else{for(int rowIndex=0;rowIndex<2;rowIndex++){LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(4),0,dp(4));for(int col=0;col<2;col++){int i=rowIndex*2+col;int color=i==0?CYAN:(i==1?(sharedWallet.getRealizedPnl()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(col>0)mp.setMargins(dp(6),0,0,0);metrics.addView(tile,mp);}center.addView(metrics);}}
         LinearLayout scanPanel=card();
         LinearLayout scanHead=new LinearLayout(this);scanHead.setGravity(Gravity.CENTER_VERTICAL);scanHead.addView(txt("⌕  Akıllı Tarama Sonuçları",wide?13:15,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));scanHead.addView(txt("1s Zaman Dilimi",9,CYAN,true));scanPanel.addView(scanHead);
         scanPanel.addView(txt("En iyi 10 aday • 1 saatlik kapanmış mumlar • puanlar olasılık değildir",8,MUTED,false));
@@ -1200,7 +1200,7 @@ public class MainActivity extends Activity {
         LinearLayout auto=card();
         line(auto,"SPOT otonom demo",autoSpotDemoEnabled?"AÇIK":"KAPALI",autoSpotDemoEnabled?GREEN:CYAN);
         auto.addView(txt("Spot tarama: "+autoDemoStatus,11,autoDemoStatus.contains("açıldı")?GREEN:MUTED,false));
-        auto.addView(txt("Ayrı Spot cüzdanı • 1.000 USDT başlangıç • işlem başına %1 risk • en fazla 3 açık pozisyon • günlük %3 zarar durdurma. Futures işlemleri bu ekranda gösterilmez.",10,MUTED,false));
+        auto.addView(txt("Ortak Spot/Futures demo kasası • 1.000 USDT başlangıç • Spot işlem başına %1 risk • en fazla 3 açık pozisyon • günlük %3 zarar durdurma. Futures işlemleri bu ekranda gösterilmez.",10,MUTED,false));
         Button autoButton=button(autoSpotDemoEnabled?"SPOT OTOMASYONUNU DURDUR":"SPOT OTOMASYONUNU BAŞLAT");auto.addView(autoButton);autoButton.setOnClickListener(v->toggleAutoSpotDemo());
         content.addView(auto);
         LinearLayout form=card();
@@ -1222,13 +1222,13 @@ public class MainActivity extends Activity {
             render();
         }catch(Exception ex){android.widget.Toast.makeText(MainActivity.this,"Demo işlem açılmadı: "+ex.getMessage(),android.widget.Toast.LENGTH_LONG).show();}}});
         content.addView(form);
-        heading("SANAL PORTFÖY  •  1.000 USDT BAŞLANGIÇ");
-        line(content,"Başlangıç sanal bakiye",fmt.format(paper.getInitialBalance())+" USDT",WHITE);
+        heading("ORTAK DEMO KASA  •  1.000 USDT BAŞLANGIÇ");
+        line(content,"Ortak kasanın başlangıç bakiyesi",fmt.format(paper.getInitialBalance())+" USDT",WHITE);
         line(content,"Ortak kasada kullanılabilir",fmt.format(sharedWallet.getAvailableBalance())+" USDT",CYAN);
         line(content,"Spot + Futures toplam özkaynak",fmt.format(sharedEquity())+" USDT",WHITE);
         line(content,"Futures için ayrılan teminat",fmt.format(sharedWallet.getReservedFutures())+" USDT",MUTED);
-        line(content,"Gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
-        line(content,"Açık pozisyon net P/L",fmt.format(paper.getUnrealizedTotal())+" USDT",paper.getUnrealizedTotal()>=0?GREEN:RED);
+        line(content,"Spot gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
+        line(content,"Spot açık pozisyon net P/L",fmt.format(paper.getUnrealizedTotal())+" USDT",paper.getUnrealizedTotal()>=0?GREEN:RED);
         PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),paper.getInitialBalance());
         heading("IRIS PERFORMANS ANALİZİ");
         line(content,"Kapanan işlem / kazanma oranı",stats.closedTrades+" / "+String.format(Locale.US,"%.1f%%",stats.winRatePercent),CYAN);
