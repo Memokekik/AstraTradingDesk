@@ -1263,10 +1263,10 @@ public class MainActivity extends Activity {
         Button reset=button("SPOT GEÇMİŞİNİ SIFIRLA");
         reset.setOnClickListener(v->new android.app.AlertDialog.Builder(MainActivity.this)
                 .setTitle("Spot geçmişini sıfırla")
-                .setMessage("Spot işlem geçmişi silinecek. Ortak 1.000 USDT kasadaki Futures geçmişi ve açık Futures pozisyonları korunacak. Açık Spot pozisyon varsa sıfırlama yapılamaz. Devam edilsin mi?")
+                .setMessage("Kapanmış Spot işlem kayıtları listeden temizlenecek. Ortak kasadaki bakiye, gerçekleşmiş kâr/zarar ve açık Spot/Futures pozisyonları korunacak. Devam edilsin mi?")
                 .setNegativeButton("VAZGEÇ",null)
                 .setPositiveButton("SIFIRLA",(dialog,which)->{
-                    try{paper.resetWallet(1000.0);rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();render();}
+                    try{paper.clearClosedHistory();rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();render();}
                     catch(Exception ex){new android.app.AlertDialog.Builder(MainActivity.this).setMessage(ex.getMessage()).setPositiveButton("TAMAM",null).show();}
                 }).show());
         content.addView(reset);
