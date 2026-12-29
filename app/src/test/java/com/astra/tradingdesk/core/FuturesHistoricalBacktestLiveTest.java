@@ -29,12 +29,16 @@ public class FuturesHistoricalBacktestLiveTest {
         org.junit.Assume.assumeTrue("Live Binance archive test is opt-in",
                 "true".equalsIgnoreCase(System.getenv("IRIS_RUN_LIVE_BACKTEST")));
 
-        long now = System.currentTimeMillis();
-        long start = now - 90L * 24L * 60L * 60L * 1000L;
-        List<FuturesBacktestEngine.Candle> h1 = fetchKlines("1h", start, now);
-        List<FuturesBacktestEngine.Candle> m15 = fetchKlines("15m", start, now);
-        List<FuturesBacktestEngine.Candle> m5 = fetchKlines("5m", start, now);
-        List<FuturesHistoricalDataProvider.FundingRate> funding = fetchFunding(start, now);
+        // Binance publishes fundingRate archives monthly; the current partial month may not exist.
+        // Anchor all three windows to the latest completed calendar month for complete funding coverage.
+        YearMonth lastArchivedMonth = YearMonth.now(ZoneOffset.UTC).minusMonths(1);
+        long coverageEnd = lastArchivedMonth.atEndOfMonth().atTime(23, 59, 59, 999_000_000)
+                .toInstant(ZoneOffset.UTC).toEpochMilli();
+        long start = coverageEnd - 90L * 24L * 60L * 60L * 1000L;
+        List<FuturesBacktestEngine.Candle> h1 = fetchKlines("1h", start, coverageEnd);
+        List<FuturesBacktestEngine.Candle> m15 = fetchKlines("15m", start, coverageEnd);
+        List<FuturesBacktestEngine.Candle> m5 = fetchKlines("5m", start, coverageEnd);
+        List<FuturesHistoricalDataProvider.FundingRate> funding = fetchFunding(start, coverageEnd);
 
         assertTrue("90-day 1h archive is incomplete: " + h1.size(), h1.size() >= 2100);
         assertTrue("90-day 15m archive is incomplete: " + m15.size(), m15.size() >= 8400);
@@ -42,7 +46,7 @@ public class FuturesHistoricalBacktestLiveTest {
         assertTrue("Historical funding archive is empty", !funding.isEmpty());
 
         for (int days : new int[]{30, 60, 90}) {
-            long cutoff = now - days * 24L * 60L * 60L * 1000L;
+            long cutoff = coverageEnd - days * 24L * 60L * 60L * 1000L;
             List<FuturesBacktestEngine.Candle> a = candlesSince(h1, cutoff);
             List<FuturesBacktestEngine.Candle> b = candlesSince(m15, cutoff);
             List<FuturesBacktestEngine.Candle> c = candlesSince(m5, cutoff);
@@ -66,7 +70,8 @@ public class FuturesHistoricalBacktestLiveTest {
                     + " win_rate_pct=" + result.winRatePct + " net_pnl_usdt=" + result.netPnl
                     + " profit_factor=" + result.profitFactor
                     + " max_drawdown_pct=" + result.maxDrawdownPct
-                    + " ending_equity=" + result.endingEquity);
+                    + " ending_equity=" + result.endingEquity
+                    + " window_end_utc=" + Instant.ofEpochMilli(coverageEnd));
         }
     }
 
