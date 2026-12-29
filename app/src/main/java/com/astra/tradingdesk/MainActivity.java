@@ -14,6 +14,8 @@ import com.astra.tradingdesk.core.IrisLearningJournal;
 import com.astra.tradingdesk.core.IrisPaperTradeSync;
 import com.astra.tradingdesk.core.FuturesSignalEngine;
 import com.astra.tradingdesk.core.FuturesPaperTradingEngine;
+import com.astra.tradingdesk.core.FuturesBacktestEngine;
+import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
 
 import android.app.*;
 import android.content.Intent;
@@ -62,6 +64,8 @@ public class MainActivity extends Activity {
     private boolean autoSpotDemoEnabled=false;
     private boolean autoFuturesDemoEnabled=false;
     private boolean autoFuturesBusy=false;
+    private boolean historicalBacktestBusy=false;
+    private String historicalBacktestStatus="Henüz gerçek piyasa geçmişi backtesti çalıştırılmadı.";
     private String autoFuturesStatus="Henüz otomatik Futures taraması yapılmadı.";
     private String autoDemoDay="";
     private double autoDemoDayStart=0;
@@ -613,6 +617,15 @@ public class MainActivity extends Activity {
             c.addView(txt(r.reason,10,MUTED,false));
             content.addView(c);
         }
+        LinearLayout backtestCard=card();
+        heading("TARİHSEL VERİ BACKTESTİ");
+        backtestCard.addView(txt("Binance USDT-M geçmiş mumları ve gerçek fonlama kayıtlarıyla son 30 günü çevrimdışı simüle eder. Yalnızca ilk sıralı aday kullanılır; gerçek emir gönderilmez.",10,MUTED,false));
+        backtestCard.addView(txt(historicalBacktestStatus,11,Color.rgb(205,180,255),false));
+        Button backtestButton=button(historicalBacktestBusy?"GERÇEK VERİLER İNDİRİLİYOR…":"SEÇİLİ İLK ADAYI 30 GÜN GERİYE DÖNÜK TEST ET");
+        backtestButton.setEnabled(!historicalBacktestBusy&&!quickSignals.isEmpty());
+        backtestCard.addView(backtestButton);
+        backtestButton.setOnClickListener(v->runHistoricalFuturesBacktest());
+        content.addView(backtestCard);
         if(!quickSignals.isEmpty()){
             Button open=button("EN GÜÇLÜ 5 ADAYI DEMO İŞLEME AL");
             open.setOnClickListener(v->openTopFuturesDemo());content.addView(open);
@@ -645,6 +658,41 @@ public class MainActivity extends Activity {
         }
         content.addView(txt("DEMO ONLY • Basitleştirilmiş %0,5 bakım teminatı ve 8 saatte bir örnek %0,01 fonlama oranı kullanılır; gerçek Binance fonlama/likidasyon hesabı değildir. Gerçek emir gönderilmez.",10,MUTED,false));
         handler.removeCallbacks(futuresPriceLoop);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);
+    }
+
+
+    /** Fetches public Binance history and runs a local-only 30-day Futures simulation. */
+    private void runHistoricalFuturesBacktest(){
+        if(historicalBacktestBusy||quickSignals.isEmpty())return;
+        final String symbol=quickSignals.get(0).symbol;
+        historicalBacktestBusy=true;
+        historicalBacktestStatus=symbol+" için Binance geçmiş verileri indiriliyor…";
+        render();
+        worker.execute(()->{
+            String outcome;
+            try{
+                long end=System.currentTimeMillis();
+                long start=end-30L*24L*60L*60L*1000L;
+                FuturesHistoricalDataProvider.Dataset data=
+                        FuturesHistoricalDataProvider.fetch(symbol,start,end);
+                FuturesBacktestEngine.Result result=
+                        data.runBacktest(FuturesBacktestEngine.Config.conservativeDefaults());
+                outcome=String.format(Locale.US,
+                        "%s • 30 gün • %d işlem • kazanma %.1f%% • net P/L %.2f USDT • PF %.2f • max düşüş %.2f%% • kapanış mumlarıyla ölçüm",
+                        symbol,result.trades.size(),result.winRatePct,result.netPnl,
+                        result.profitFactor,result.maxDrawdownPct);
+                if(result.trades.isEmpty())outcome+=" • Bu aralıkta strateji sinyal üretmedi.";
+            }catch(Exception ex){
+                outcome=symbol+" backtest başarısız: "+(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage());
+            }
+            final String finalOutcome=outcome;
+            runOnUiThread(()->{
+                historicalBacktestBusy=false;
+                historicalBacktestStatus=finalOutcome;
+                status.setText("Tarihsel Futures backtest tamamlandı.");
+                if(page.equals("FUTURES")||page.equals("HIZLI"))render();
+            });
+        });
     }
 
     private void ensureFuturesDay(){
