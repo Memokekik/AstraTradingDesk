@@ -80,6 +80,19 @@ public class FuturesBacktestEngineTest {
         }
     }
 
+    @Test public void positionsDoNotOverlapWhileBacktestTradeIsOpen() {
+        List<FuturesBacktestEngine.Candle> h1 = series(70, 3_600_000L);
+        List<FuturesBacktestEngine.Candle> m15 = series(280, 900_000L);
+        List<FuturesBacktestEngine.Candle> m5 = series(850, 300_000L);
+        FuturesBacktestEngine.Result result = FuturesBacktestEngine.run(
+                "BTCUSDT", h1, m15, m5,
+                new FuturesBacktestEngine.Config(1000, 0.5, 0.05, 0.05, 0.01));
+        for (int i = 1; i < result.trades.size(); i++) {
+            assertTrue("A new position must not open before the previous one exits",
+                    result.trades.get(i).entryTime >= result.trades.get(i - 1).exitTime);
+        }
+    }
+
     @Test public void candleRejectsInvalidTimeAndOhlc() {
         try {
             new FuturesBacktestEngine.Candle(100, 100, 10, 11, 9, 10, 1);
