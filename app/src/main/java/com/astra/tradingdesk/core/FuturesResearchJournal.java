@@ -7,6 +7,8 @@ import org.json.JSONObject;
 import java.util.Locale;
 import java.util.Date;
 import java.text.SimpleDateFormat;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Persistent record of IRIS historical research runs.
@@ -34,14 +36,14 @@ public final class FuturesResearchJournal {
                 || testedAt <= 0) return;
         JSONArray old = read();
         JSONArray kept = new JSONArray();
-        // One observation per symbol/direction/window/run timestamp.
+        // Keep only the latest observation per symbol/direction/window/calendar day.
         for (int i = 0; i < old.length(); i++) {
             JSONObject item = old.optJSONObject(i);
             if (item == null) continue;
             if (symbol.equals(item.optString("symbol"))
                     && direction.equals(item.optString("direction"))
                     && days == item.optInt("days")
-                    && testedAt == item.optLong("testedAt")) continue;
+                    && utcDay(testedAt) == utcDay(item.optLong("testedAt"))) continue;
             kept.put(item);
         }
         JSONObject sample = new JSONObject();
@@ -99,6 +101,55 @@ public final class FuturesResearchJournal {
         out.append("Son kayıt: ").append(latest > 0 ? latest : 0).append("\n")
                 .append("Not: Sonuçlar geçmiş simülasyonlardır; ileriye dönük başarı garantisi değildir. Otomatik strateji değişimi için henüz yeterli bağımsız örnek şartı uygulanıyor.");
         return out.toString();
+    }
+
+
+    private static long utcDay(long millis) { return Math.floorDiv(millis, 86400000L); }
+
+    public static final class EvidenceScore {
+        public final boolean ready;
+        public final int score, observationDays, trades;
+        public final String explanation;
+        private EvidenceScore(boolean ready, int score, int days, int trades, String explanation) {
+            this.ready=ready; this.score=score; this.observationDays=days;
+            this.trades=trades; this.explanation=explanation;
+        }
+    }
+
+    /**
+     * Conservative retrospective score. Uses the latest 30/60/90-day directional
+     * snapshots, requires repeated calendar-day observations and minimum trade counts.
+     * It is not a probability of future profit and must not directly enable live trading.
+     */
+    public synchronized EvidenceScore getEvidenceScore(String symbol, String direction) {
+        JSONArray rows=read();
+        JSONObject[] latest=new JSONObject[3];
+        Set<Long> days=new HashSet<>();
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.optJSONObject(i);
+            if(row==null||!symbol.equals(row.optString("symbol"))
+                    ||!direction.equals(row.optString("direction"))) continue;
+            long ts=row.optLong("testedAt",0);
+            if(ts>0)days.add(utcDay(ts));
+            int index=row.optInt("days")==30?0:row.optInt("days")==60?1:row.optInt("days")==90?2:-1;
+            if(index>=0&&(latest[index]==null||ts>latest[index].optLong("testedAt",0)))latest[index]=row;
+        }
+        int[] counts=new int[3];
+        double[] pnl=new double[3],pf=new double[3],wr=new double[3],dd=new double[3];
+        for(int i=0;i<3;i++){
+            if(latest[i]==null)return new EvidenceScore(false,0,days.size(),0,
+                    "30/60/90 günlük yön verisi henüz tamamlanmadı.");
+            counts[i]=latest[i].optInt("trades",0);
+            pnl[i]=latest[i].optDouble("netPnl",0);
+            pf[i]=latest[i].optDouble("profitFactor",-1);
+            if(pf[i]<0)pf[i]=3.0;
+            wr[i]=latest[i].optDouble("winRatePct",0);
+            dd[i]=latest[i].optDouble("maxDrawdownPct",100);
+        }
+        FuturesEvidenceScorer.Evaluation evaluation=FuturesEvidenceScorer.evaluate(
+                days.size(),counts,pnl,pf,wr,dd);
+        return new EvidenceScore(evaluation.ready,evaluation.score,days.size(),
+                evaluation.trades,evaluation.explanation);
     }
 
     private JSONArray read() {
