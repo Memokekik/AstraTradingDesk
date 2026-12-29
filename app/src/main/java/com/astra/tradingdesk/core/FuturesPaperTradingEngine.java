@@ -76,7 +76,7 @@ public final class FuturesPaperTradingEngine {
             double leverage, double feePct, double slipPct, double maxMarginPct, long now) {
         if (signal == null || !positive(equity) || !Double.isFinite(dailyPnl)
                 || maxPositions < 1 || maxPositions > 5 || !positive(riskPct) || riskPct > 1
-                || !positive(totalRiskPct) || totalRiskPct > 3 || !positive(leverage) || leverage > 3
+                || !positive(totalRiskPct) || totalRiskPct > 3 || !positive(leverage) || leverage > 10
                 || !Double.isFinite(feePct) || feePct < 0 || feePct > 0.5
                 || !Double.isFinite(slipPct) || slipPct < 0 || slipPct > 1
                 || !positive(maxMarginPct) || maxMarginPct > 50 || now <= 0)
@@ -221,7 +221,7 @@ public final class FuturesPaperTradingEngine {
                     : ((entryTime / FUNDING_INTERVAL_MS) + 1L) * FUNDING_INTERVAL_MS;
             double fundingPaid = v.length == 16 ? Double.parseDouble(v[15]) : 0;
             if (!positive(quantity) || !positive(entry) || !positive(stop) || !positive(target)
-                    || !positive(mark) || !positive(leverage) || leverage > 3
+                    || !positive(mark) || !positive(leverage) || leverage > 10
                     || !Double.isFinite(pnl) || !Double.isFinite(fee) || fee < 0 || fee > 0.5
                     || !Double.isFinite(slip) || slip < 0 || slip > 1
                     || entryTime <= 0 || nextFunding <= 0 || !Double.isFinite(fundingPaid)) continue;

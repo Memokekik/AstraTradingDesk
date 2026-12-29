@@ -79,7 +79,7 @@ public final class FuturesSignalEngine {
         double target=direction>0?entryPrice+stopDistance*2.0:entryPrice-stopDistance*2.0;
         if(stop<=0||target<=0)return null;
         String reason="1h trend + 15m structure + 5m entry confirmed; "+entry.reason;
-        return new Result(symbol,entry.direction,entry.score+2,entryPrice,stop,target,
+        return new Result(symbol,entry.direction,entry.score+direction*2,entryPrice,stop,target,
                 netRr,entry.rsi,entry.volumeRatio,atr,reason);
     }
 
