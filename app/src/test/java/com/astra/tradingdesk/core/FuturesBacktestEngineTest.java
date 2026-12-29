@@ -223,7 +223,8 @@ public class FuturesBacktestEngineTest {
         double equity = config.startingEquity;
         for (FuturesBacktestEngine.Trade trade : result.trades) {
             assertTrue("Position notional must stay within the leverage cap",
-                    trade.quantity * trade.entryPrice <= equity * trade.leverage + 0.000001);\n            assertTrue(trade.leverage == 2.0 || trade.leverage == 5.0 || trade.leverage == 10.0);
+                    trade.quantity * trade.entryPrice <= equity * trade.leverage + 0.000001);
+            assertTrue(trade.leverage == 2.0 || trade.leverage == 5.0 || trade.leverage == 10.0);
             equity += trade.netPnl;
         }
         assertEquals(result.endingEquity, equity, 0.000001);
