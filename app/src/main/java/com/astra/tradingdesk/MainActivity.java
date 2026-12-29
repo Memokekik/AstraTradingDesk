@@ -13,6 +13,7 @@ import com.astra.tradingdesk.core.AutoPaperTrader;
 import com.astra.tradingdesk.core.IrisLearningJournal;
 import com.astra.tradingdesk.core.IrisPaperTradeSync;
 import com.astra.tradingdesk.core.FuturesSignalEngine;
+import com.astra.tradingdesk.core.FuturesLeveragePolicy;
 import com.astra.tradingdesk.core.FuturesPaperTradingEngine;
 import com.astra.tradingdesk.core.FuturesBacktestEngine;
 import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
