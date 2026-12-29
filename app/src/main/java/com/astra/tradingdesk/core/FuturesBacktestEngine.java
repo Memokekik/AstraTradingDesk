@@ -231,11 +231,17 @@ public final class FuturesBacktestEngine {
         }
     }
 
+    // Bound per-candle indicator input to keep a 30-day (8,640 x 5m) run
+    // memory-safe on Android. 250 bars provide a long EMA-50 warm-up while
+    // keeping the repeated multi-timeframe array copies bounded.
+    private static final int MAX_SIGNAL_LOOKBACK = 250;
+
     private static double[][] arrays(List<Candle> candles, int end) {
-        int n = end + 1;
+        int start = Math.max(0, end + 1 - MAX_SIGNAL_LOOKBACK);
+        int n = end - start + 1;
         double[][] out = new double[5][n];
         for (int i = 0; i < n; i++) {
-            Candle c = candles.get(i);
+            Candle c = candles.get(start + i);
             out[0][i] = c.open; out[1][i] = c.high; out[2][i] = c.low;
             out[3][i] = c.close; out[4][i] = c.volume;
         }
