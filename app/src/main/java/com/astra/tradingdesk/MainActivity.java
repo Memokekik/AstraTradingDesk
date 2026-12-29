@@ -1108,6 +1108,7 @@ public class MainActivity extends Activity {
         double dailyLoss=paper.getRealizedTotal()-autoDemoDayStart;
         for(PaperTradingEngine.Position p:paper.getPositions())if(!p.isClosed())dailyLoss+=p.getUnrealizedPnl();
         try{
+            paper.syncAvailableBalanceFromSharedWallet(sharedWallet.getAvailableBalance());
             AutoPaperTrader.Result result=AutoPaperTrader.execute(paper,opportunities,equity,sharedWallet.getAvailableBalance(),
                     dailyLoss,1000.0,1.0,3.0,3,0.30,0.1);
             rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();
@@ -1208,6 +1209,7 @@ public class MainActivity extends Activity {
             double q=Double.parseDouble(qty.getText().toString()),en=Double.parseDouble(entry.getText().toString());
             double sl=Double.parseDouble(stop.getText().toString()),tp=Double.parseDouble(target.getText().toString());
             double required=q*en*1.001;if(required>sharedWallet.getAvailableBalance()+1e-8)throw new IllegalArgumentException("Ortak Spot/Futures kasasında yeterli kullanılabilir bakiye yok.");
+            paper.syncAvailableBalanceFromSharedWallet(sharedWallet.getAvailableBalance());
             PaperTradingEngine.Position p=paper.openLong(pair,q,en,sl,tp,0.1);
             rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();
             android.widget.Toast.makeText(MainActivity.this,"Demo pozisyon açıldı: "+p.symbol,android.widget.Toast.LENGTH_SHORT).show();
