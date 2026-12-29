@@ -136,9 +136,6 @@ public final class SharedDemoWallet {
                     reservations.put(id, new Reservation(market, amount));
             } catch (Exception ignored) { /* Ignore malformed local snapshot rows. */ }
         }
-        if (getTotalReserved() > initialBalance + realizedPnl + 1e-8) {
-            reservations.clear();
-        }
     }
 
     private static boolean validId(String id) {
