@@ -98,7 +98,7 @@ public final class FuturesResearchJournal {
                     windows[i], count[i], count[i] == 0 ? 0 : pnl[i] / count[i],
                     positive[i], negative[i], count[i] == 0 ? 0 : drawdown[i] / count[i]));
         }
-        out.append("Son kayıt: ").append(latest > 0 ? latest : 0).append("\n")
+        out.append("Son kayıt: ").append(latest > 0 ? new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.US).format(new Date(latest)) : "—").append("\n")
                 .append("Not: Sonuçlar geçmiş simülasyonlardır; ileriye dönük başarı garantisi değildir. Otomatik strateji değişimi için henüz yeterli bağımsız örnek şartı uygulanıyor.");
         return out.toString();
     }
