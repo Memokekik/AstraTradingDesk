@@ -202,10 +202,10 @@ public class MainActivity extends Activity {
             HashSet<String> included=new HashSet<>();for(JSONObject item:top)included.add(item.optString("symbol"));
             for(PaperTradingEngine.Position position:paper.getPositions()){
                 if(position.isClosed()||included.contains(position.symbol))continue;
-                try{JSONObject quote=new JSONObject(get("/api/v3/ticker/price?symbol="+position.symbol));for(PaperTradingEngine.Position closed:paper.updatePrice(position.symbol,quote.optDouble("price")))syncSpotPaperTrade(closed);}
+                try{JSONObject quote=new JSONObject(get("/api/v3/ticker/price?symbol="+position.symbol));synchronized(sharedWallet){for(PaperTradingEngine.Position closed:paper.updatePrice(position.symbol,quote.optDouble("price")))syncSpotPaperTrade(closed);rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}}
                 catch(Exception ignored){/* Keep position open; retry on next refresh. */}
             }
-            runOnUiThread(()->{tickers.clear();tickers.addAll(top);for(JSONObject item:top){try{for(PaperTradingEngine.Position closed:paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice")))syncSpotPaperTrade(closed);}catch(Exception ignored){}}rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).apply();busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
+            runOnUiThread(()->{tickers.clear();tickers.addAll(top);synchronized(sharedWallet){for(JSONObject item:top){try{for(PaperTradingEngine.Position closed:paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice")))syncSpotPaperTrade(closed);}catch(Exception ignored){}}rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
         }catch(Exception e){runOnUiThread(()->{busy=false;status.setText("Bağlantı hatası: "+e.getMessage());});}});
     }
     /** Queue a closed Spot demo result for the authenticated IRIS learning service. */
@@ -656,7 +656,7 @@ public class MainActivity extends Activity {
             else{
                 line(pc,"Tahmini net P/L",fmt.format(p.getUnrealizedPnl())+" USDT",p.getUnrealizedPnl()>=0?GREEN:RED);
                 Button close=button("DEMO POZİSYONU KAPAT");
-                close.setOnClickListener(v->{try{futuresPaper.close(p,p.getMarkPrice());saveFuturesPaper();render();}catch(Exception ex){status.setText("Pozisyon kapatılamadı: "+ex.getMessage());}});
+                close.setOnClickListener(v->{synchronized(sharedWallet){try{futuresPaper.close(p,p.getMarkPrice());saveFuturesPaper();render();}catch(Exception ex){status.setText("Pozisyon kapatılamadı: "+ex.getMessage());}}});
                 pc.addView(close);
             }
             content.addView(pc);
@@ -754,9 +754,8 @@ public class MainActivity extends Activity {
                 JSONArray quotes=new JSONArray(getFutures("/fapi/v1/premiumIndex"));
                 HashMap<String,Double> prices=new HashMap<>();
                 for(int i=0;i<quotes.length();i++){JSONObject q=quotes.getJSONObject(i);prices.put(q.optString("symbol"),q.optDouble("markPrice"));}
-                for(FuturesPaperTradingEngine.Position p:open){Double price=prices.get(p.symbol);if(price!=null&&price>0){List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,price);updated++;closed+=done.size();}}
-            }catch(Exception ignored){}
-            saveFuturesPaper();final int u=updated,c=closed;futuresPriceBusy=false;
+                synchronized(sharedWallet){for(FuturesPaperTradingEngine.Position p:open){Double price=prices.get(p.symbol);if(price!=null&&price>0){List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,price);updated++;closed+=done.size();}}saveFuturesPaper();}
+            }catch(Exception ignored){}final int u=updated,c=closed;futuresPriceBusy=false;
             runOnUiThread(()->{status.setText(u+" Futures fiyatı güncellendi • "+c+" pozisyon stop/hedef ile kapandı.");if(page.equals("HIZLI")||page.equals("FUTURES"))render();});
         });
     }
