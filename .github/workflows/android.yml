@@ -32,6 +32,10 @@ jobs:
           gradle-version: '8.13'
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
+      - name: Run real Binance 30/60/90-day Futures backtest validation
+        env:
+          IRIS_RUN_LIVE_BACKTEST: "true"
+        run: gradle --no-daemon :app:testDebugUnitTest --tests com.astra.tradingdesk.core.FuturesHistoricalBacktestLiveTest --info
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
