@@ -107,4 +107,24 @@ public class PaperTradingEngineTest {
         restored.restoreState("BTCUSDT|1|100|90|120|0.001|Infinity|false|0|");
         assertTrue(restored.getPositions().isEmpty());
     }
+    @Test public void clearingSpotHistoryPreservesSharedWalletAccountingAndOpenPositions() {
+        PaperTradingEngine source=new PaperTradingEngine();
+        source.resetWallet(1000);
+        PaperTradingEngine.Position closed=source.openLong("ETHUSDT",0.1,300,270,360,0.1);
+        source.close(closed,330);
+        PaperTradingEngine.Position open=source.openLong("BTCUSDT",0.001,30000,29000,32000,0.1);
+        double realized=source.getRealizedTotal();
+        double available=source.getAvailableBalance();
+        source.clearClosedHistory();
+        assertEquals(1,source.getPositions().size());
+        assertSame(open,source.getPositions().get(0));
+        assertEquals(realized,source.getRealizedTotal(),1e-8);
+        assertEquals(available,source.getAvailableBalance(),1e-8);
+        PaperTradingEngine restored=new PaperTradingEngine();
+        restored.restoreState(source.exportState());
+        assertEquals(realized,restored.getRealizedTotal(),1e-8);
+        assertEquals(available,restored.getAvailableBalance(),1e-8);
+        assertEquals(1,restored.getPositions().size());
+    }
+
 }
