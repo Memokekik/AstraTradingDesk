@@ -210,4 +210,23 @@ public class FuturesBacktestEngineTest {
                 new FuturesBacktestEngine.Config(1000, 0.5, 0.05, 0.05, -0.01);
         assertEquals(-0.01, negativeFunding.fundingRatePer8h, 0.000001);
     }
+    @Test public void simulatedPositionNotionalRespectsThreeTimesEquityLeverageCap() {
+        List<FuturesBacktestEngine.Candle> h1 = series(70, 3_600_000L);
+        List<FuturesBacktestEngine.Candle> m15 = series(280, 900_000L);
+        List<FuturesBacktestEngine.Candle> m5 = series(850, 300_000L);
+        FuturesBacktestEngine.Config config =
+                FuturesBacktestEngine.Config.conservativeDefaults();
+        assertEquals(3.0, config.maxLeverage, 0.000001);
+        FuturesBacktestEngine.Result result = FuturesBacktestEngine.run(
+                "BTCUSDT", h1, m15, m5, config);
+        assertFalse(result.trades.isEmpty());
+        double equity = config.startingEquity;
+        for (FuturesBacktestEngine.Trade trade : result.trades) {
+            assertTrue("Position notional must stay within the leverage cap",
+                    trade.quantity * trade.entryPrice <= equity * config.maxLeverage + 0.000001);
+            equity += trade.netPnl;
+        }
+        assertEquals(result.endingEquity, equity, 0.000001);
+    }
+
 }
