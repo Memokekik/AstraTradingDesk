@@ -14,6 +14,9 @@ import com.astra.tradingdesk.core.IrisLearningJournal;
 import com.astra.tradingdesk.core.IrisPaperTradeSync;
 import com.astra.tradingdesk.core.FuturesSignalEngine;
 import com.astra.tradingdesk.core.FuturesPaperTradingEngine;
+import com.astra.tradingdesk.core.FuturesBacktestEngine;
+import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
+import com.astra.tradingdesk.core.SharedDemoWallet;
 
 import android.app.*;
 import android.content.Intent;
@@ -53,6 +56,7 @@ public class MainActivity extends Activity {
     private final ArrayList<FuturesSignalEngine.Result> quickSignals=new ArrayList<>();
     private final PaperTradingEngine paper=new PaperTradingEngine();
     private final FuturesPaperTradingEngine futuresPaper=new FuturesPaperTradingEngine();
+    private final SharedDemoWallet sharedWallet=new SharedDemoWallet();
     private String futuresDay="";
     private double futuresDayStart=0;
     private boolean futuresPriceBusy=false;
@@ -62,6 +66,8 @@ public class MainActivity extends Activity {
     private boolean autoSpotDemoEnabled=false;
     private boolean autoFuturesDemoEnabled=false;
     private boolean autoFuturesBusy=false;
+    private boolean historicalBacktestBusy=false;
+    private String historicalBacktestStatus="Henüz gerçek piyasa geçmişi backtesti çalıştırılmadı.";
     private String autoFuturesStatus="Henüz otomatik Futures taraması yapılmadı.";
     private String autoDemoDay="";
     private double autoDemoDayStart=0;
@@ -93,9 +99,9 @@ public class MainActivity extends Activity {
         }catch(Exception ignored){}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);paperTradeSync=new IrisPaperTradeSync(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoSpotDemoEnabled=prefs.getBoolean("auto_spot_demo_enabled",autoDemoEnabled);autoFuturesDemoEnabled=prefs.getBoolean("auto_futures_demo_enabled",autoDemoEnabled);autoDemoEnabled=autoSpotDemoEnabled||autoFuturesDemoEnabled;autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
+    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);learningJournal=new IrisLearningJournal(this);paperTradeSync=new IrisPaperTradeSync(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));rebuildSharedWallet();futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoSpotDemoEnabled=prefs.getBoolean("auto_spot_demo_enabled",autoDemoEnabled);autoFuturesDemoEnabled=prefs.getBoolean("auto_futures_demo_enabled",autoDemoEnabled);autoDemoEnabled=autoSpotDemoEnabled||autoFuturesDemoEnabled;autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
     @Override protected void onResume(){super.onResume();activityResumed=true;if(paperTradeSync!=null)worker.execute(()->paperTradeSync.flush());handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(autoFuturesLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);loadTickers();handler.postDelayed(refreshLoop,30000);if(autoSpotDemoEnabled)handler.postDelayed(autoScanLoop,5000);if(autoFuturesDemoEnabled)handler.postDelayed(autoFuturesLoop,7000);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);if(liveChart!=null&&page.equals("TARAMA"))handler.post(liveChartLoop);}
-    @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(autoFuturesLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).apply();}super.onPause();}
+    @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(autoFuturesLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){out.putString("iris_page",page);super.onSaveInstanceState(out);}
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
@@ -196,10 +202,10 @@ public class MainActivity extends Activity {
             HashSet<String> included=new HashSet<>();for(JSONObject item:top)included.add(item.optString("symbol"));
             for(PaperTradingEngine.Position position:paper.getPositions()){
                 if(position.isClosed()||included.contains(position.symbol))continue;
-                try{JSONObject quote=new JSONObject(get("/api/v3/ticker/price?symbol="+position.symbol));for(PaperTradingEngine.Position closed:paper.updatePrice(position.symbol,quote.optDouble("price")))syncSpotPaperTrade(closed);}
+                try{JSONObject quote=new JSONObject(get("/api/v3/ticker/price?symbol="+position.symbol));synchronized(sharedWallet){for(PaperTradingEngine.Position closed:paper.updatePrice(position.symbol,quote.optDouble("price")))syncSpotPaperTrade(closed);rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}}
                 catch(Exception ignored){/* Keep position open; retry on next refresh. */}
             }
-            runOnUiThread(()->{tickers.clear();tickers.addAll(top);for(JSONObject item:top){try{for(PaperTradingEngine.Position closed:paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice")))syncSpotPaperTrade(closed);}catch(Exception ignored){}}prefs.edit().putString("paper_state",paper.exportState()).apply();busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
+            runOnUiThread(()->{tickers.clear();tickers.addAll(top);synchronized(sharedWallet){for(JSONObject item:top){try{for(PaperTradingEngine.Position closed:paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice")))syncSpotPaperTrade(closed);}catch(Exception ignored){}}rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
         }catch(Exception e){runOnUiThread(()->{busy=false;status.setText("Bağlantı hatası: "+e.getMessage());});}});
     }
     /** Queue a closed Spot demo result for the authenticated IRIS learning service. */
@@ -346,10 +352,10 @@ public class MainActivity extends Activity {
         center.addView(hero);
         Button quick=button("⚡  HIZLI İŞLEM  •  FUTURES DEMO TARAMA");quick.setTextColor(WHITE);quick.setBackground(rounded(Color.rgb(42,28,92),Color.rgb(174,104,255)));center.addView(quick);quick.setOnClickListener(v->{page="HIZLI";render();});
         PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),1000.0);
-        double equity=1000.0+paper.getRealizedTotal();for(PaperTradingEngine.Position p:paper.getPositions())if(!p.isClosed())equity+=p.getUnrealizedPnl();
-        String[][] metric={{"Toplam Bakiye",fmt.format(equity)+" USDT"},{"Net Kâr/Zarar",fmt.format(paper.getRealizedTotal())+" USDT"},{"Başarı Oranı",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent)},{"Maks. Düşüş",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.maxDrawdownPercent)}};
-        if(wide){LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(7),0,dp(7));for(int i=0;i<metric.length;i++){int color=i==0?CYAN:(i==1?(paper.getRealizedTotal()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)mp.setMargins(dp(5),0,0,0);metrics.addView(tile,mp);}center.addView(metrics);}
-        else{for(int rowIndex=0;rowIndex<2;rowIndex++){LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(4),0,dp(4));for(int col=0;col<2;col++){int i=rowIndex*2+col;int color=i==0?CYAN:(i==1?(paper.getRealizedTotal()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(col>0)mp.setMargins(dp(6),0,0,0);metrics.addView(tile,mp);}center.addView(metrics);}}
+        double equity=sharedEquity();
+        String[][] metric={{"Toplam Bakiye",fmt.format(equity)+" USDT"},{"Net Kâr/Zarar",fmt.format(sharedWallet.getRealizedPnl())+" USDT"},{"Başarı Oranı",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent)},{"Maks. Düşüş",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.maxDrawdownPercent)}};
+        if(wide){LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(7),0,dp(7));for(int i=0;i<metric.length;i++){int color=i==0?CYAN:(i==1?(sharedWallet.getRealizedPnl()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)mp.setMargins(dp(5),0,0,0);metrics.addView(tile,mp);}center.addView(metrics);}
+        else{for(int rowIndex=0;rowIndex<2;rowIndex++){LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(4),0,dp(4));for(int col=0;col<2;col++){int i=rowIndex*2+col;int color=i==0?CYAN:(i==1?(sharedWallet.getRealizedPnl()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(col>0)mp.setMargins(dp(6),0,0,0);metrics.addView(tile,mp);}center.addView(metrics);}}
         LinearLayout scanPanel=card();
         LinearLayout scanHead=new LinearLayout(this);scanHead.setGravity(Gravity.CENTER_VERTICAL);scanHead.addView(txt("⌕  Akıllı Tarama Sonuçları",wide?13:15,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));scanHead.addView(txt("1s Zaman Dilimi",9,CYAN,true));scanPanel.addView(scanHead);
         scanPanel.addView(txt("En iyi 10 aday • 1 saatlik kapanmış mumlar • puanlar olasılık değildir",8,MUTED,false));
@@ -374,7 +380,7 @@ public class MainActivity extends Activity {
         LinearLayout performance=card();performance.addView(txt("▥  Portföy Performansı",13,WHITE,true));
         LinearLayout periods=new LinearLayout(this);periods.setGravity(Gravity.CENTER);for(String period:new String[]{"1G","1H","1A","1Y"}){TextView t=txt(period,9,period.equals("1H")?WHITE:MUTED,true);t.setGravity(Gravity.CENTER);t.setPadding(dp(8),dp(7),dp(8),dp(7));if(period.equals("1H"))t.setBackground(rounded(Color.rgb(68,24,140),Color.rgb(145,75,255)));periods.addView(t,new LinearLayout.LayoutParams(0,-2,1));}performance.addView(periods);
         IrisPerformanceView graph=new IrisPerformanceView(this);performance.addView(graph,new LinearLayout.LayoutParams(-1,dp(108)));
-        performance.addView(txt(String.format(Locale.US,"%+.2f USDT",paper.getRealizedTotal()),19,paper.getRealizedTotal()>=0?GREEN:RED,true));
+        performance.addView(txt(String.format(Locale.US,"%+.2f USDT",sharedWallet.getRealizedPnl()),19,sharedWallet.getRealizedPnl()>=0?GREEN:RED,true));
         performance.addView(txt("Gerçekleşen net demo P/L",8,MUTED,false));
         performance.addView(txt("Başarı: "+(stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent))+"  •  Kâr faktörü: "+(Double.isInfinite(stats.profitFactor)?"∞":String.format(Locale.US,"%.2f",stats.profitFactor)),8,MUTED,false));
         right.addView(performance);
@@ -583,7 +589,7 @@ public class MainActivity extends Activity {
 
     private void quickTradePage(){
         heading("FUTURES DEMO PORTFÖYÜ");
-        content.addView(txt("USDT-M vadeli işlemler • Spot cüzdanından tamamen ayrı sanal bakiye ve pozisyonlar. Gerçek emir gönderilmez.",10,MUTED,false));
+        content.addView(txt("USDT-M vadeli işlemler • Spot ile aynı ortak demo kasa; Futures analizleri, pozisyonları ve geçmişi ayrı tutulur. Gerçek emir gönderilmez.",10,MUTED,false));
         LinearLayout autoF=card();line(autoF,"Futures otomatik analiz",autoFuturesDemoEnabled?"AÇIK":"KAPALI",autoFuturesDemoEnabled?GREEN:CYAN);autoF.addView(txt(autoFuturesStatus,10,MUTED,false));Button autoFButton=button(autoFuturesDemoEnabled?"FUTURES OTOMATİK ANALİZİNİ DURDUR":"FUTURES OTOMATİK ANALİZİNİ BAŞLAT");autoF.addView(autoFButton);autoFButton.setOnClickListener(v->toggleAutoFuturesDemo());content.addView(autoF);
         Button backSpot=button("SPOT DEMO PORTFÖYÜNE GEÇ");backSpot.setOnClickListener(v->{page="PORTFÖY";render();});content.addView(backSpot);
         LinearLayout controls=card();
@@ -613,12 +619,24 @@ public class MainActivity extends Activity {
             c.addView(txt(r.reason,10,MUTED,false));
             content.addView(c);
         }
+        LinearLayout backtestCard=card();
+        heading("TARİHSEL VERİ BACKTESTİ");
+        backtestCard.addView(txt("Binance USDT-M geçmiş mumları ve gerçek fonlama kayıtlarıyla son 30 günü çevrimdışı simüle eder. Yalnızca ilk sıralı aday kullanılır; gerçek emir gönderilmez.",10,MUTED,false));
+        backtestCard.addView(txt(historicalBacktestStatus,11,Color.rgb(205,180,255),false));
+        Button backtestButton=button(historicalBacktestBusy?"GERÇEK VERİLER İNDİRİLİYOR…":"SEÇİLİ İLK ADAYI 30 GÜN GERİYE DÖNÜK TEST ET");
+        backtestButton.setEnabled(!historicalBacktestBusy&&!quickSignals.isEmpty());
+        backtestCard.addView(backtestButton);
+        backtestButton.setOnClickListener(v->runHistoricalFuturesBacktest());
+        content.addView(backtestCard);
         if(!quickSignals.isEmpty()){
             Button open=button("EN GÜÇLÜ 5 ADAYI DEMO İŞLEME AL");
             open.setOnClickListener(v->openTopFuturesDemo());content.addView(open);
         }
         heading("ÇOKLU FUTURES DEMO PORTFÖYÜ");
-        line(content,"Demo özkaynak",fmt.format(futuresEquity())+" USDT",WHITE);
+        line(content,"Ortak Spot + Futures özkaynak",fmt.format(futuresEquity())+" USDT",WHITE);
+        line(content,"Ortak kullanılabilir bakiye",fmt.format(sharedWallet.getAvailableBalance())+" USDT",CYAN);
+        line(content,"Spot için ayrılan sermaye",fmt.format(sharedWallet.getReservedSpot())+" USDT",MUTED);
+        line(content,"Futures için ayrılan teminat",fmt.format(sharedWallet.getReservedFutures())+" USDT",MUTED);
         line(content,"Günlük demo P/L",fmt.format(futuresDailyPnl())+" USDT",futuresDailyPnl()>=0?GREEN:RED);
         line(content,"Açık pozisyon",futuresPaper.getOpenCount()+"/5",CYAN);
         line(content,"Açık stop riski",fmt.format(futuresPaper.getOpenRisk())+" USDT",MUTED);
@@ -638,7 +656,7 @@ public class MainActivity extends Activity {
             else{
                 line(pc,"Tahmini net P/L",fmt.format(p.getUnrealizedPnl())+" USDT",p.getUnrealizedPnl()>=0?GREEN:RED);
                 Button close=button("DEMO POZİSYONU KAPAT");
-                close.setOnClickListener(v->{try{futuresPaper.close(p,p.getMarkPrice());saveFuturesPaper();render();}catch(Exception ex){status.setText("Pozisyon kapatılamadı: "+ex.getMessage());}});
+                close.setOnClickListener(v->{synchronized(sharedWallet){try{futuresPaper.close(p,p.getMarkPrice());saveFuturesPaper();render();}catch(Exception ex){status.setText("Pozisyon kapatılamadı: "+ex.getMessage());}}});
                 pc.addView(close);
             }
             content.addView(pc);
@@ -647,21 +665,82 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(futuresPriceLoop);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);
     }
 
+
+    /** Fetches public Binance history and runs a local-only 30-day Futures simulation. */
+    private void runHistoricalFuturesBacktest(){
+        if(historicalBacktestBusy||quickSignals.isEmpty())return;
+        final String symbol=quickSignals.get(0).symbol;
+        historicalBacktestBusy=true;
+        historicalBacktestStatus=symbol+" için Binance geçmiş verileri indiriliyor…";
+        render();
+        worker.execute(()->{
+            String outcome;
+            try{
+                long end=System.currentTimeMillis();
+                long start=end-30L*24L*60L*60L*1000L;
+                FuturesHistoricalDataProvider.Dataset data=
+                        FuturesHistoricalDataProvider.fetch(symbol,start,end);
+                FuturesBacktestEngine.Result result=
+                        data.runBacktest(FuturesBacktestEngine.Config.conservativeDefaults());
+                outcome=String.format(Locale.US,
+                        "%s • 30 gün • %d işlem (%d kâr / %d zarar) • kazanma %.1f%% • net P/L %.2f USDT • bakiye %.2f USDT • PF %.2f • max düşüş %.2f%% • kapanış mumlarıyla ölçüm",
+                        symbol,result.trades.size(),result.wins,result.losses,result.winRatePct,
+                        result.netPnl,result.endingEquity,result.profitFactor,result.maxDrawdownPct);
+                if(result.trades.isEmpty())outcome+=" • Bu aralıkta strateji sinyal üretmedi.";
+            }catch(Exception ex){
+                outcome=symbol+" backtest başarısız: "+(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage());
+            }
+            final String finalOutcome=outcome;
+            runOnUiThread(()->{
+                historicalBacktestBusy=false;
+                historicalBacktestStatus=finalOutcome;
+                status.setText(finalOutcome.contains("backtest başarısız:")
+                        ? "Tarihsel backtest başarısız." : "Tarihsel Futures backtest tamamlandı.");
+                if(page.equals("FUTURES")||page.equals("HIZLI"))render();
+            });
+        });
+    }
+
     private void ensureFuturesDay(){
         String today=autoDemoToday();
         if(!today.equals(futuresDay)){futuresDay=today;futuresDayStart=futuresPaper.getRealizedTotal();if(prefs!=null)prefs.edit().putString("futures_day",futuresDay).putFloat("futures_day_start",(float)futuresDayStart).apply();}
     }
-    private void saveFuturesPaper(){if(prefs!=null)prefs.edit().putString("futures_paper_state",futuresPaper.exportState()).apply();}
-    private double futuresEquity(){double value=1000.0+futuresPaper.getRealizedTotal();for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(!p.isClosed())value+=p.getUnrealizedPnl();return Math.max(1,value);}
+    private void saveFuturesPaper(){rebuildSharedWallet();if(prefs!=null)prefs.edit().putString("futures_paper_state",futuresPaper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}
+    private void rebuildSharedWallet(){
+        synchronized(sharedWallet){
+        double realized=paper.getRealizedTotal()+futuresPaper.getRealizedTotal();
+        StringBuilder snapshot=new StringBuilder("@SHARED|1000.0|").append(realized);
+        int index=0;
+        for(PaperTradingEngine.Position p:paper.getPositions())if(!p.isClosed()){
+            double reserve=p.quantity*p.entryPrice*1.001;
+            snapshot.append("\nSPOT|SPOT:").append(p.symbol).append(":").append(index++).append("|").append(reserve);
+        }
+        index=0;
+        for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(!p.isClosed()){
+            double reserve=p.getMargin()+p.entryPrice*p.quantity*0.001;
+            snapshot.append("\nFUTURES|FUTURES:").append(p.symbol).append(":").append(index++).append("|").append(reserve);
+        }
+        sharedWallet.restoreState(snapshot.toString());
+        }
+    }
+    private double sharedUnrealizedPnl(){return paper.getUnrealizedTotal()+futuresPaperUnrealized();}
+    private double futuresPaperUnrealized(){double total=0;for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(!p.isClosed())total+=p.getUnrealizedPnl();return total;}
+    private double sharedEquity(){return Math.max(0.01,sharedWallet.getEquity(sharedUnrealizedPnl()));}
+    private double futuresEquity(){return Math.max(1,sharedEquity());}
     private double futuresDailyPnl(){ensureFuturesDay();double value=futuresPaper.getRealizedTotal()-futuresDayStart;for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(!p.isClosed())value+=p.getUnrealizedPnl();return value;}
     private void openTopFuturesDemo(){
+        synchronized(sharedWallet){
         ensureFuturesDay();int opened=0;ArrayList<String> messages=new ArrayList<>();
         for(FuturesSignalEngine.Result signal:quickSignals){
             if(opened>=5||futuresPaper.getOpenCount()>=5)break;
-            FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(signal,futuresEquity(),futuresDailyPnl(),5,0.2,3,2.0,0.05,0.05,50);
+            double commonEquity=futuresEquity();
+            double commonMarginLimit=Math.min(50.0,Math.max(0.0,(sharedWallet.getAvailableBalance()+futuresPaper.getUsedMargin())*0.95/commonEquity*100.0));
+            if(commonMarginLimit<=0){messages.add("Ortak kasada kullanılabilir teminat kalmadı.");break;}
+            FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(signal,commonEquity,futuresDailyPnl(),5,0.2,3,2.0,0.05,0.05,commonMarginLimit);
             if(result.opened())opened++;messages.add(result.message);
         }
         saveFuturesPaper();status.setText(opened+" yeni demo pozisyon açıldı • "+String.join(" | ",messages));render();
+        }
     }
     private void refreshFuturesDemoPrices(){
         if(futuresPriceBusy)return;
@@ -675,9 +754,8 @@ public class MainActivity extends Activity {
                 JSONArray quotes=new JSONArray(getFutures("/fapi/v1/premiumIndex"));
                 HashMap<String,Double> prices=new HashMap<>();
                 for(int i=0;i<quotes.length();i++){JSONObject q=quotes.getJSONObject(i);prices.put(q.optString("symbol"),q.optDouble("markPrice"));}
-                for(FuturesPaperTradingEngine.Position p:open){Double price=prices.get(p.symbol);if(price!=null&&price>0){List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,price);updated++;closed+=done.size();}}
-            }catch(Exception ignored){}
-            saveFuturesPaper();final int u=updated,c=closed;futuresPriceBusy=false;
+                synchronized(sharedWallet){for(FuturesPaperTradingEngine.Position p:open){Double price=prices.get(p.symbol);if(price!=null&&price>0){List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,price);updated++;closed+=done.size();}}saveFuturesPaper();}
+            }catch(Exception ignored){}final int u=updated,c=closed;futuresPriceBusy=false;
             runOnUiThread(()->{status.setText(u+" Futures fiyatı güncellendi • "+c+" pozisyon stop/hedef ile kapandı.");if(page.equals("HIZLI")||page.equals("FUTURES"))render();});
         });
     }
@@ -1021,6 +1099,7 @@ public class MainActivity extends Activity {
         }
     }
     private void executeAutoDemo(List<ScanCandidate> candidates){
+        synchronized(sharedWallet){
         ensureAutoDemoDay();
         ArrayList<AutoPaperTrader.Opportunity> opportunities=new ArrayList<>();
         for(ScanCandidate c:candidates){
@@ -1029,18 +1108,18 @@ public class MainActivity extends Activity {
             double price=live==null?c.analysis.price:live.optDouble("lastPrice",c.analysis.price);
             opportunities.add(new AutoPaperTrader.Opportunity(c.symbol,c.verdict,c.score,price,c.analysis.atr));
         }
-        double equity=1000.0+paper.getRealizedTotal();
+        double equity=sharedEquity();
         double dailyLoss=paper.getRealizedTotal()-autoDemoDayStart;
-        for(PaperTradingEngine.Position p:paper.getPositions()){
-            if(!p.isClosed()){equity+=p.getUnrealizedPnl();dailyLoss+=p.getUnrealizedPnl();}
-        }
+        for(PaperTradingEngine.Position p:paper.getPositions())if(!p.isClosed())dailyLoss+=p.getUnrealizedPnl();
         try{
-            AutoPaperTrader.Result result=AutoPaperTrader.execute(paper,opportunities,equity,equity,
+            paper.syncAvailableBalanceFromSharedWallet(sharedWallet.getAvailableBalance());
+            AutoPaperTrader.Result result=AutoPaperTrader.execute(paper,opportunities,equity,sharedWallet.getAvailableBalance(),
                     dailyLoss,1000.0,1.0,3.0,3,0.30,0.1);
-            prefs.edit().putString("paper_state",paper.exportState()).apply();
+            rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();
             if(result.opened>0)autoDemoStatus=result.opened+" sanal pozisyon açıldı • "+result.skipped+" aday atlandı";
             else if(!result.messages.isEmpty())autoDemoStatus=result.messages.get(0);
         }catch(Exception e){autoDemoStatus="Güvenli duruş: "+e.getMessage();}
+        }
     }
     /**
      * Runs the USDT-M Futures scanner alongside the Spot scan while IRIS autonomous
@@ -1120,7 +1199,7 @@ public class MainActivity extends Activity {
         LinearLayout auto=card();
         line(auto,"SPOT otonom demo",autoSpotDemoEnabled?"AÇIK":"KAPALI",autoSpotDemoEnabled?GREEN:CYAN);
         auto.addView(txt("Spot tarama: "+autoDemoStatus,11,autoDemoStatus.contains("açıldı")?GREEN:MUTED,false));
-        auto.addView(txt("Ayrı Spot cüzdanı • 1.000 USDT başlangıç • işlem başına %1 risk • en fazla 3 açık pozisyon • günlük %3 zarar durdurma. Futures işlemleri bu ekranda gösterilmez.",10,MUTED,false));
+        auto.addView(txt("Ortak Spot/Futures demo kasası • 1.000 USDT başlangıç • Spot işlem başına %1 risk • en fazla 3 açık pozisyon • günlük %3 zarar durdurma. Futures işlemleri bu ekranda gösterilmez.",10,MUTED,false));
         Button autoButton=button(autoSpotDemoEnabled?"SPOT OTOMASYONUNU DURDUR":"SPOT OTOMASYONUNU BAŞLAT");auto.addView(autoButton);autoButton.setOnClickListener(v->toggleAutoSpotDemo());
         content.addView(auto);
         LinearLayout form=card();
@@ -1130,22 +1209,25 @@ public class MainActivity extends Activity {
         form.addView(txt("Manuel demo işlemlerde işlem başına azami risk %2 ve toplam 5 açık Spot pozisyon sınırı uygulanır. Komisyon sanal bakiyeden düşülür.",10,MUTED,false));
         Button open=button("SANAL POZİSYON AÇ");form.addView(open);
         TextView feedback=txt("Örnek: giriş 100, stop 97, hedef 106.",11,CYAN,false);form.addView(feedback);
-        open.setOnClickListener(v->{try{
+        open.setOnClickListener(v->{synchronized(sharedWallet){try{
             String pair=symbol.getText().toString().trim().toUpperCase(Locale.ROOT);
             double q=Double.parseDouble(qty.getText().toString()),en=Double.parseDouble(entry.getText().toString());
             double sl=Double.parseDouble(stop.getText().toString()),tp=Double.parseDouble(target.getText().toString());
+            double required=q*en*1.001;if(required>sharedWallet.getAvailableBalance()+1e-8)throw new IllegalArgumentException("Ortak Spot/Futures kasasında yeterli kullanılabilir bakiye yok.");
+            paper.syncAvailableBalanceFromSharedWallet(sharedWallet.getAvailableBalance());
             PaperTradingEngine.Position p=paper.openLong(pair,q,en,sl,tp,0.1);
-            prefs.edit().putString("paper_state",paper.exportState()).apply();
+            rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();
             android.widget.Toast.makeText(MainActivity.this,"Demo pozisyon açıldı: "+p.symbol,android.widget.Toast.LENGTH_SHORT).show();
             render();
-        }catch(Exception ex){android.widget.Toast.makeText(MainActivity.this,"Demo işlem açılmadı: "+ex.getMessage(),android.widget.Toast.LENGTH_LONG).show();}});
+        }catch(Exception ex){android.widget.Toast.makeText(MainActivity.this,"Demo işlem açılmadı: "+ex.getMessage(),android.widget.Toast.LENGTH_LONG).show();}}});
         content.addView(form);
-        heading("SANAL PORTFÖY  •  1.000 USDT BAŞLANGIÇ");
-        line(content,"Başlangıç sanal bakiye",fmt.format(paper.getInitialBalance())+" USDT",WHITE);
-        line(content,"Kullanılabilir nakit",fmt.format(paper.getAvailableBalance())+" USDT",CYAN);
-        line(content,"Toplam özkaynak (canlı)",fmt.format(paper.getEquity())+" USDT",WHITE);
-        line(content,"Gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
-        line(content,"Açık pozisyon net P/L",fmt.format(paper.getUnrealizedTotal())+" USDT",paper.getUnrealizedTotal()>=0?GREEN:RED);
+        heading("ORTAK DEMO KASA  •  1.000 USDT BAŞLANGIÇ");
+        line(content,"Ortak kasanın başlangıç bakiyesi",fmt.format(paper.getInitialBalance())+" USDT",WHITE);
+        line(content,"Ortak kasada kullanılabilir",fmt.format(sharedWallet.getAvailableBalance())+" USDT",CYAN);
+        line(content,"Spot + Futures toplam özkaynak",fmt.format(sharedEquity())+" USDT",WHITE);
+        line(content,"Futures için ayrılan teminat",fmt.format(sharedWallet.getReservedFutures())+" USDT",MUTED);
+        line(content,"Spot gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
+        line(content,"Spot açık pozisyon net P/L",fmt.format(paper.getUnrealizedTotal())+" USDT",paper.getUnrealizedTotal()>=0?GREEN:RED);
         PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),paper.getInitialBalance());
         heading("IRIS PERFORMANS ANALİZİ");
         line(content,"Kapanan işlem / kazanma oranı",stats.closedTrades+" / "+String.format(Locale.US,"%.1f%%",stats.winRatePercent),CYAN);
@@ -1170,20 +1252,20 @@ public class MainActivity extends Activity {
             else{
                 line(c,"Tahmini net P/L",fmt.format(p.getUnrealizedPnl())+" USDT",p.getUnrealizedPnl()>=0?GREEN:RED);
                 Button close=button("GÜNCEL FİYATTAN KAPAT");
-                close.setOnClickListener(v->{JSONObject t=find(p.symbol);if(t==null){feedback.setText("Güncel fiyat henüz alınmadı.");return;}try{paper.close(p,t.optDouble("lastPrice"));syncSpotPaperTrade(p);prefs.edit().putString("paper_state",paper.exportState()).apply();render();}catch(Exception ex){feedback.setText("Pozisyon kapatılamadı.");}});
+                close.setOnClickListener(v->{synchronized(sharedWallet){JSONObject t=find(p.symbol);if(t==null){feedback.setText("Güncel fiyat henüz alınmadı.");return;}try{paper.close(p,t.optDouble("lastPrice"));syncSpotPaperTrade(p);rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();render();}catch(Exception ex){feedback.setText("Pozisyon kapatılamadı.");}}});
                 c.addView(close);
             }
             content.addView(c);
         }
         if(!any)content.addView(txt("Henüz demo pozisyon yok. Yukarıdan sanal işlem açabilirsin.",12,MUTED,false));
         Button refresh=button("FİYATLARI YENİLE");refresh.setOnClickListener(v->loadTickers());content.addView(refresh);
-        Button reset=button("DEMO CÜZDANINI SIFIRLA");
+        Button reset=button("SPOT GEÇMİŞİNİ SIFIRLA");
         reset.setOnClickListener(v->new android.app.AlertDialog.Builder(MainActivity.this)
-                .setTitle("Demo cüzdanını sıfırla")
-                .setMessage("Tüm kapanmış demo işlem geçmişi silinecek ve sanal bakiye 1.000 USDT olarak yenilenecek. Açık pozisyon varsa sıfırlama yapılamaz. Devam edilsin mi?")
+                .setTitle("Spot geçmişini sıfırla")
+                .setMessage("Kapanmış Spot işlem kayıtları listeden temizlenecek. Ortak kasadaki bakiye, gerçekleşmiş kâr/zarar ve açık Spot/Futures pozisyonları korunacak. Devam edilsin mi?")
                 .setNegativeButton("VAZGEÇ",null)
                 .setPositiveButton("SIFIRLA",(dialog,which)->{
-                    try{paper.resetWallet(1000.0);prefs.edit().putString("paper_state",paper.exportState()).apply();render();}
+                    try{paper.clearClosedHistory();rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();render();}
                     catch(Exception ex){new android.app.AlertDialog.Builder(MainActivity.this).setMessage(ex.getMessage()).setPositiveButton("TAMAM",null).show();}
                 }).show());
         content.addView(reset);

@@ -79,7 +79,7 @@ public class PaperTradingEngineTest {
         source.resetWallet(5000);
         PaperTradingEngine.Position p=source.openLong("ETHUSDT",1,300,270,360,0.1);
         source.close(p,330);
-        String snapshot=source.exportState().replace("@WALLET|5000.0|5029.37","@WALLET|5000.0|9000.0");
+        String snapshot=source.exportState().replace("@WALLET|5000.0|5029.37|29.37","@WALLET|5000.0|9000.0|29.37");
         PaperTradingEngine restored=new PaperTradingEngine();
         restored.restoreState(snapshot);
         assertEquals(5029.37,restored.getAvailableBalance(),0.000001);
@@ -92,10 +92,39 @@ public class PaperTradingEngineTest {
         catch(IllegalStateException expected) { assertTrue(expected.getMessage().contains("açık")); }
     }
 
+    @Test public void spotCanUseCashReleasedByOrEarnedInSharedFuturesWallet() {
+        PaperTradingEngine e = new PaperTradingEngine();
+        e.resetWallet(1000);
+        e.syncAvailableBalanceFromSharedWallet(1500);
+        PaperTradingEngine.Position p = e.openLong("ETHUSDT", 1, 1200, 1190, 1230, 0.1);
+        assertNotNull(p);
+        assertEquals(298.8, e.getAvailableBalance(), 1e-8);
+    }
+
     @Test public void restoreRejectsNonFiniteAndInvalidOpenPositionState() {
         PaperTradingEngine restored=new PaperTradingEngine();
         restored.restoreState("BTCUSDT|NaN|100|90|120|0.001|100|false|0|");
         restored.restoreState("BTCUSDT|1|100|90|120|0.001|Infinity|false|0|");
         assertTrue(restored.getPositions().isEmpty());
     }
+    @Test public void clearingSpotHistoryPreservesSharedWalletAccountingAndOpenPositions() {
+        PaperTradingEngine source=new PaperTradingEngine();
+        source.resetWallet(1000);
+        PaperTradingEngine.Position closed=source.openLong("ETHUSDT",0.1,300,270,360,0.1);
+        source.close(closed,330);
+        PaperTradingEngine.Position open=source.openLong("BTCUSDT",0.001,30000,29000,32000,0.1);
+        double realized=source.getRealizedTotal();
+        double available=source.getAvailableBalance();
+        source.clearClosedHistory();
+        assertEquals(1,source.getPositions().size());
+        assertSame(open,source.getPositions().get(0));
+        assertEquals(realized,source.getRealizedTotal(),1e-8);
+        assertEquals(available,source.getAvailableBalance(),1e-8);
+        PaperTradingEngine restored=new PaperTradingEngine();
+        restored.restoreState(source.exportState());
+        assertEquals(realized,restored.getRealizedTotal(),1e-8);
+        assertEquals(available,restored.getAvailableBalance(),1e-8);
+        assertEquals(1,restored.getPositions().size());
+    }
+
 }
