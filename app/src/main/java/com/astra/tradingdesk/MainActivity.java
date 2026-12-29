@@ -603,7 +603,7 @@ public class MainActivity extends Activity {
             chip.setOnClickListener(v->{quickInterval=tf;page="HIZLI";render();});
         }
         controls.addView(modes);
-        controls.addView(txt("İşlem başı risk en fazla %0,2 • toplam açık risk %3 • günlük zarar kesici %3 • sinyale göre 2x / 5x / 10x demo kaldıraç.",10,MUTED,false));
+        controls.addView(txt("İşlem başı risk en fazla %0,2 • toplam açık risk %3 • günlük zarar kesici %3 • kaliteye göre 2x / 5x / 10x; 10x yalnızca en güçlü teyitte.",10,MUTED,false));
         Button scan=button(quickBusy?"TARAMA DEVAM EDİYOR…":"⚡ "+quickInterval+" HIZLI TARAMAYI BAŞLAT");
         controls.addView(scan);scan.setEnabled(!quickBusy);scan.setOnClickListener(v->scanFuturesMarket());content.addView(controls);
         if(quickBusy)content.addView(txt("Vadeli pariteler analiz ediliyor…",12,CYAN,true));
