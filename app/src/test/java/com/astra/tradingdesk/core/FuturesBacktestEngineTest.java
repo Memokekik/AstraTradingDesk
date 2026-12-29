@@ -19,6 +19,63 @@ public class FuturesBacktestEngineTest {
         return out;
     }
 
+
+    private List<FuturesBacktestEngine.Candle> changeFutureAfter(
+            List<FuturesBacktestEngine.Candle> source, long cutoff) {
+        List<FuturesBacktestEngine.Candle> out = new ArrayList<>();
+        for (FuturesBacktestEngine.Candle candle : source) {
+            if (candle.openTime < cutoff) {
+                out.add(candle);
+            } else {
+                // Deliberately alter all future prices while keeping each candle valid.
+                double open = candle.open * 1.35;
+                double close = candle.close * 1.35;
+                double high = Math.max(open, close) * 1.002;
+                double low = Math.min(open, close) * 0.998;
+                out.add(new FuturesBacktestEngine.Candle(candle.openTime,
+                        candle.closeTime, open, high, low, close, candle.volume * 1.1));
+            }
+        }
+        return out;
+    }
+
+    @Test public void futureCandlesCannotChangeTradesAlreadyClosedBeforeThem() {
+        List<FuturesBacktestEngine.Candle> h1 = series(70, 3_600_000L);
+        List<FuturesBacktestEngine.Candle> m15 = series(280, 900_000L);
+        List<FuturesBacktestEngine.Candle> m5 = series(850, 300_000L);
+        long cutoff = m5.get(700).openTime;
+        FuturesBacktestEngine.Config config =
+                new FuturesBacktestEngine.Config(1000, 0.5, 0.05, 0.05, 0.01);
+
+        FuturesBacktestEngine.Result original =
+                FuturesBacktestEngine.run("BTCUSDT", h1, m15, m5, config);
+        FuturesBacktestEngine.Result alteredFuture =
+                FuturesBacktestEngine.run("BTCUSDT",
+                        changeFutureAfter(h1, cutoff),
+                        changeFutureAfter(m15, cutoff),
+                        changeFutureAfter(m5, cutoff), config);
+
+        List<FuturesBacktestEngine.Trade> originalPrefix = new ArrayList<>();
+        List<FuturesBacktestEngine.Trade> alteredPrefix = new ArrayList<>();
+        for (FuturesBacktestEngine.Trade trade : original.trades) {
+            if (trade.exitTime < cutoff) originalPrefix.add(trade);
+        }
+        for (FuturesBacktestEngine.Trade trade : alteredFuture.trades) {
+            if (trade.exitTime < cutoff) alteredPrefix.add(trade);
+        }
+        assertFalse("Fixture must contain trades closed before the altered future", originalPrefix.isEmpty());
+        assertEquals(originalPrefix.size(), alteredPrefix.size());
+        for (int i = 0; i < originalPrefix.size(); i++) {
+            FuturesBacktestEngine.Trade a = originalPrefix.get(i);
+            FuturesBacktestEngine.Trade b = alteredPrefix.get(i);
+            assertEquals(a.entryTime, b.entryTime);
+            assertEquals(a.exitTime, b.exitTime);
+            assertEquals(a.entryPrice, b.entryPrice, 0.000001);
+            assertEquals(a.exitPrice, b.exitPrice, 0.000001);
+            assertEquals(a.netPnl, b.netPnl, 0.000001);
+        }
+    }
+
     @Test public void candleRejectsInvalidTimeAndOhlc() {
         try {
             new FuturesBacktestEngine.Candle(100, 100, 10, 11, 9, 10, 1);
