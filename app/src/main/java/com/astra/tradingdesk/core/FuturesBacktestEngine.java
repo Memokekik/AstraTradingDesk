@@ -55,19 +55,19 @@ public final class FuturesBacktestEngine {
             this.maxLeverage = maxLeverage;
         }
         public static Config conservativeDefaults() {
-            return new Config(1000.0, 0.5, 0.05, 0.05, 0.01, 3.0);
+            return new Config(1000.0, 0.5, 0.05, 0.05, 0.01, 10.0);
         }
     }
 
     public static final class Trade {
         public final String direction, exitReason;
         public final long entryTime, exitTime;
-        public final double entryPrice, exitPrice, quantity, netPnl;
+        public final double entryPrice, exitPrice, quantity, netPnl, leverage;
         private Trade(String direction, long entryTime, long exitTime, double entryPrice,
-                      double exitPrice, double quantity, double netPnl, String exitReason) {
+                      double exitPrice, double quantity, double netPnl, double leverage, String exitReason) {
             this.direction = direction; this.entryTime = entryTime; this.exitTime = exitTime;
             this.entryPrice = entryPrice; this.exitPrice = exitPrice;
-            this.quantity = quantity; this.netPnl = netPnl; this.exitReason = exitReason;
+            this.quantity = quantity; this.netPnl = netPnl; this.leverage = leverage;\n            this.exitReason = exitReason;
         }
     }
 
@@ -138,7 +138,7 @@ public final class FuturesBacktestEngine {
             double riskPerUnit = stopDistance + roundTripCostPerUnit;
             double riskSizedQuantity = equity * config.riskPct / 100.0 / riskPerUnit;
             // Never simulate exposure above the configured account-equity leverage cap.
-            double maxNotionalQuantity = equity * config.maxLeverage / entry;
+            double leverage = Math.min(config.maxLeverage, FuturesLeveragePolicy.forSignal(signal));\n            double maxNotionalQuantity = equity * leverage / entry;
             double quantity = Math.min(riskSizedQuantity, maxNotionalQuantity);
             if (!positive(quantity)) continue;
 
@@ -191,7 +191,7 @@ public final class FuturesBacktestEngine {
             peak = Math.max(peak, equity);
             if (peak > 0) maxDd = Math.max(maxDd, (peak - equity) * 100.0 / peak);
             trades.add(new Trade(signal.direction, entryCandle.openTime, exitTime,
-                    entry, exit, quantity, net, reason));
+                    entry, exit, quantity, net, leverage, reason));
             i = Math.max(i, exitIndex);
             if (equity <= 0) break;
         }
