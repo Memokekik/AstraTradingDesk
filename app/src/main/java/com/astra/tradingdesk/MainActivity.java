@@ -753,9 +753,7 @@ public class MainActivity extends Activity {
                         for(int days:new int[]{30,60,90}){
                             FuturesBacktestEngine.Result result=snapshot.windowDays(days)
                                     .runBacktest(FuturesBacktestEngine.Config.conservativeDefaults());
-                            futuresResearchJournal.record(candidate.symbol,candidate.direction,candidate.score,days,
-                                    result.trades.size(),result.netPnl,result.profitFactor,
-                                    result.maxDrawdownPct,result.winRatePct,System.currentTimeMillis());
+                            recordDirectionalResearch(candidate.symbol,candidate.score,days,result);
                             report.append(days).append("g: ")
                                     .append(result.trades.size()).append(" işlem • net ")
                                     .append(String.format(Locale.US,"%+.2f",result.netPnl)).append(" USDT • PF ")
@@ -764,6 +762,11 @@ public class MainActivity extends Activity {
                                     .append(String.format(Locale.US,"%.1f",result.winRatePct)).append("%\n");
                             tested++;
                         }
+                        FuturesResearchJournal.EvidenceScore evidence=
+                                futuresResearchJournal.getEvidenceScore(candidate.symbol,candidate.direction);
+                        report.append("IRIS yön kanıt puanı: ")
+                                .append(evidence.ready?evidence.score+"/100":"VERİ YETERSİZ")
+                                .append(" • ").append(evidence.explanation).append("\\n");
                     }catch(Exception ex){
                         report.append(candidate.symbol).append(" tarihsel veri hatası: ")
                                 .append(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage())
@@ -788,6 +791,30 @@ public class MainActivity extends Activity {
                 if(status!=null)status.setText("IRIS otomatik 30/60/90 araştırması "+(completedTests>0?"tamamlandı.":"veri bekliyor."));
             });
         });
+    }
+
+
+    /** Store LONG and SHORT backtest outcomes separately; the engine trades both directions. */
+    private void recordDirectionalResearch(String symbol,int signalScore,int days,
+            FuturesBacktestEngine.Result result) {
+        long testedAt=System.currentTimeMillis();
+        for(String direction:new String[]{"LONG","SHORT"}) {
+            int count=0,wins=0;
+            double net=0,grossWin=0,grossLoss=0,equity=1000.0,peak=1000.0,maxDd=0;
+            for(FuturesBacktestEngine.Trade trade:result.trades) {
+                if(!direction.equals(trade.direction))continue;
+                count++;
+                net+=trade.netPnl;
+                if(trade.netPnl>0){wins++;grossWin+=trade.netPnl;}
+                else if(trade.netPnl<0)grossLoss+=Math.abs(trade.netPnl);
+                equity+=trade.netPnl;
+                peak=Math.max(peak,equity);
+                if(peak>0)maxDd=Math.max(maxDd,(peak-equity)/peak*100.0);
+            }
+            double pf=grossLoss>0?grossWin/grossLoss:(grossWin>0?3.0:0.0);
+            double winRate=count==0?0:wins*100.0/count;
+            futuresResearchJournal.record(symbol,direction,signalScore,days,count,net,pf,maxDd,winRate,testedAt);
+        }
     }
 
     /** Fetches public Binance history and runs a local-only 30-day Futures simulation. */
