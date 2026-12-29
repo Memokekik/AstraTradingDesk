@@ -36,7 +36,7 @@ public final class FuturesResearchJournal {
                 || testedAt <= 0) return;
         JSONArray old = read();
         JSONArray kept = new JSONArray();
-        // One observation per symbol/direction/window/run timestamp.
+        // Keep only the latest observation per symbol/direction/window/calendar day.
         for (int i = 0; i < old.length(); i++) {
             JSONObject item = old.optJSONObject(i);
             if (item == null) continue;
@@ -134,34 +134,22 @@ public final class FuturesResearchJournal {
             int index=row.optInt("days")==30?0:row.optInt("days")==60?1:row.optInt("days")==90?2:-1;
             if(index>=0&&(latest[index]==null||ts>latest[index].optLong("testedAt",0)))latest[index]=row;
         }
-        int[] minTrades={5,8,10};
-        int totalTrades=0,positiveWindows=0;
-        double pf=0,wr=0,dd=0;
-        int[] windows={30,60,90};
+        int[] counts=new int[3];
+        double[] pnl=new double[3],pf=new double[3],wr=new double[3],dd=new double[3];
         for(int i=0;i<3;i++){
-            if(latest[i]==null) return new EvidenceScore(false,0,days.size(),totalTrades,
+            if(latest[i]==null)return new EvidenceScore(false,0,days.size(),0,
                     "30/60/90 günlük yön verisi henüz tamamlanmadı.");
-            int count=latest[i].optInt("trades",0);
-            if(count<minTrades[i]) return new EvidenceScore(false,0,days.size(),totalTrades+count,
-                    windows[i]+" günlük pencerede yeterli işlem örneği yok.");
-            totalTrades+=count;
-            double net=latest[i].optDouble("netPnl",0);
-            if(net>0)positiveWindows++;
-            double rowPf=latest[i].optDouble("profitFactor",-1);
-            pf+=rowPf<0?2.0:Math.min(3.0,rowPf);
-            wr+=latest[i].optDouble("winRatePct",0);
-            dd+=latest[i].optDouble("maxDrawdownPct",100);
+            counts[i]=latest[i].optInt("trades",0);
+            pnl[i]=latest[i].optDouble("netPnl",0);
+            pf[i]=latest[i].optDouble("profitFactor",-1);
+            if(pf[i]<0)pf[i]=3.0;
+            wr[i]=latest[i].optDouble("winRatePct",0);
+            dd[i]=latest[i].optDouble("maxDrawdownPct",100);
         }
-        if(days.size()<5) return new EvidenceScore(false,0,days.size(),totalTrades,
-                "Güven puanı için en az 5 farklı takvim gününde tekrar araştırma gerekli.");
-        pf/=3.0; wr/=3.0; dd/=3.0;
-        double pfPoints=Math.max(0,Math.min(40,(pf-0.8)/0.7*40));
-        double winPoints=Math.max(0,Math.min(25,(wr-35.0)/25.0*25));
-        double ddPoints=Math.max(0,Math.min(20,(20.0-dd)/15.0*20));
-        int consistencyPoints=positiveWindows*5;
-        int score=(int)Math.round(pfPoints+winPoints+ddPoints+consistencyPoints);
-        return new EvidenceScore(true,Math.max(0,Math.min(100,score)),days.size(),totalTrades,
-                "Ön değerlendirme • "+positiveWindows+"/3 dönem pozitif • "+totalTrades+" işlem • "+days.size()+" araştırma günü. Gelecek getiri olasılığı değildir.");
+        FuturesEvidenceScorer.Evaluation evaluation=FuturesEvidenceScorer.evaluate(
+                days.size(),counts,pnl,pf,wr,dd);
+        return new EvidenceScore(evaluation.ready,evaluation.score,days.size(),
+                evaluation.trades,evaluation.explanation);
     }
 
     private JSONArray read() {
