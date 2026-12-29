@@ -99,6 +99,11 @@ public final class PaperTradingEngine {
     }
     public synchronized double getUnrealizedTotal(){double total=0;for(Position p:positions)if(!p.closed)total+=p.getUnrealizedPnl();return total;}
     public synchronized double getEquity(){double total=availableBalance;for(Position p:positions)if(!p.closed)total+=p.markPrice*p.quantity*(1.0-p.feeRate);return total;}
+    /** Remove closed Spot history while preserving shared-wallet accounting and open positions. */
+    public synchronized void clearClosedHistory(){
+        for(int i=positions.size()-1;i>=0;i--)if(positions.get(i).closed)positions.remove(i);
+    }
+
     /** Reset the local demo wallet. Open positions must be closed first. */
     public synchronized void resetWallet(double balance){
         if(!positive(balance)||balance>1_000_000_000.0)throw new IllegalArgumentException("Demo bakiye 0 ile 1.000.000.000 USDT arasında olmalı.");
@@ -109,7 +114,7 @@ public final class PaperTradingEngine {
     /** Compact local snapshot for SharedPreferences; no account or exchange credentials are stored. */
     public synchronized String exportState() {
         StringBuilder out=new StringBuilder();
-        out.append("@WALLET|").append(initialBalance).append('|').append(availableBalance);
+        out.append("@WALLET|").append(initialBalance).append('|').append(availableBalance).append('|').append(realizedTotal);
         for(Position p:positions) {
             if(out.length()>0)out.append("\n");
             out.append(p.symbol).append('|').append(p.quantity).append('|').append(p.entryPrice).append('|')
@@ -124,14 +129,18 @@ public final class PaperTradingEngine {
     public synchronized void restoreState(String snapshot) {
         positions.clear();realizedTotal=0;nextCloseSequence=1;initialBalance=1000.0;availableBalance=1000.0;
         if(snapshot==null||snapshot.trim().isEmpty())return;
-        boolean walletFound=false;
+        boolean walletFound=false, realizedHeaderFound=false;
+        double headerRealized=0;
         for(String row:snapshot.split("\\n")) {
             try {
                 String[] v=row.split("\\|",-1);
-                if(v.length==3&&"@WALLET".equals(v[0])){
+                if((v.length==3||v.length==4)&&"@WALLET".equals(v[0])){
                     double initial=Double.parseDouble(v[1]),available=Double.parseDouble(v[2]);
-                    if(positive(initial)&&initial<=1_000_000_000.0&&Double.isFinite(available)&&available>=0){
+                    double headerPnl=v.length==4?Double.parseDouble(v[3]):0;
+                    if(positive(initial)&&initial<=1_000_000_000.0&&Double.isFinite(available)&&available>=0
+                            &&Double.isFinite(headerPnl)){
                         initialBalance=initial;availableBalance=available;walletFound=true;
+                        if(v.length==4){headerRealized=headerPnl;realizedHeaderFound=true;}
                     }
                     continue;
                 }
@@ -154,6 +163,7 @@ public final class PaperTradingEngine {
                 positions.add(p);if(p.closed)realizedTotal+=p.realizedPnl;
             } catch(Exception ignored) { /* Ignore malformed local records, keep valid ones. */ }
         }
+        if(realizedHeaderFound)realizedTotal=headerRealized;
         double calculatedAvailable=initialBalance+realizedTotal;
         for(Position p:positions)if(!p.closed)calculatedAvailable-=p.quantity*p.entryPrice*(1.0+p.feeRate);
         if(!Double.isFinite(calculatedAvailable)||calculatedAvailable<0)calculatedAvailable=0;
