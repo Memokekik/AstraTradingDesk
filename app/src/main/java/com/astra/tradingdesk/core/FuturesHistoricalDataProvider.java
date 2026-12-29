@@ -14,14 +14,14 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Downloads closed USDT-M Futures candles and the exchange's historical
+ * Downloads up to 90+ days of closed USDT-M Futures candles and the exchange's historical
  * funding-rate events. Uses public Binance endpoints; no API key is required.
  * Call from a worker thread, never the Android main thread.
  */
 public final class FuturesHistoricalDataProvider {
     private static final String BASE = "https://fapi.binance.com";
     private static final int KLINE_LIMIT = 1500;
-    private static final int MAX_CANDLES_PER_INTERVAL = 12000;
+    private static final int MAX_CANDLES_PER_INTERVAL = 30000;
     private static final int FUNDING_LIMIT = 1000;
     private static final int MAX_FUNDING_EVENTS = 10000;
     private static final int CONNECT_TIMEOUT_MS = 12000;
