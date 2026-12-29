@@ -678,9 +678,9 @@ public class MainActivity extends Activity {
                 FuturesBacktestEngine.Result result=
                         data.runBacktest(FuturesBacktestEngine.Config.conservativeDefaults());
                 outcome=String.format(Locale.US,
-                        "%s • 30 gün • %d işlem • kazanma %.1f%% • net P/L %.2f USDT • PF %.2f • max düşüş %.2f%% • kapanış mumlarıyla ölçüm",
-                        symbol,result.trades.size(),result.winRatePct,result.netPnl,
-                        result.profitFactor,result.maxDrawdownPct);
+                        "%s • 30 gün • %d işlem (%d kâr / %d zarar) • kazanma %.1f%% • net P/L %.2f USDT • bakiye %.2f USDT • PF %.2f • max düşüş %.2f%% • kapanış mumlarıyla ölçüm",
+                        symbol,result.trades.size(),result.wins,result.losses,result.winRatePct,
+                        result.netPnl,result.endingEquity,result.profitFactor,result.maxDrawdownPct);
                 if(result.trades.isEmpty())outcome+=" • Bu aralıkta strateji sinyal üretmedi.";
             }catch(Exception ex){
                 outcome=symbol+" backtest başarısız: "+(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage());
@@ -689,7 +689,8 @@ public class MainActivity extends Activity {
             runOnUiThread(()->{
                 historicalBacktestBusy=false;
                 historicalBacktestStatus=finalOutcome;
-                status.setText("Tarihsel Futures backtest tamamlandı.");
+                status.setText(finalOutcome.contains("backtest başarısız:")
+                        ? "Tarihsel backtest başarısız." : "Tarihsel Futures backtest tamamlandı.");
                 if(page.equals("FUTURES")||page.equals("HIZLI"))render();
             });
         });
