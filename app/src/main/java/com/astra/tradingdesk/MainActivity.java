@@ -707,6 +707,7 @@ public class MainActivity extends Activity {
     }
     private void saveFuturesPaper(){rebuildSharedWallet();if(prefs!=null)prefs.edit().putString("futures_paper_state",futuresPaper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}
     private void rebuildSharedWallet(){
+        synchronized(sharedWallet){
         double realized=paper.getRealizedTotal()+futuresPaper.getRealizedTotal();
         StringBuilder snapshot=new StringBuilder("@SHARED|1000.0|").append(realized);
         int index=0;
@@ -720,6 +721,7 @@ public class MainActivity extends Activity {
             snapshot.append("\nFUTURES|FUTURES:").append(p.symbol).append(":").append(index++).append("|").append(reserve);
         }
         sharedWallet.restoreState(snapshot.toString());
+        }
     }
     private double sharedUnrealizedPnl(){return paper.getUnrealizedTotal()+futuresPaperUnrealized();}
     private double futuresPaperUnrealized(){double total=0;for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(!p.isClosed())total+=p.getUnrealizedPnl();return total;}
@@ -727,6 +729,7 @@ public class MainActivity extends Activity {
     private double futuresEquity(){return Math.max(1,sharedEquity());}
     private double futuresDailyPnl(){ensureFuturesDay();double value=futuresPaper.getRealizedTotal()-futuresDayStart;for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(!p.isClosed())value+=p.getUnrealizedPnl();return value;}
     private void openTopFuturesDemo(){
+        synchronized(sharedWallet){
         ensureFuturesDay();int opened=0;ArrayList<String> messages=new ArrayList<>();
         for(FuturesSignalEngine.Result signal:quickSignals){
             if(opened>=5||futuresPaper.getOpenCount()>=5)break;
@@ -737,6 +740,7 @@ public class MainActivity extends Activity {
             if(result.opened())opened++;messages.add(result.message);
         }
         saveFuturesPaper();status.setText(opened+" yeni demo pozisyon açıldı • "+String.join(" | ",messages));render();
+        }
     }
     private void refreshFuturesDemoPrices(){
         if(futuresPriceBusy)return;
@@ -1096,6 +1100,7 @@ public class MainActivity extends Activity {
         }
     }
     private void executeAutoDemo(List<ScanCandidate> candidates){
+        synchronized(sharedWallet){
         ensureAutoDemoDay();
         ArrayList<AutoPaperTrader.Opportunity> opportunities=new ArrayList<>();
         for(ScanCandidate c:candidates){
@@ -1115,6 +1120,7 @@ public class MainActivity extends Activity {
             if(result.opened>0)autoDemoStatus=result.opened+" sanal pozisyon açıldı • "+result.skipped+" aday atlandı";
             else if(!result.messages.isEmpty())autoDemoStatus=result.messages.get(0);
         }catch(Exception e){autoDemoStatus="Güvenli duruş: "+e.getMessage();}
+        }
     }
     /**
      * Runs the USDT-M Futures scanner alongside the Spot scan while IRIS autonomous
@@ -1204,7 +1210,7 @@ public class MainActivity extends Activity {
         form.addView(txt("Manuel demo işlemlerde işlem başına azami risk %2 ve toplam 5 açık Spot pozisyon sınırı uygulanır. Komisyon sanal bakiyeden düşülür.",10,MUTED,false));
         Button open=button("SANAL POZİSYON AÇ");form.addView(open);
         TextView feedback=txt("Örnek: giriş 100, stop 97, hedef 106.",11,CYAN,false);form.addView(feedback);
-        open.setOnClickListener(v->{try{
+        open.setOnClickListener(v->{synchronized(sharedWallet){try{
             String pair=symbol.getText().toString().trim().toUpperCase(Locale.ROOT);
             double q=Double.parseDouble(qty.getText().toString()),en=Double.parseDouble(entry.getText().toString());
             double sl=Double.parseDouble(stop.getText().toString()),tp=Double.parseDouble(target.getText().toString());
@@ -1214,7 +1220,7 @@ public class MainActivity extends Activity {
             rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();
             android.widget.Toast.makeText(MainActivity.this,"Demo pozisyon açıldı: "+p.symbol,android.widget.Toast.LENGTH_SHORT).show();
             render();
-        }catch(Exception ex){android.widget.Toast.makeText(MainActivity.this,"Demo işlem açılmadı: "+ex.getMessage(),android.widget.Toast.LENGTH_LONG).show();}});
+        }catch(Exception ex){android.widget.Toast.makeText(MainActivity.this,"Demo işlem açılmadı: "+ex.getMessage(),android.widget.Toast.LENGTH_LONG).show();}}});
         content.addView(form);
         heading("SANAL PORTFÖY  •  1.000 USDT BAŞLANGIÇ");
         line(content,"Başlangıç sanal bakiye",fmt.format(paper.getInitialBalance())+" USDT",WHITE);
