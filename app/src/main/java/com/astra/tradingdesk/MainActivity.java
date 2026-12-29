@@ -13,6 +13,7 @@ import com.astra.tradingdesk.core.AutoPaperTrader;
 import com.astra.tradingdesk.core.IrisLearningJournal;
 import com.astra.tradingdesk.core.IrisPaperTradeSync;
 import com.astra.tradingdesk.core.FuturesSignalEngine;
+import com.astra.tradingdesk.core.FuturesLeveragePolicy;
 import com.astra.tradingdesk.core.FuturesPaperTradingEngine;
 import com.astra.tradingdesk.core.FuturesBacktestEngine;
 import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
@@ -332,7 +333,7 @@ public class MainActivity extends Activity {
         }
         View spacer=new View(this);side.addView(spacer,new LinearLayout.LayoutParams(1,dp(12)));
         TextView version=txt("∞",35,Color.rgb(185,89,255),true);version.setGravity(Gravity.CENTER);side.addView(version);
-        TextView footer=txt("IRIS v2.0.0\nBy ASTRA Team\nDaha Akıllı Bir Yarın İçin...",9,MUTED,false);footer.setGravity(Gravity.CENTER);side.addView(footer);
+        TextView footer=txt("IRIS v2.0.0\nBy IRIS Team\nDaha Akıllı Bir Yarın İçin...",9,MUTED,false);footer.setGravity(Gravity.CENTER);side.addView(footer);
         return side;
     }
 
@@ -602,7 +603,7 @@ public class MainActivity extends Activity {
             chip.setOnClickListener(v->{quickInterval=tf;page="HIZLI";render();});
         }
         controls.addView(modes);
-        controls.addView(txt("İşlem başı risk en fazla %0,2 • toplam açık risk %3 • günlük zarar kesici %3 • 2x demo kaldıraç (üst sınır 3x).",10,MUTED,false));
+        controls.addView(txt("İşlem başı risk en fazla %0,2 • toplam açık risk %3 • günlük zarar kesici %3 • kaliteye göre 2x / 5x / 10x; 10x yalnızca en güçlü teyitte.",10,MUTED,false));
         Button scan=button(quickBusy?"TARAMA DEVAM EDİYOR…":"⚡ "+quickInterval+" HIZLI TARAMAYI BAŞLAT");
         controls.addView(scan);scan.setEnabled(!quickBusy);scan.setOnClickListener(v->scanFuturesMarket());content.addView(controls);
         if(quickBusy)content.addView(txt("Vadeli pariteler analiz ediliyor…",12,CYAN,true));
@@ -611,11 +612,11 @@ public class MainActivity extends Activity {
         for(FuturesSignalEngine.Result r:quickSignals){
             LinearLayout c=card();
             int color=r.direction.equals("LONG")?GREEN:RED;
-            line(c,r.symbol+"  •  "+r.direction,r.score+"/7 puan",color);
+            line(c,r.symbol+"  •  "+r.direction,Math.abs(r.score)+"/7 puan",color);
             line(c,"Giriş",fmt.format(r.entry)+" USDT",WHITE);
             line(c,"Stop / hedef",fmt.format(r.stop)+" / "+fmt.format(r.target)+" USDT",WHITE);
             line(c,"Risk / ödül","1 : "+String.format(Locale.US,"%.2f",r.rewardRisk),CYAN);
-            line(c,"Kaldıraç önerisi","2x (demo)",Color.rgb(190,130,255));
+            line(c,"Kaldıraç önerisi",fmt.format(FuturesLeveragePolicy.forSignal(r))+"x (demo)",Color.rgb(190,130,255));
             line(c,"RSI / hacim oranı",String.format(Locale.US,"%.1f / %.2fx",r.rsi,r.volumeRatio),MUTED);
             c.addView(txt(r.reason,10,MUTED,false));
             content.addView(c);
@@ -747,7 +748,8 @@ public class MainActivity extends Activity {
             double commonEquity=futuresEquity();
             double commonMarginLimit=Math.min(50.0,Math.max(0.0,(sharedWallet.getAvailableBalance()+futuresPaper.getUsedMargin())*0.95/commonEquity*100.0));
             if(commonMarginLimit<=0){messages.add("Ortak kasada kullanılabilir teminat kalmadı.");break;}
-            FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(signal,commonEquity,futuresDailyPnl(),5,0.2,3,2.0,0.05,0.05,commonMarginLimit);
+            double leverage=FuturesLeveragePolicy.forSignal(signal);
+            FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(signal,commonEquity,futuresDailyPnl(),5,0.2,3,leverage,0.05,0.05,commonMarginLimit);
             if(result.opened())opened++;messages.add(result.message);
         }
         saveFuturesPaper();status.setText(opened+" yeni demo pozisyon açıldı • "+String.join(" | ",messages));render();
