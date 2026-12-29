@@ -74,6 +74,39 @@ public final class FuturesHistoricalDataProvider {
         public long fromTime() { return fiveMinutes.get(0).openTime; }
         public long toTime() { return fiveMinutes.get(fiveMinutes.size() - 1).closeTime; }
 
+        /**
+         * Creates a trailing closed-candle window from this 90-day download.
+         * This lets IRIS compare 30/60/90 days from one consistent data snapshot.
+         */
+        public Dataset windowDays(int days) {
+            if (days != 30 && days != 60 && days != 90) {
+                throw new IllegalArgumentException("Yalnızca 30, 60 veya 90 günlük pencere desteklenir.");
+            }
+            long cutoff = toTime() - days * 24L * 60L * 60L * 1000L;
+            ArrayList<FuturesBacktestEngine.Candle> h1 = candlesFrom(oneHour, cutoff);
+            ArrayList<FuturesBacktestEngine.Candle> m15 = candlesFrom(fifteenMinutes, cutoff);
+            ArrayList<FuturesBacktestEngine.Candle> m5 = candlesFrom(fiveMinutes, cutoff);
+            if (h1.size() < 60 || m15.size() < 60 || m5.size() < 62) {
+                throw new IllegalStateException(days + " günlük karşılaştırma için yeterli kapanmış mum yok.");
+            }
+            long first = m5.get(0).openTime;
+            long last = m5.get(m5.size() - 1).closeTime;
+            ArrayList<FundingRate> funding = new ArrayList<>();
+            for (FundingRate rate : fundingRates) {
+                if (rate.fundingTime >= first && rate.fundingTime <= last) funding.add(rate);
+            }
+            return new Dataset(symbol, h1, m15, m5, funding, fetchedAt);
+        }
+
+        private static ArrayList<FuturesBacktestEngine.Candle> candlesFrom(
+                List<FuturesBacktestEngine.Candle> source, long cutoff) {
+            ArrayList<FuturesBacktestEngine.Candle> result = new ArrayList<>();
+            for (FuturesBacktestEngine.Candle candle : source) {
+                if (candle.openTime >= cutoff) result.add(candle);
+            }
+            return result;
+        }
+
         /** Runs the offline backtest with the exact historical funding events in this dataset. */
         public FuturesBacktestEngine.Result runBacktest(FuturesBacktestEngine.Config config) {
             return FuturesBacktestEngine.run(symbol, oneHour, fifteenMinutes, fiveMinutes,
