@@ -79,7 +79,7 @@ public class PaperTradingEngineTest {
         source.resetWallet(5000);
         PaperTradingEngine.Position p=source.openLong("ETHUSDT",1,300,270,360,0.1);
         source.close(p,330);
-        String snapshot=source.exportState().replace("@WALLET|5000.0|5029.37","@WALLET|5000.0|9000.0");
+        String snapshot=source.exportState().replace("@WALLET|5000.0|5029.37|29.37","@WALLET|5000.0|9000.0|29.37");
         PaperTradingEngine restored=new PaperTradingEngine();
         restored.restoreState(snapshot);
         assertEquals(5029.37,restored.getAvailableBalance(),0.000001);
