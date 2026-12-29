@@ -43,12 +43,16 @@ public class FuturesBacktestEngineTest {
         List<FuturesBacktestEngine.Candle> h1 = series(70, 3_600_000L);
         List<FuturesBacktestEngine.Candle> m15 = series(280, 900_000L);
         List<FuturesBacktestEngine.Candle> m5 = series(850, 300_000L);
-        long cutoff = m5.get(700).openTime;
         FuturesBacktestEngine.Config config =
                 new FuturesBacktestEngine.Config(1000, 0.5, 0.05, 0.05, 0.01);
 
         FuturesBacktestEngine.Result original =
                 FuturesBacktestEngine.run("BTCUSDT", h1, m15, m5, config);
+        assertFalse("Fixture must produce at least one closed trade", original.trades.isEmpty());
+        long cutoff = original.trades.get(0).exitTime + 1L;
+        assertTrue("The fixture must contain candles after the first closed trade",
+                cutoff < m5.get(m5.size() - 1).closeTime);
+
         FuturesBacktestEngine.Result alteredFuture =
                 FuturesBacktestEngine.run("BTCUSDT",
                         changeFutureAfter(h1, cutoff),
