@@ -197,7 +197,12 @@ public class FuturesHistoricalBacktestLiveTest {
     private static List<FuturesHistoricalDataProvider.FundingRate> fundingSince(
             List<FuturesHistoricalDataProvider.FundingRate> source, long cutoff) {
         ArrayList<FuturesHistoricalDataProvider.FundingRate> result = new ArrayList<>();
-        for (FuturesHistoricalDataProvider.FundingRate rate : source) if (rate.fundingTime > cutoff)
+        for (FuturesHistoricalDataProvider.FundingRate rate : source) {
+            if (rate.fundingTime > cutoff) result.add(rate);
+        }
+        return result;
+    }
+
     /** Adds direction and exit-reason attribution for diagnosing losing backtests. */
     private static void logTradeDiagnostics(int days, FuturesBacktestEngine.Result result) {
         int longs = 0, shorts = 0, stops = 0, targets = 0, dataEnd = 0;
@@ -215,9 +220,8 @@ public class FuturesHistoricalBacktestLiveTest {
                 + " stop_exits=" + stops + " stop_net_pnl_usdt=" + stopPnl
                 + " target_exits=" + targets + " target_net_pnl_usdt=" + targetPnl
                 + " data_end_exits=" + dataEnd + " data_end_net_pnl_usdt=" + dataEndPnl);
-        if (longs + shorts != result.trades.size() || stops + targets + dataEnd != result.trades.size())
+        if (longs + shorts != result.trades.size() || stops + targets + dataEnd != result.trades.size()) {
             throw new AssertionError("Trade diagnostics do not reconcile with total trades");
-    } result.add(rate);
-        return result;
+        }
     }
 }
