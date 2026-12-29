@@ -91,6 +91,12 @@ public final class PaperTradingEngine {
     public synchronized double getRealizedTotal(){return realizedTotal;}
     public synchronized double getInitialBalance(){return initialBalance;}
     public synchronized double getAvailableBalance(){return availableBalance;}
+    /** Align the Spot engine cash gate with the unified Spot/Futures demo ledger before opening. */
+    public synchronized void syncAvailableBalanceFromSharedWallet(double sharedAvailableBalance){
+        if(!Double.isFinite(sharedAvailableBalance)||sharedAvailableBalance<0)
+            throw new IllegalArgumentException("Ortak demo kasa bakiyesi geçersiz.");
+        availableBalance=sharedAvailableBalance;
+    }
     public synchronized double getUnrealizedTotal(){double total=0;for(Position p:positions)if(!p.closed)total+=p.getUnrealizedPnl();return total;}
     public synchronized double getEquity(){double total=availableBalance;for(Position p:positions)if(!p.closed)total+=p.markPrice*p.quantity*(1.0-p.feeRate);return total;}
     /** Reset the local demo wallet. Open positions must be closed first. */
