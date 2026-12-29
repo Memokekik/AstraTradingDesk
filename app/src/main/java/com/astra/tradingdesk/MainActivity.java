@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     private boolean autoFuturesDemoEnabled=false;
     private boolean autoFuturesBusy=false;
     private boolean historicalBacktestBusy=false;
+    private int historicalBacktestDays=30;
     private String historicalBacktestStatus="Henüz gerçek piyasa geçmişi backtesti çalıştırılmadı.";
     private String autoFuturesStatus="Henüz otomatik Futures taraması yapılmadı.";
     private String autoDemoDay="";
@@ -621,9 +622,18 @@ public class MainActivity extends Activity {
         }
         LinearLayout backtestCard=card();
         heading("TARİHSEL VERİ BACKTESTİ");
-        backtestCard.addView(txt("Binance USDT-M geçmiş mumları ve gerçek fonlama kayıtlarıyla son 30 günü çevrimdışı simüle eder. Yalnızca ilk sıralı aday kullanılır; gerçek emir gönderilmez.",10,MUTED,false));
+        backtestCard.addView(txt("Binance USDT-M geçmiş mumları ve gerçek fonlama kayıtlarıyla seçilen dönemi çevrimdışı simüle eder. Yalnızca ilk sıralı aday kullanılır; gerçek emir gönderilmez.",10,MUTED,false));
+        LinearLayout periodModes=new LinearLayout(this);periodModes.setOrientation(0);
+        for(int days:new int[]{30,60,90}){
+            Button period=button(days+" GÜN");
+            period.setEnabled(!historicalBacktestBusy&&historicalBacktestDays!=days);
+            LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,-2,1);pp.setMargins(0,0,dp(5),0);
+            periodModes.addView(period,pp);
+            period.setOnClickListener(v->{historicalBacktestDays=days;render();});
+        }
+        backtestCard.addView(periodModes);
         backtestCard.addView(txt(historicalBacktestStatus,11,Color.rgb(205,180,255),false));
-        Button backtestButton=button(historicalBacktestBusy?"GERÇEK VERİLER İNDİRİLİYOR…":"SEÇİLİ İLK ADAYI 30 GÜN GERİYE DÖNÜK TEST ET");
+        Button backtestButton=button(historicalBacktestBusy?"GERÇEK VERİLER İNDİRİLİYOR…":"SEÇİLİ İLK ADAYI "+historicalBacktestDays+" GÜN GERİYE DÖNÜK TEST ET");
         backtestButton.setEnabled(!historicalBacktestBusy&&!quickSignals.isEmpty());
         backtestCard.addView(backtestButton);
         backtestButton.setOnClickListener(v->runHistoricalFuturesBacktest());
@@ -670,21 +680,22 @@ public class MainActivity extends Activity {
     private void runHistoricalFuturesBacktest(){
         if(historicalBacktestBusy||quickSignals.isEmpty())return;
         final String symbol=quickSignals.get(0).symbol;
+        final int testDays=historicalBacktestDays;
         historicalBacktestBusy=true;
-        historicalBacktestStatus=symbol+" için Binance geçmiş verileri indiriliyor…";
+        historicalBacktestStatus=symbol+" için "+testDays+" günlük Binance geçmiş verileri indiriliyor…";
         render();
         worker.execute(()->{
             String outcome;
             try{
                 long end=System.currentTimeMillis();
-                long start=end-30L*24L*60L*60L*1000L;
+                long start=end-testDays*24L*60L*60L*1000L;
                 FuturesHistoricalDataProvider.Dataset data=
                         FuturesHistoricalDataProvider.fetch(symbol,start,end);
                 FuturesBacktestEngine.Result result=
                         data.runBacktest(FuturesBacktestEngine.Config.conservativeDefaults());
                 outcome=String.format(Locale.US,
-                        "%s • 30 gün • %d işlem (%d kâr / %d zarar) • kazanma %.1f%% • net P/L %.2f USDT • bakiye %.2f USDT • PF %.2f • max düşüş %.2f%% • kapanış mumlarıyla ölçüm",
-                        symbol,result.trades.size(),result.wins,result.losses,result.winRatePct,
+                        "%s • %d gün • %d işlem (%d kâr / %d zarar) • kazanma %.1f%% • net P/L %.2f USDT • bakiye %.2f USDT • PF %.2f • max düşüş %.2f%% • kapanış mumlarıyla ölçüm",
+                        symbol,testDays,result.trades.size(),result.wins,result.losses,result.winRatePct,
                         result.netPnl,result.endingEquity,result.profitFactor,result.maxDrawdownPct);
                 if(result.trades.isEmpty())outcome+=" • Bu aralıkta strateji sinyal üretmedi.";
             }catch(Exception ex){
