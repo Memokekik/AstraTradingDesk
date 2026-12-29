@@ -206,8 +206,13 @@ public class FuturesHistoricalBacktestLiveTest {
     /** Adds direction and exit-reason attribution for diagnosing losing backtests. */
     private static void logTradeDiagnostics(int days, FuturesBacktestEngine.Result result) {
         int longs = 0, shorts = 0, stops = 0, targets = 0, dataEnd = 0;
+        int twoX = 0, fiveX = 0, tenX = 0;
         double longPnl = 0, shortPnl = 0, stopPnl = 0, targetPnl = 0, dataEndPnl = 0;
         for (FuturesBacktestEngine.Trade trade : result.trades) {
+            if (trade.leverage == 2.0) twoX++;
+            else if (trade.leverage == 5.0) fiveX++;
+            else if (trade.leverage == 10.0) tenX++;
+            else throw new AssertionError("Unexpected adaptive leverage: " + trade.leverage);
             if ("LONG".equals(trade.direction)) { longs++; longPnl += trade.netPnl; }
             else if ("SHORT".equals(trade.direction)) { shorts++; shortPnl += trade.netPnl; }
             if ("STOP".equals(trade.exitReason)) { stops++; stopPnl += trade.netPnl; }
@@ -219,7 +224,8 @@ public class FuturesHistoricalBacktestLiveTest {
                 + " short_trades=" + shorts + " short_net_pnl_usdt=" + shortPnl
                 + " stop_exits=" + stops + " stop_net_pnl_usdt=" + stopPnl
                 + " target_exits=" + targets + " target_net_pnl_usdt=" + targetPnl
-                + " data_end_exits=" + dataEnd + " data_end_net_pnl_usdt=" + dataEndPnl);
+                + " data_end_exits=" + dataEnd + " data_end_net_pnl_usdt=" + dataEndPnl
+                + " leverage_2x=" + twoX + " leverage_5x=" + fiveX + " leverage_10x=" + tenX);
         if (longs + shorts != result.trades.size() || stops + targets + dataEnd != result.trades.size()) {
             throw new AssertionError("Trade diagnostics do not reconcile with total trades");
         }
