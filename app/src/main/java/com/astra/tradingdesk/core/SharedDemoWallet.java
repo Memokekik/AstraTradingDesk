@@ -52,8 +52,7 @@ public final class SharedDemoWallet {
         if (reservation == null || reservation.market != market || !Double.isFinite(netRealizedPnl))
             return false;
         double nextRealized = realizedPnl + netRealizedPnl;
-        if (!Double.isFinite(nextRealized) || initialBalance + nextRealized < -1e-8)
-            return false;
+        if (!Double.isFinite(nextRealized)) return false;
         reservations.remove(positionId);
         realizedPnl = nextRealized;
         return true;
@@ -120,7 +119,7 @@ public final class SharedDemoWallet {
                     double initial = Double.parseDouble(fields[1]);
                     double realized = Double.parseDouble(fields[2]);
                     if (positive(initial) && initial <= 1_000_000_000.0
-                            && Double.isFinite(realized) && initial + realized >= 0) {
+                            && Double.isFinite(realized)) {
                         initialBalance = initial;
                         realizedPnl = realized;
                         header = true;
@@ -131,8 +130,7 @@ public final class SharedDemoWallet {
                 Market market = Market.valueOf(fields[0]);
                 String id = fields[1];
                 double amount = Double.parseDouble(fields[2]);
-                if (validId(id) && positive(amount) && !reservations.containsKey(id)
-                        && amount <= initialBalance + realizedPnl + 1e-8)
+                if (validId(id) && positive(amount) && !reservations.containsKey(id))
                     reservations.put(id, new Reservation(market, amount));
             } catch (Exception ignored) { /* Ignore malformed local snapshot rows. */ }
         }
