@@ -55,6 +55,7 @@ public final class AutoPaperTrader {
         }
 
         int opened=0,skipped=0,alSignals=0,qualifiedSignals=0,bestScore=Integer.MIN_VALUE,bestAlScore=Integer.MIN_VALUE;
+        double remainingCash=availableCapital;
         for(Opportunity o:opportunities) {
             if(o!=null){bestScore=Math.max(bestScore,o.score);if("AL".equals(o.verdict)){alSignals++;bestAlScore=Math.max(bestAlScore,o.score);if(o.score>=22)qualifiedSignals++;}}
             if(openCount>=maxOpen) { skipped++; continue; }
@@ -72,7 +73,7 @@ public final class AutoPaperTrader {
             double riskBudget=equity*riskPercent/100.0;
             double feePerUnit=(o.price+stop)*(feePercent/100.0);
             double qtyByRisk=riskBudget/(stopDistance+feePerUnit);
-            double remaining=Math.min(availableCapital-usedExposure,equity*maxExposurePercent-usedExposure);
+            double remaining=Math.min(remainingCash,equity*maxExposurePercent-usedExposure);
             // Spread the portfolio exposure ceiling across the configured position slots.
             // Otherwise the first trade can consume the entire 30% portfolio exposure budget.
             double perPositionExposure=equity*maxExposurePercent/maxOpen;
@@ -81,7 +82,7 @@ public final class AutoPaperTrader {
             if(!positive(quantity)||quantity*o.price<5.0){skipped++;continue;}
             try {
                 engine.openLong(o.symbol,quantity,o.price,stop,target,feePercent);
-                usedExposure+=quantity*o.price;openCount++;opened++;
+                usedExposure+=quantity*o.price;remainingCash-=quantity*o.price*(1.0+feePercent/100.0);openCount++;opened++;
                 messages.add(o.symbol+" sanal AL • risk "+String.format(java.util.Locale.US,"%.2f",riskBudget)+" USDT");
             } catch(IllegalArgumentException ex) { skipped++; }
         }
