@@ -111,6 +111,21 @@ public class FuturesBacktestEngineTest {
         assertEquals(-0.2, boundaryFunding, 0.000001);
     }
 
+
+    @Test public void historicalFundingUsesEventMarkPriceAndFallsBackWhenMissing() {
+        List<FuturesHistoricalDataProvider.FundingRate> withMark = new ArrayList<>();
+        withMark.add(new FuturesHistoricalDataProvider.FundingRate(2000L, 0.001, 1200.0));
+        double marked = FuturesBacktestEngine.calculateHistoricalFunding(
+                1000.0, 2.0, true, 1500L, 2500L, withMark);
+        assertEquals(2.4, marked, 0.000001);
+
+        List<FuturesHistoricalDataProvider.FundingRate> withoutMark = new ArrayList<>();
+        withoutMark.add(new FuturesHistoricalDataProvider.FundingRate(2000L, 0.001));
+        double fallback = FuturesBacktestEngine.calculateHistoricalFunding(
+                1000.0, 2.0, true, 1500L, 2500L, withoutMark);
+        assertEquals(2.0, fallback, 0.000001);
+    }
+
     @Test public void conservativeDefaultsIncludeFeesSlippageAndFunding() {
         FuturesBacktestEngine.Config c =
                 FuturesBacktestEngine.Config.conservativeDefaults();
