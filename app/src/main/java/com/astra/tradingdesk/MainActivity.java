@@ -589,7 +589,7 @@ public class MainActivity extends Activity {
 
     private void quickTradePage(){
         heading("FUTURES DEMO PORTFÖYÜ");
-        content.addView(txt("USDT-M vadeli işlemler • Spot cüzdanından tamamen ayrı sanal bakiye ve pozisyonlar. Gerçek emir gönderilmez.",10,MUTED,false));
+        content.addView(txt("USDT-M vadeli işlemler • Spot ile aynı ortak demo kasa; Futures analizleri, pozisyonları ve geçmişi ayrı tutulur. Gerçek emir gönderilmez.",10,MUTED,false));
         LinearLayout autoF=card();line(autoF,"Futures otomatik analiz",autoFuturesDemoEnabled?"AÇIK":"KAPALI",autoFuturesDemoEnabled?GREEN:CYAN);autoF.addView(txt(autoFuturesStatus,10,MUTED,false));Button autoFButton=button(autoFuturesDemoEnabled?"FUTURES OTOMATİK ANALİZİNİ DURDUR":"FUTURES OTOMATİK ANALİZİNİ BAŞLAT");autoF.addView(autoFButton);autoFButton.setOnClickListener(v->toggleAutoFuturesDemo());content.addView(autoF);
         Button backSpot=button("SPOT DEMO PORTFÖYÜNE GEÇ");backSpot.setOnClickListener(v->{page="PORTFÖY";render();});content.addView(backSpot);
         LinearLayout controls=card();
@@ -1252,10 +1252,10 @@ public class MainActivity extends Activity {
         }
         if(!any)content.addView(txt("Henüz demo pozisyon yok. Yukarıdan sanal işlem açabilirsin.",12,MUTED,false));
         Button refresh=button("FİYATLARI YENİLE");refresh.setOnClickListener(v->loadTickers());content.addView(refresh);
-        Button reset=button("DEMO CÜZDANINI SIFIRLA");
+        Button reset=button("SPOT GEÇMİŞİNİ SIFIRLA");
         reset.setOnClickListener(v->new android.app.AlertDialog.Builder(MainActivity.this)
-                .setTitle("Demo cüzdanını sıfırla")
-                .setMessage("Tüm kapanmış demo işlem geçmişi silinecek ve sanal bakiye 1.000 USDT olarak yenilenecek. Açık pozisyon varsa sıfırlama yapılamaz. Devam edilsin mi?")
+                .setTitle("Spot geçmişini sıfırla")
+                .setMessage("Spot işlem geçmişi silinecek. Ortak 1.000 USDT kasadaki Futures geçmişi ve açık Futures pozisyonları korunacak. Açık Spot pozisyon varsa sıfırlama yapılamaz. Devam edilsin mi?")
                 .setNegativeButton("VAZGEÇ",null)
                 .setPositiveButton("SIFIRLA",(dialog,which)->{
                     try{paper.resetWallet(1000.0);rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();render();}
