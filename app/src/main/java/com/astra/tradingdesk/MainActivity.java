@@ -353,8 +353,8 @@ public class MainActivity extends Activity {
         Button quick=button("⚡  HIZLI İŞLEM  •  FUTURES DEMO TARAMA");quick.setTextColor(WHITE);quick.setBackground(rounded(Color.rgb(42,28,92),Color.rgb(174,104,255)));center.addView(quick);quick.setOnClickListener(v->{page="HIZLI";render();});
         PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),1000.0);
         double equity=sharedEquity();
-        String[][] metric={{"Toplam Bakiye",fmt.format(equity)+" USDT"},{"Net Kâr/Zarar",fmt.format(paper.getRealizedTotal())+" USDT"},{"Başarı Oranı",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent)},{"Maks. Düşüş",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.maxDrawdownPercent)}};
-        if(wide){LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(7),0,dp(7));for(int i=0;i<metric.length;i++){int color=i==0?CYAN:(i==1?(paper.getRealizedTotal()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)mp.setMargins(dp(5),0,0,0);metrics.addView(tile,mp);}center.addView(metrics);}
+        String[][] metric={{"Toplam Bakiye",fmt.format(equity)+" USDT"},{"Net Kâr/Zarar",fmt.format(sharedWallet.getRealizedPnl())+" USDT"},{"Başarı Oranı",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent)},{"Maks. Düşüş",stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.maxDrawdownPercent)}};
+        if(wide){LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(7),0,dp(7));for(int i=0;i<metric.length;i++){int color=i==0?CYAN:(i==1?(sharedWallet.getRealizedPnl()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)mp.setMargins(dp(5),0,0,0);metrics.addView(tile,mp);}center.addView(metrics);}
         else{for(int rowIndex=0;rowIndex<2;rowIndex++){LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(0);metrics.setPadding(0,dp(4),0,dp(4));for(int col=0;col<2;col++){int i=rowIndex*2+col;int color=i==0?CYAN:(i==1?(paper.getRealizedTotal()>=0?GREEN:RED):(i==2?Color.rgb(190,100,255):(stats.maxDrawdownPercent>5?RED:CYAN)));LinearLayout tile=statTile(metric[i][0],metric[i][1],color);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);if(col>0)mp.setMargins(dp(6),0,0,0);metrics.addView(tile,mp);}center.addView(metrics);}}
         LinearLayout scanPanel=card();
         LinearLayout scanHead=new LinearLayout(this);scanHead.setGravity(Gravity.CENTER_VERTICAL);scanHead.addView(txt("⌕  Akıllı Tarama Sonuçları",wide?13:15,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));scanHead.addView(txt("1s Zaman Dilimi",9,CYAN,true));scanPanel.addView(scanHead);
@@ -380,7 +380,7 @@ public class MainActivity extends Activity {
         LinearLayout performance=card();performance.addView(txt("▥  Portföy Performansı",13,WHITE,true));
         LinearLayout periods=new LinearLayout(this);periods.setGravity(Gravity.CENTER);for(String period:new String[]{"1G","1H","1A","1Y"}){TextView t=txt(period,9,period.equals("1H")?WHITE:MUTED,true);t.setGravity(Gravity.CENTER);t.setPadding(dp(8),dp(7),dp(8),dp(7));if(period.equals("1H"))t.setBackground(rounded(Color.rgb(68,24,140),Color.rgb(145,75,255)));periods.addView(t,new LinearLayout.LayoutParams(0,-2,1));}performance.addView(periods);
         IrisPerformanceView graph=new IrisPerformanceView(this);performance.addView(graph,new LinearLayout.LayoutParams(-1,dp(108)));
-        performance.addView(txt(String.format(Locale.US,"%+.2f USDT",paper.getRealizedTotal()),19,paper.getRealizedTotal()>=0?GREEN:RED,true));
+        performance.addView(txt(String.format(Locale.US,"%+.2f USDT",sharedWallet.getRealizedPnl()),19,sharedWallet.getRealizedPnl()>=0?GREEN:RED,true));
         performance.addView(txt("Gerçekleşen net demo P/L",8,MUTED,false));
         performance.addView(txt("Başarı: "+(stats.closedTrades==0?"—":String.format(Locale.US,"%.1f%%",stats.winRatePercent))+"  •  Kâr faktörü: "+(Double.isInfinite(stats.profitFactor)?"∞":String.format(Locale.US,"%.2f",stats.profitFactor)),8,MUTED,false));
         right.addView(performance);
@@ -635,6 +635,8 @@ public class MainActivity extends Activity {
         heading("ÇOKLU FUTURES DEMO PORTFÖYÜ");
         line(content,"Ortak Spot + Futures özkaynak",fmt.format(futuresEquity())+" USDT",WHITE);
         line(content,"Ortak kullanılabilir bakiye",fmt.format(sharedWallet.getAvailableBalance())+" USDT",CYAN);
+        line(content,"Spot için ayrılan sermaye",fmt.format(sharedWallet.getReservedSpot())+" USDT",MUTED);
+        line(content,"Futures için ayrılan teminat",fmt.format(sharedWallet.getReservedFutures())+" USDT",MUTED);
         line(content,"Günlük demo P/L",fmt.format(futuresDailyPnl())+" USDT",futuresDailyPnl()>=0?GREEN:RED);
         line(content,"Açık pozisyon",futuresPaper.getOpenCount()+"/5",CYAN);
         line(content,"Açık stop riski",fmt.format(futuresPaper.getOpenRisk())+" USDT",MUTED);
@@ -1216,6 +1218,7 @@ public class MainActivity extends Activity {
         line(content,"Başlangıç sanal bakiye",fmt.format(paper.getInitialBalance())+" USDT",WHITE);
         line(content,"Ortak kasada kullanılabilir",fmt.format(sharedWallet.getAvailableBalance())+" USDT",CYAN);
         line(content,"Spot + Futures toplam özkaynak",fmt.format(sharedEquity())+" USDT",WHITE);
+        line(content,"Futures için ayrılan teminat",fmt.format(sharedWallet.getReservedFutures())+" USDT",MUTED);
         line(content,"Gerçekleşen net P/L",fmt.format(paper.getRealizedTotal())+" USDT",paper.getRealizedTotal()>=0?GREEN:RED);
         line(content,"Açık pozisyon net P/L",fmt.format(paper.getUnrealizedTotal())+" USDT",paper.getUnrealizedTotal()>=0?GREEN:RED);
         PaperPerformanceStats stats=PaperPerformanceStats.calculate(paper.getPositions(),paper.getInitialBalance());
