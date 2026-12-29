@@ -25,7 +25,7 @@ public final class FuturesEvidenceScorer {
         for(int i=0;i<3;i++){
             if(tradeCounts[i]<0||!Double.isFinite(netPnl[i])||!Double.isFinite(profitFactors[i])
                     ||!Double.isFinite(winRates[i])||!Double.isFinite(drawdowns[i])
-                    ||winRates[i]<0||winRates[i]>100||drawdowns[i]<0)
+                    ||profitFactors[i]<0||winRates[i]<0||winRates[i]>100||drawdowns[i]<0)
                 throw new IllegalArgumentException("Araştırma ölçümleri geçersiz.");
             if(tradeCounts[i]<minimum[i])return new Evaluation(false,0,totalTrades+tradeCounts[i],
                     windows[i]+" günlük pencerede yeterli işlem örneği yok.");
