@@ -33,12 +33,23 @@ public final class FuturesHistoricalDataProvider {
         public final long fundingTime;
         /** Binance rate as a decimal fraction, e.g. 0.0001 means 0.01%. */
         public final double rate;
+        /** Exchange mark price at the funding timestamp; zero means unavailable. */
+        public final double markPrice;
+
+        /** Backward-compatible constructor for fixtures without mark-price data. */
         public FundingRate(long fundingTime, double rate) {
-            if (fundingTime <= 0 || !Double.isFinite(rate) || Math.abs(rate) > 0.1) {
+            this(fundingTime, rate, 0.0);
+        }
+
+        public FundingRate(long fundingTime, double rate, double markPrice) {
+            if (fundingTime <= 0 || !Double.isFinite(rate) || Math.abs(rate) > 0.1
+                    || !Double.isFinite(markPrice) || markPrice < 0
+                    || markPrice > 0 && !Double.isFinite(markPrice)) {
                 throw new IllegalArgumentException("Geçersiz fonlama kaydı.");
             }
             this.fundingTime = fundingTime;
             this.rate = rate;
+            this.markPrice = markPrice;
         }
     }
 
@@ -140,7 +151,9 @@ public final class FuturesHistoricalDataProvider {
                 JSONObject row = page.getJSONObject(i);
                 long time = row.getLong("fundingTime");
                 if (time < start || time > end) continue;
-                out.add(new FundingRate(time, row.getDouble("fundingRate")));
+                double markPrice = row.has("markPrice") && !row.isNull("markPrice")
+                        ? row.getDouble("markPrice") : 0.0;
+                out.add(new FundingRate(time, row.getDouble("fundingRate"), markPrice));
                 lastTime = Math.max(lastTime, time);
             }
             if (page.length() < FUNDING_LIMIT || lastTime < 0) break;
