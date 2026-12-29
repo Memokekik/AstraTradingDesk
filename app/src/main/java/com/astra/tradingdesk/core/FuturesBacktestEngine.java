@@ -33,22 +33,29 @@ public final class FuturesBacktestEngine {
 
     public static final class Config {
         public final double startingEquity, riskPct, feePctPerSide,
-                slippagePctPerSide, fundingRatePer8h;
+                slippagePctPerSide, fundingRatePer8h, maxLeverage;
         public Config(double startingEquity, double riskPct, double feePctPerSide,
                       double slippagePctPerSide, double fundingRatePer8h) {
+            this(startingEquity, riskPct, feePctPerSide, slippagePctPerSide,
+                    fundingRatePer8h, 3.0);
+        }
+        public Config(double startingEquity, double riskPct, double feePctPerSide,
+                      double slippagePctPerSide, double fundingRatePer8h, double maxLeverage) {
             if (!positive(startingEquity) || !positive(riskPct) || riskPct > 2
                     || !validRate(feePctPerSide, 0.5)
                     || !validRate(slippagePctPerSide, 1.0)
-                    || !Double.isFinite(fundingRatePer8h) || Math.abs(fundingRatePer8h) > 1.0) {
+                    || !Double.isFinite(fundingRatePer8h) || Math.abs(fundingRatePer8h) > 1.0
+                    || !positive(maxLeverage) || maxLeverage > 20.0) {
                 throw new IllegalArgumentException("Backtest ayarları geçersiz.");
             }
             this.startingEquity = startingEquity; this.riskPct = riskPct;
             this.feePctPerSide = feePctPerSide;
             this.slippagePctPerSide = slippagePctPerSide;
             this.fundingRatePer8h = fundingRatePer8h;
+            this.maxLeverage = maxLeverage;
         }
         public static Config conservativeDefaults() {
-            return new Config(1000.0, 0.5, 0.05, 0.05, 0.01);
+            return new Config(1000.0, 0.5, 0.05, 0.05, 0.01, 3.0);
         }
     }
 
@@ -129,7 +136,10 @@ public final class FuturesBacktestEngine {
             double roundTripCostPerUnit = entry * 2.0
                     * (config.feePctPerSide + config.slippagePctPerSide) / 100.0;
             double riskPerUnit = stopDistance + roundTripCostPerUnit;
-            double quantity = equity * config.riskPct / 100.0 / riskPerUnit;
+            double riskSizedQuantity = equity * config.riskPct / 100.0 / riskPerUnit;
+            // Never simulate exposure above the configured account-equity leverage cap.
+            double maxNotionalQuantity = equity * config.maxLeverage / entry;
+            double quantity = Math.min(riskSizedQuantity, maxNotionalQuantity);
             if (!positive(quantity)) continue;
 
             double exit = m5.get(m5.size() - 1).close;
