@@ -96,4 +96,30 @@ public class FuturesPaperTradingEngineTest {
         assertEquals(1, e.getOpenCount());
         assertTrue(e.getPositions().get(0).getLiquidationPrice() < 100);
     }
+    @Test public void supportsTenXDemoLeverageWithoutIncreasingStopRiskBudget() {
+        FuturesPaperTradingEngine twoX = new FuturesPaperTradingEngine();
+        FuturesPaperTradingEngine tenX = new FuturesPaperTradingEngine();
+        FuturesPaperTradingEngine.Position low = twoX.open(
+                s("BTCUSDT", "LONG", 100, 98, 103), 1000, 0,
+                5, 0.2, 3, 2, 0.04, 0.05, 50).position;
+        FuturesPaperTradingEngine.Position high = tenX.open(
+                s("ETHUSDT", "LONG", 100, 98, 103), 1000, 0,
+                5, 0.2, 3, 10, 0.04, 0.05, 50).position;
+        assertNotNull(low);
+        assertNotNull(high);
+        assertEquals(10.0, high.leverage, 0.000001);
+        assertEquals(low.getStopRisk(), high.getStopRisk(), 0.000001);
+        assertTrue(high.getMargin() < low.getMargin());
+    }
+
+    @Test public void restoresTenXDemoPosition() {
+        FuturesPaperTradingEngine original = new FuturesPaperTradingEngine();
+        assertTrue(original.open(s("BTCUSDT", "LONG", 100, 98, 103),
+                1000, 0, 5, 0.2, 3, 10, 0.04, 0.05, 50).opened());
+        FuturesPaperTradingEngine restored = new FuturesPaperTradingEngine();
+        restored.restoreState(original.exportState());
+        assertEquals(10.0, restored.getPositions().get(0).leverage, 0.000001);
+        assertEquals(1, restored.getOpenCount());
+    }
+
 }
