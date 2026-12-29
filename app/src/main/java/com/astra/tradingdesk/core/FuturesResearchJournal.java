@@ -104,6 +104,72 @@ public final class FuturesResearchJournal {
     }
 
 
+
+    /**
+     * Human-readable, retrospective 30-day directional diagnostics.
+     * Requires at least five distinct research days and 25 trades before labeling a side.
+     * This is advisory only and never changes signal generation or trading permissions.
+     */
+    public synchronized String getDirectionalInsights() {
+        JSONArray rows = read();
+        class Aggregate {
+            int observations, trades, positive, negative;
+            double net, drawdown;
+            final Set<Long> days = new HashSet<>();
+        }
+        java.util.Map<String, Aggregate> grouped = new java.util.HashMap<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i);
+            if (row == null || row.optInt("days") != 30) continue;
+            String symbol = row.optString("symbol", "");
+            String direction = row.optString("direction", "");
+            if (symbol.isEmpty() || (!"LONG".equals(direction) && !"SHORT".equals(direction))) continue;
+            String key = symbol + "|" + direction;
+            Aggregate a = grouped.get(key);
+            if (a == null) { a = new Aggregate(); grouped.put(key, a); }
+            double pnl = row.optDouble("netPnl", 0);
+            a.observations++;
+            a.trades += Math.max(0, row.optInt("trades", 0));
+            a.net += pnl;
+            a.drawdown += row.optDouble("maxDrawdownPct", 0);
+            if (pnl > 0) a.positive++; else if (pnl < 0) a.negative++;
+            long ts = row.optLong("testedAt", 0);
+            if (ts > 0) a.days.add(utcDay(ts));
+        }
+        java.util.List<String> weak = new java.util.ArrayList<>();
+        java.util.List<String> strong = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, Aggregate> entry : grouped.entrySet()) {
+            Aggregate a = entry.getValue();
+            if (a.days.size() < 5 || a.trades < 25) continue;
+            double positiveRatio = a.observations == 0 ? 0 : (double) a.positive / a.observations;
+            String label = entry.getKey() + " • ort. " + String.format(Locale.US, "%+.2f", a.net / a.observations)
+                    + " USDT/test • " + a.trades + " işlem • " + a.days.size() + " gün";
+            if (a.net < 0 && positiveRatio < 0.5) weak.add(label);
+            else if (a.net > 0 && positiveRatio >= 0.6) strong.add(label);
+        }
+        weak.sort((x, y) -> Double.compare(parseInsightPnl(x), parseInsightPnl(y)));
+        strong.sort((x, y) -> Double.compare(parseInsightPnl(y), parseInsightPnl(x)));
+        StringBuilder out = new StringBuilder("YÖNSEL ÖĞRENME NOTLARI (30g)\n");
+        if (weak.isEmpty() && strong.isEmpty()) {
+            return out.append("Henüz sınıflandırma için yeterli bağımsız gün/işlem yok. En az 5 farklı gün ve 25 işlem bekleniyor.").toString();
+        }
+        if (!weak.isEmpty()) {
+            out.append("ZAYIF GEÇMİŞ • ").append(String.join(" | ", weak.subList(0, Math.min(3, weak.size())))).append("\n");
+        }
+        if (!strong.isEmpty()) {
+            out.append("OLUMLU GEÇMİŞ • ").append(String.join(" | ", strong.subList(0, Math.min(3, strong.size())))).append("\n");
+        }
+        return out.append("Bu notlar geçmiş 30g simülasyonlarını özetler; sinyalleri otomatik değiştirmez ve gelecek performansı göstermez.").toString();
+    }
+
+    private static double parseInsightPnl(String label) {
+        try {
+            int start = label.indexOf("ort. ") + 5;
+            int end = label.indexOf(" USDT/test");
+            return Double.parseDouble(label.substring(start, end).replace("+", ""));
+        } catch (Exception ignored) { return 0; }
+    }
+
     private static long utcDay(long millis) { return Math.floorDiv(millis, 86400000L); }
 
     public static final class EvidenceScore {
