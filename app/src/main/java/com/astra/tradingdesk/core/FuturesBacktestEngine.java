@@ -189,7 +189,10 @@ public final class FuturesBacktestEngine {
                 maxDd, grossWin, grossLoss);
     }
 
-    /** Positive result is a funding debit; negative result is a funding credit. */
+    /**
+     * Positive result is a funding debit; negative result is a funding credit.
+     * Uses Binance's mark price for each event when present; older fixtures fall back to entry.
+     */
     static double calculateHistoricalFunding(double entryPrice, double quantity, boolean isLong,
             long entryTime, long exitTime,
             List<FuturesHistoricalDataProvider.FundingRate> rates) {
@@ -198,7 +201,9 @@ public final class FuturesBacktestEngine {
         for (FuturesHistoricalDataProvider.FundingRate rate : rates) {
             // Funding is charged only while the position is open at the exchange event time.
             if (rate.fundingTime > entryTime && rate.fundingTime <= exitTime) {
-                total += entryPrice * quantity * rate.rate * direction;
+                double fundingNotionalPrice = rate.markPrice > 0
+                        ? rate.markPrice : entryPrice;
+                total += fundingNotionalPrice * quantity * rate.rate * direction;
             }
         }
         return total;
