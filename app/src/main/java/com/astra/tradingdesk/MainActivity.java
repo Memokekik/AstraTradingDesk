@@ -710,12 +710,12 @@ public class MainActivity extends Activity {
         int index=0;
         for(PaperTradingEngine.Position p:paper.getPositions())if(!p.isClosed()){
             double reserve=p.quantity*p.entryPrice*1.001;
-            snapshot.append("\\nSPOT|SPOT:").append(p.symbol).append(":").append(index++).append("|").append(reserve);
+            snapshot.append("\nSPOT|SPOT:").append(p.symbol).append(":").append(index++).append("|").append(reserve);
         }
         index=0;
         for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(!p.isClosed()){
             double reserve=p.getMargin()+p.entryPrice*p.quantity*0.001;
-            snapshot.append("\\nFUTURES|FUTURES:").append(p.symbol).append(":").append(index++).append("|").append(reserve);
+            snapshot.append("\nFUTURES|FUTURES:").append(p.symbol).append(":").append(index++).append("|").append(reserve);
         }
         sharedWallet.restoreState(snapshot.toString());
     }
