@@ -92,6 +92,15 @@ public class PaperTradingEngineTest {
         catch(IllegalStateException expected) { assertTrue(expected.getMessage().contains("açık")); }
     }
 
+    @Test public void spotCanUseCashReleasedByOrEarnedInSharedFuturesWallet() {
+        PaperTradingEngine e = new PaperTradingEngine();
+        e.resetWallet(1000);
+        e.syncAvailableBalanceFromSharedWallet(1500);
+        PaperTradingEngine.Position p = e.openLong("ETHUSDT", 1, 1200, 1190, 1230, 0.1);
+        assertNotNull(p);
+        assertEquals(298.8, e.getAvailableBalance(), 1e-8);
+    }
+
     @Test public void restoreRejectsNonFiniteAndInvalidOpenPositionState() {
         PaperTradingEngine restored=new PaperTradingEngine();
         restored.restoreState("BTCUSDT|NaN|100|90|120|0.001|100|false|0|");
