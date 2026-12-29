@@ -602,7 +602,7 @@ public class MainActivity extends Activity {
             chip.setOnClickListener(v->{quickInterval=tf;page="HIZLI";render();});
         }
         controls.addView(modes);
-        controls.addView(txt("İşlem başı risk en fazla %0,2 • toplam açık risk %3 • günlük zarar kesici %3 • 2x demo kaldıraç (üst sınır 3x).",10,MUTED,false));
+        controls.addView(txt("İşlem başı risk en fazla %0,2 • toplam açık risk %3 • günlük zarar kesici %3 • sinyale göre 2x / 5x / 10x demo kaldıraç.",10,MUTED,false));
         Button scan=button(quickBusy?"TARAMA DEVAM EDİYOR…":"⚡ "+quickInterval+" HIZLI TARAMAYI BAŞLAT");
         controls.addView(scan);scan.setEnabled(!quickBusy);scan.setOnClickListener(v->scanFuturesMarket());content.addView(controls);
         if(quickBusy)content.addView(txt("Vadeli pariteler analiz ediliyor…",12,CYAN,true));
@@ -615,7 +615,7 @@ public class MainActivity extends Activity {
             line(c,"Giriş",fmt.format(r.entry)+" USDT",WHITE);
             line(c,"Stop / hedef",fmt.format(r.stop)+" / "+fmt.format(r.target)+" USDT",WHITE);
             line(c,"Risk / ödül","1 : "+String.format(Locale.US,"%.2f",r.rewardRisk),CYAN);
-            line(c,"Kaldıraç önerisi","2x (demo)",Color.rgb(190,130,255));
+            line(c,"Kaldıraç önerisi",fmt.format(FuturesLeveragePolicy.forSignal(r))+"x (demo)",Color.rgb(190,130,255));
             line(c,"RSI / hacim oranı",String.format(Locale.US,"%.1f / %.2fx",r.rsi,r.volumeRatio),MUTED);
             c.addView(txt(r.reason,10,MUTED,false));
             content.addView(c);
@@ -747,7 +747,7 @@ public class MainActivity extends Activity {
             double commonEquity=futuresEquity();
             double commonMarginLimit=Math.min(50.0,Math.max(0.0,(sharedWallet.getAvailableBalance()+futuresPaper.getUsedMargin())*0.95/commonEquity*100.0));
             if(commonMarginLimit<=0){messages.add("Ortak kasada kullanılabilir teminat kalmadı.");break;}
-            FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(signal,commonEquity,futuresDailyPnl(),5,0.2,3,2.0,0.05,0.05,commonMarginLimit);
+            double leverage=FuturesLeveragePolicy.forSignal(signal);\n            FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(signal,commonEquity,futuresDailyPnl(),5,0.2,3,leverage,0.05,0.05,commonMarginLimit);
             if(result.opened())opened++;messages.add(result.message);
         }
         saveFuturesPaper();status.setText(opened+" yeni demo pozisyon açıldı • "+String.join(" | ",messages));render();
