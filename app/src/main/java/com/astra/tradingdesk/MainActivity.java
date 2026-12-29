@@ -333,7 +333,7 @@ public class MainActivity extends Activity {
         }
         View spacer=new View(this);side.addView(spacer,new LinearLayout.LayoutParams(1,dp(12)));
         TextView version=txt("∞",35,Color.rgb(185,89,255),true);version.setGravity(Gravity.CENTER);side.addView(version);
-        TextView footer=txt("IRIS v2.0.0\nBy ASTRA Team\nDaha Akıllı Bir Yarın İçin...",9,MUTED,false);footer.setGravity(Gravity.CENTER);side.addView(footer);
+        TextView footer=txt("IRIS v2.0.0\nBy IRIS Team\nDaha Akıllı Bir Yarın İçin...",9,MUTED,false);footer.setGravity(Gravity.CENTER);side.addView(footer);
         return side;
     }
 
