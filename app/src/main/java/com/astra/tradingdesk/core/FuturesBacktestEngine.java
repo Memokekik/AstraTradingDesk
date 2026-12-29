@@ -67,7 +67,8 @@ public final class FuturesBacktestEngine {
                       double exitPrice, double quantity, double netPnl, double leverage, String exitReason) {
             this.direction = direction; this.entryTime = entryTime; this.exitTime = exitTime;
             this.entryPrice = entryPrice; this.exitPrice = exitPrice;
-            this.quantity = quantity; this.netPnl = netPnl; this.leverage = leverage;\n            this.exitReason = exitReason;
+            this.quantity = quantity; this.netPnl = netPnl; this.leverage = leverage;
+            this.exitReason = exitReason;
         }
     }
 
@@ -138,7 +139,8 @@ public final class FuturesBacktestEngine {
             double riskPerUnit = stopDistance + roundTripCostPerUnit;
             double riskSizedQuantity = equity * config.riskPct / 100.0 / riskPerUnit;
             // Never simulate exposure above the configured account-equity leverage cap.
-            double leverage = Math.min(config.maxLeverage, FuturesLeveragePolicy.forSignal(signal));\n            double maxNotionalQuantity = equity * leverage / entry;
+            double leverage = Math.min(config.maxLeverage, FuturesLeveragePolicy.forSignal(signal));
+            double maxNotionalQuantity = equity * leverage / entry;
             double quantity = Math.min(riskSizedQuantity, maxNotionalQuantity);
             if (!positive(quantity)) continue;
 
