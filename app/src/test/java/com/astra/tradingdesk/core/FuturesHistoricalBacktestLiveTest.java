@@ -72,6 +72,7 @@ public class FuturesHistoricalBacktestLiveTest {
                     + " max_drawdown_pct=" + result.maxDrawdownPct
                     + " ending_equity=" + result.endingEquity
                     + " window_end_utc=" + Instant.ofEpochMilli(coverageEnd));
+            logTradeDiagnostics(days, result);
         }
     }
 
@@ -196,7 +197,31 @@ public class FuturesHistoricalBacktestLiveTest {
     private static List<FuturesHistoricalDataProvider.FundingRate> fundingSince(
             List<FuturesHistoricalDataProvider.FundingRate> source, long cutoff) {
         ArrayList<FuturesHistoricalDataProvider.FundingRate> result = new ArrayList<>();
-        for (FuturesHistoricalDataProvider.FundingRate rate : source) if (rate.fundingTime > cutoff) result.add(rate);
+        for (FuturesHistoricalDataProvider.FundingRate rate : source) {
+            if (rate.fundingTime > cutoff) result.add(rate);
+        }
         return result;
+    }
+
+    /** Adds direction and exit-reason attribution for diagnosing losing backtests. */
+    private static void logTradeDiagnostics(int days, FuturesBacktestEngine.Result result) {
+        int longs = 0, shorts = 0, stops = 0, targets = 0, dataEnd = 0;
+        double longPnl = 0, shortPnl = 0, stopPnl = 0, targetPnl = 0, dataEndPnl = 0;
+        for (FuturesBacktestEngine.Trade trade : result.trades) {
+            if ("LONG".equals(trade.direction)) { longs++; longPnl += trade.netPnl; }
+            else if ("SHORT".equals(trade.direction)) { shorts++; shortPnl += trade.netPnl; }
+            if ("STOP".equals(trade.exitReason)) { stops++; stopPnl += trade.netPnl; }
+            else if ("HEDEF".equals(trade.exitReason)) { targets++; targetPnl += trade.netPnl; }
+            else if ("VERİ SONU".equals(trade.exitReason)) { dataEnd++; dataEndPnl += trade.netPnl; }
+        }
+        System.out.println("IRIS_BACKTEST_DIAGNOSTICS days=" + days
+                + " long_trades=" + longs + " long_net_pnl_usdt=" + longPnl
+                + " short_trades=" + shorts + " short_net_pnl_usdt=" + shortPnl
+                + " stop_exits=" + stops + " stop_net_pnl_usdt=" + stopPnl
+                + " target_exits=" + targets + " target_net_pnl_usdt=" + targetPnl
+                + " data_end_exits=" + dataEnd + " data_end_net_pnl_usdt=" + dataEndPnl);
+        if (longs + shorts != result.trades.size() || stops + targets + dataEnd != result.trades.size()) {
+            throw new AssertionError("Trade diagnostics do not reconcile with total trades");
+        }
     }
 }
