@@ -66,6 +66,18 @@ public class SharedDemoWalletTest {
         assertEquals(2000, wallet.getAvailableBalance(), 1e-8);
     }
 
+    @Test public void lossesBelowZeroEquityNeverReplenishTheSharedCash() {
+        SharedDemoWallet wallet = new SharedDemoWallet();
+        assertTrue(wallet.reserveFutures("FUTURES:BTC", 900));
+        assertTrue(wallet.closeFutures("FUTURES:BTC", -1200));
+        assertEquals(0, wallet.getAvailableBalance(), 1e-8);
+        assertEquals(-200, wallet.getEquity(0), 1e-8);
+        SharedDemoWallet restored = new SharedDemoWallet();
+        restored.restoreState(wallet.exportState());
+        assertEquals(0, restored.getAvailableBalance(), 1e-8);
+        assertEquals(-200, restored.getEquity(0), 1e-8);
+    }
+
     @Test public void rejectsInvalidAndOverdrawnReservations() {
         SharedDemoWallet wallet = new SharedDemoWallet();
         assertFalse(wallet.reserveSpot("BTC", Double.NaN));
