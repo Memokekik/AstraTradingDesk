@@ -16,6 +16,7 @@ import com.astra.tradingdesk.core.FuturesSignalEngine;
 import com.astra.tradingdesk.core.FuturesPaperTradingEngine;
 import com.astra.tradingdesk.core.FuturesBacktestEngine;
 import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
+import com.astra.tradingdesk.core.SharedDemoWallet;
 
 import android.app.*;
 import android.content.Intent;
@@ -728,7 +729,8 @@ public class MainActivity extends Activity {
         for(FuturesSignalEngine.Result signal:quickSignals){
             if(opened>=5||futuresPaper.getOpenCount()>=5)break;
             double commonEquity=futuresEquity();
-            double commonMarginLimit=Math.min(50.0,Math.max(0.0,sharedWallet.getAvailableBalance()*0.95/commonEquity*100.0));
+            double commonMarginLimit=Math.min(50.0,Math.max(0.0,(sharedWallet.getAvailableBalance()+futuresPaper.getUsedMargin())*0.95/commonEquity*100.0));
+            if(commonMarginLimit<=0){messages.add("Ortak kasada kullanılabilir teminat kalmadı.");break;}
             FuturesPaperTradingEngine.OpenResult result=futuresPaper.open(signal,commonEquity,futuresDailyPnl(),5,0.2,3,2.0,0.05,0.05,commonMarginLimit);
             if(result.opened())opened++;messages.add(result.message);
         }
@@ -1253,7 +1255,7 @@ public class MainActivity extends Activity {
                 .setMessage("Tüm kapanmış demo işlem geçmişi silinecek ve sanal bakiye 1.000 USDT olarak yenilenecek. Açık pozisyon varsa sıfırlama yapılamaz. Devam edilsin mi?")
                 .setNegativeButton("VAZGEÇ",null)
                 .setPositiveButton("SIFIRLA",(dialog,which)->{
-                    try{paper.resetWallet(1000.0);prefs.edit().putString("paper_state",paper.exportState()).apply();render();}
+                    try{paper.resetWallet(1000.0);rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();render();}
                     catch(Exception ex){new android.app.AlertDialog.Builder(MainActivity.this).setMessage(ex.getMessage()).setPositiveButton("TAMAM",null).show();}
                 }).show());
         content.addView(reset);
