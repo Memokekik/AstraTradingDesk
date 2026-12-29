@@ -612,7 +612,7 @@ public class MainActivity extends Activity {
         for(FuturesSignalEngine.Result r:quickSignals){
             LinearLayout c=card();
             int color=r.direction.equals("LONG")?GREEN:RED;
-            line(c,r.symbol+"  •  "+r.direction,r.score+"/7 puan",color);
+            line(c,r.symbol+"  •  "+r.direction,Math.abs(r.score)+"/7 puan",color);
             line(c,"Giriş",fmt.format(r.entry)+" USDT",WHITE);
             line(c,"Stop / hedef",fmt.format(r.stop)+" / "+fmt.format(r.target)+" USDT",WHITE);
             line(c,"Risk / ödül","1 : "+String.format(Locale.US,"%.2f",r.rewardRisk),CYAN);
