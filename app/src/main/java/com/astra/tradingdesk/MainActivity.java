@@ -1252,7 +1252,7 @@ public class MainActivity extends Activity {
             else{
                 line(c,"Tahmini net P/L",fmt.format(p.getUnrealizedPnl())+" USDT",p.getUnrealizedPnl()>=0?GREEN:RED);
                 Button close=button("GÜNCEL FİYATTAN KAPAT");
-                close.setOnClickListener(v->{JSONObject t=find(p.symbol);if(t==null){feedback.setText("Güncel fiyat henüz alınmadı.");return;}try{paper.close(p,t.optDouble("lastPrice"));syncSpotPaperTrade(p);rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();render();}catch(Exception ex){feedback.setText("Pozisyon kapatılamadı.");}});
+                close.setOnClickListener(v->{synchronized(sharedWallet){JSONObject t=find(p.symbol);if(t==null){feedback.setText("Güncel fiyat henüz alınmadı.");return;}try{paper.close(p,t.optDouble("lastPrice"));syncSpotPaperTrade(p);rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();render();}catch(Exception ex){feedback.setText("Pozisyon kapatılamadı.");}}});
                 c.addView(close);
             }
             content.addView(c);
