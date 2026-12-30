@@ -636,6 +636,7 @@ public class MainActivity extends Activity {
         researchCard.addView(txt("Uygulama açıldığında ve 6 saatte bir en likit Futures paritelerini tarar; ilk 3 adayı aynı 90 günlük veri setinden 30/60/90 gün karşılaştırır. Emir açmaz.",10,MUTED,false));
         researchCard.addView(txt(automaticResearchBusy?"● 30/60/90 günlük analiz sürüyor…":automaticResearchStatus,11,Color.rgb(205,180,255),false));
         researchCard.addView(txt(futuresResearchJournal==null?"Araştırma hafızası hazırlanıyor…":futuresResearchJournal.getSummary(),10,MUTED,false));
+        researchCard.addView(txt(futuresResearchJournal==null?"Yönsel öğrenme notları hazırlanıyor…":futuresResearchJournal.getDirectionalInsights(),10,Color.rgb(190,170,255),false));
         content.addView(researchCard);
         LinearLayout backtestCard=card();
         heading("TARİHSEL VERİ BACKTESTİ");
