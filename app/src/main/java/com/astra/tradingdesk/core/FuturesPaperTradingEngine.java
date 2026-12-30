@@ -37,7 +37,7 @@ public final class FuturesPaperTradingEngine {
         public double getFundingPaid() { return fundingPaid; }
         public long getEntryTime() { return entryTime; }
         public double getFeesPaid() { return (entryPrice + markPrice) * quantity * feeRate; }
-        public double getSlippageCost() { return entryPrice * quantity * slippageRate; }
+        public double getSlippageCost() { return (entryPrice + markPrice) * quantity * slippageRate; }
         long getNextFundingTimeForTest() { return nextFundingTime; }
         public double getLiquidationPrice() {
             double buffer = 1.0 / leverage - MAINTENANCE_MARGIN_RATE;
