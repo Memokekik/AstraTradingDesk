@@ -145,14 +145,21 @@ public class AgentActivity extends Activity {
         modelPicker.setOnClickListener(v->showModelChoices());
 
         LinearLayout welcomePanel=new LinearLayout(this);welcomePanel.setOrientation(1);welcomePanel.setGravity(Gravity.CENTER_HORIZONTAL);
-        welcomePanel.setPadding(dp(8),dp(20),dp(8),dp(12));
-        TextView avatar=text("◉",35,Color.rgb(222,190,255),true);avatar.setGravity(Gravity.CENTER);
-        avatar.setBackground(shape(Color.rgb(39,23,59),Color.rgb(119,72,166)));
-        welcomePanel.addView(avatar,new LinearLayout.LayoutParams(dp(66),dp(66)));
-        TextView welcome=text("Bugün sana nasıl yardımcı olabilirim?",18,WHITE,true);welcome.setGravity(Gravity.CENTER);
-        welcome.setPadding(0,dp(13),0,dp(5));welcomePanel.addView(welcome);
-        TextView intro=text("Sor, araştır, analiz et veya birlikte üretelim.",11,MUTED,false);intro.setGravity(Gravity.CENTER);welcomePanel.addView(intro);
-        root.addView(welcomePanel,new LinearLayout.LayoutParams(-1,-2));
+        welcomePanel.setPadding(dp(12),dp(14),dp(12),dp(15));
+        welcomePanel.setBackground(shape(Color.rgb(19,12,34),Color.rgb(91,52,133)));
+        IrisCoreView avatar=new IrisCoreView(this);
+        LinearLayout.LayoutParams avatarP=new LinearLayout.LayoutParams(dp(116),dp(116));
+        avatarP.bottomMargin=dp(3);
+        welcomePanel.addView(avatar,avatarP);
+        TextView coreLabel=text("I R I S   •   NEURAL CORE",9,Color.rgb(151,222,255),true);
+        coreLabel.setGravity(Gravity.CENTER);
+        welcomePanel.addView(coreLabel);
+        TextView welcome=text("Bugün sana nasıl yardımcı olabilirim?",17,WHITE,true);welcome.setGravity(Gravity.CENTER);
+        welcome.setPadding(0,dp(9),0,dp(4));welcomePanel.addView(welcome);
+        TextView intro=text("GÖR  /  ANALİZ ET  /  ÖĞREN  /  GELİŞTİR",9,MUTED,true);intro.setGravity(Gravity.CENTER);welcomePanel.addView(intro);
+        LinearLayout.LayoutParams heroP=new LinearLayout.LayoutParams(-1,-2);
+        heroP.topMargin=dp(8);heroP.bottomMargin=dp(8);
+        root.addView(welcomePanel,heroP);
 
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         messages=new LinearLayout(this);messages.setOrientation(1);messages.setPadding(dp(2),dp(5),dp(2),dp(12));
