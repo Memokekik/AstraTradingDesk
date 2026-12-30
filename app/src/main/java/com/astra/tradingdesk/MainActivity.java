@@ -19,6 +19,7 @@ import com.astra.tradingdesk.core.FuturesPaperTradingEngine;
 import com.astra.tradingdesk.core.FuturesBacktestEngine;
 import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
 import com.astra.tradingdesk.core.SharedDemoWallet;
+import com.astra.tradingdesk.core.DemoTradeLearningAnalyzer;
 
 import android.app.*;
 import android.content.Intent;
