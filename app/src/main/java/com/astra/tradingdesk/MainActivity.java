@@ -230,7 +230,7 @@ public class MainActivity extends Activity {
             double gross=(p.getMarkPrice()-p.entryPrice)*p.quantity;
             double fees=Math.max(0.0,gross-p.getRealizedPnl());
             JSONObject event=new JSONObject();
-            event.put("trade_id","spot-"+UUID.randomUUID().toString());
+            event.put("trade_id","spot-"+p.symbol+"-"+p.getClosedSequence());
             event.put("symbol",p.symbol);
             event.put("market","spot");
             event.put("side","long");
@@ -245,6 +245,33 @@ public class MainActivity extends Activity {
             worker.execute(()->paperTradeSync.flush());
         }catch(Exception ex){
             android.util.Log.w("IRIS_PAPER_SYNC","Demo sonucu öğrenme kuyruğuna eklenemedi.",ex);
+        }
+    }
+
+    /** Queue every closed Futures demo result with a stable id so retries cannot duplicate learning records. */
+    private void syncFuturesPaperTrade(FuturesPaperTradingEngine.Position p){
+        if(p==null||!p.isClosed()||paperTradeSync==null)return;
+        try{
+            double direction="LONG".equals(p.direction)?1.0:-1.0;
+            double gross=(p.getMarkPrice()-p.entryPrice)*p.quantity*direction;
+            JSONObject event=new JSONObject();
+            event.put("trade_id","futures-"+p.symbol+"-"+p.direction+"-"+p.getEntryTime());
+            event.put("symbol",p.symbol);
+            event.put("market","futures");
+            event.put("side","LONG".equals(p.direction)?"long":"short");
+            event.put("timeframe","1h/15m/5m");
+            event.put("strategy","IRIS_FUTURES_DEMO_"+p.getExitReason());
+            event.put("entry_price",p.entryPrice);
+            event.put("exit_price",p.getMarkPrice());
+            event.put("quantity",p.quantity);
+            event.put("fees",p.getFeesPaid());
+            event.put("notes",String.format(Locale.US,
+                    "Kapanış: %s; kaldıraç %.1fx; brüt P/L %.8f USDT; simülasyon kayması %.8f USDT; fonlama %.8f USDT. Yerel Futures demo sonucu; gerçek emir gönderilmedi.",
+                    p.getExitReason(),p.leverage,gross,p.getSlippageCost(),p.getFundingPaid()));
+            paperTradeSync.enqueue(event);
+            worker.execute(()->paperTradeSync.flush());
+        }catch(Exception ex){
+            android.util.Log.w("IRIS_PAPER_SYNC","Futures demo sonucu öğrenme kuyruğuna eklenemedi.",ex);
         }
     }
 
@@ -687,7 +714,7 @@ public class MainActivity extends Activity {
             else{
                 line(pc,"Tahmini net P/L",fmt.format(p.getUnrealizedPnl())+" USDT",p.getUnrealizedPnl()>=0?GREEN:RED);
                 Button close=button("DEMO POZİSYONU KAPAT");
-                close.setOnClickListener(v->{synchronized(sharedWallet){try{futuresPaper.close(p,p.getMarkPrice());saveFuturesPaper();render();}catch(Exception ex){status.setText("Pozisyon kapatılamadı: "+ex.getMessage());}}});
+                close.setOnClickListener(v->{synchronized(sharedWallet){try{futuresPaper.close(p,p.getMarkPrice());syncFuturesPaperTrade(p);saveFuturesPaper();render();}catch(Exception ex){status.setText("Pozisyon kapatılamadı: "+ex.getMessage());}}});
                 pc.addView(close);
             }
             content.addView(pc);
@@ -911,7 +938,7 @@ public class MainActivity extends Activity {
                 JSONArray quotes=new JSONArray(getFutures("/fapi/v1/premiumIndex"));
                 HashMap<String,Double> prices=new HashMap<>();
                 for(int i=0;i<quotes.length();i++){JSONObject q=quotes.getJSONObject(i);prices.put(q.optString("symbol"),q.optDouble("markPrice"));}
-                synchronized(sharedWallet){for(FuturesPaperTradingEngine.Position p:open){Double price=prices.get(p.symbol);if(price!=null&&price>0){List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,price);updated++;closed+=done.size();}}saveFuturesPaper();}
+                synchronized(sharedWallet){for(FuturesPaperTradingEngine.Position p:open){Double price=prices.get(p.symbol);if(price!=null&&price>0){List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,price);updated++;closed+=done.size();for(FuturesPaperTradingEngine.Position completed:done)syncFuturesPaperTrade(completed);}}saveFuturesPaper();}
             }catch(Exception error){errorMessage=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();}if(updated>0)futuresLastUpdatedAt=System.currentTimeMillis();final int u=updated,c=closed;final String failure=errorMessage;futuresPriceBusy=false;
             runOnUiThread(()->{if(u>0)status.setText(u+" Futures fiyatı güncellendi • "+c+" pozisyon stop/hedef ile kapandı • "+clock(futuresLastUpdatedAt));else if(failure!=null)status.setText("Futures fiyat yenileme hatası: "+failure+(futuresLastUpdatedAt>0?" • Son başarılı: "+clock(futuresLastUpdatedAt):""));else if(futuresLastUpdatedAt>0)status.setText("Yeni Futures fiyatı alınamadı • Son başarılı: "+clock(futuresLastUpdatedAt));if(page.equals("HIZLI")||page.equals("FUTURES"))render();});
         });
