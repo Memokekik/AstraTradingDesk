@@ -90,6 +90,8 @@ public class MainActivity extends Activity {
     private boolean liveFetchBusy=false;
     private String liveSymbol="";
     private long liveOpenTime=-1L;
+    private long marketLastUpdatedAt=0L;
+    private long futuresLastUpdatedAt=0L;
     private final DecimalFormat fmt=new DecimalFormat("#,##0.########");
     private final Runnable refreshLoop=new Runnable(){public void run(){if(!activityResumed)return;loadTickers();if(activityResumed)handler.postDelayed(this,30000);}};
     private final Runnable futuresPriceLoop=new Runnable(){public void run(){if(!activityResumed||futuresPaper.getOpenCount()==0)return;refreshFuturesDemoPrices();if(activityResumed&&futuresPaper.getOpenCount()>0)handler.postDelayed(this,15000);}};
@@ -106,9 +108,9 @@ public class MainActivity extends Activity {
         worker.execute(()->{try{
             JSONArray rows=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval="+frame+"&limit=2"));
             if(rows.length()>0){JSONArray k=rows.getJSONArray(rows.length()-1);long openTime=k.getLong(0);double op=k.getDouble(1),hi=k.getDouble(2),lo=k.getDouble(3),cl=k.getDouble(4),vol=k.getDouble(5);
-                runOnUiThread(()->{if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol)){liveChart.updateLiveCandle(openTime,op,hi,lo,cl,vol);if(liveQuote!=null)liveQuote.setText("● CANLI  "+fmt.format(cl)+" USDT  •  Mum içi fiyat güncelleniyor");}});
+                runOnUiThread(()->{if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol)){liveChart.updateLiveCandle(openTime,op,hi,lo,cl,vol);if(liveQuote!=null)liveLastUpdatedAt=System.currentTimeMillis();liveQuote.setText("● CANLI  "+fmt.format(cl)+" USDT  •  "+clock(liveLastUpdatedAt));}});
             }
-        }catch(Exception ignored){}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
+        }catch(Exception error){String detail=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();runOnUiThread(()->{if(liveQuote!=null&&page.equals("TARAMA")&&selected.equals(symbol)){String last=liveLastUpdatedAt>0?" • Son başarılı: "+clock(liveLastUpdatedAt):"";liveQuote.setText("⚠ VERİ YENİLENEMEDİ: "+detail+last);liveQuote.setTextColor(RED);}});}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
 
     @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);automaticResearchStatus=prefs.getString("auto_research_status",automaticResearchStatus);lastAutomaticResearchAt=prefs.getLong("auto_research_last_at",0L);learningJournal=new IrisLearningJournal(this);futuresResearchJournal=new FuturesResearchJournal(this);paperTradeSync=new IrisPaperTradeSync(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));rebuildSharedWallet();futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoSpotDemoEnabled=prefs.getBoolean("auto_spot_demo_enabled",autoDemoEnabled);autoFuturesDemoEnabled=prefs.getBoolean("auto_futures_demo_enabled",autoDemoEnabled);autoDemoEnabled=autoSpotDemoEnabled||autoFuturesDemoEnabled;autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
@@ -217,8 +219,8 @@ public class MainActivity extends Activity {
                 try{JSONObject quote=new JSONObject(get("/api/v3/ticker/price?symbol="+position.symbol));synchronized(sharedWallet){for(PaperTradingEngine.Position closed:paper.updatePrice(position.symbol,quote.optDouble("price")))syncSpotPaperTrade(closed);rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}}
                 catch(Exception ignored){/* Keep position open; retry on next refresh. */}
             }
-            runOnUiThread(()->{tickers.clear();tickers.addAll(top);synchronized(sharedWallet){for(JSONObject item:top){try{for(PaperTradingEngine.Position closed:paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice")))syncSpotPaperTrade(closed);}catch(Exception ignored){}}rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}busy=false;status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  30 sn otomatik yenileme");render();});
-        }catch(Exception e){runOnUiThread(()->{busy=false;status.setText("Bağlantı hatası: "+e.getMessage());});}});
+            runOnUiThread(()->{tickers.clear();tickers.addAll(top);synchronized(sharedWallet){for(JSONObject item:top){try{for(PaperTradingEngine.Position closed:paper.updatePrice(item.optString("symbol"),item.optDouble("lastPrice")))syncSpotPaperTrade(closed);}catch(Exception ignored){}}rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}busy=false;marketLastUpdatedAt=System.currentTimeMillis();status.setText("● CANLI  •  "+top.size()+" USDT paritesi  •  Son güncelleme "+clock(marketLastUpdatedAt)+"  •  30 sn yenileme");render();});
+        }catch(Exception e){runOnUiThread(()->{busy=false;String age=marketLastUpdatedAt>0?" • Son başarılı veri: "+clock(marketLastUpdatedAt):"";status.setText("Spot veri yenileme hatası: "+e.getMessage()+age);});}});
     }
     /** Queue a closed Spot demo result for the authenticated IRIS learning service. */
     private void syncSpotPaperTrade(PaperTradingEngine.Position p){
@@ -909,8 +911,8 @@ public class MainActivity extends Activity {
                 HashMap<String,Double> prices=new HashMap<>();
                 for(int i=0;i<quotes.length();i++){JSONObject q=quotes.getJSONObject(i);prices.put(q.optString("symbol"),q.optDouble("markPrice"));}
                 synchronized(sharedWallet){for(FuturesPaperTradingEngine.Position p:open){Double price=prices.get(p.symbol);if(price!=null&&price>0){List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,price);updated++;closed+=done.size();}}saveFuturesPaper();}
-            }catch(Exception ignored){}final int u=updated,c=closed;futuresPriceBusy=false;
-            runOnUiThread(()->{status.setText(u+" Futures fiyatı güncellendi • "+c+" pozisyon stop/hedef ile kapandı.");if(page.equals("HIZLI")||page.equals("FUTURES"))render();});
+            }catch(Exception error){String detail=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();runOnUiThread(()->status.setText("Futures fiyat yenileme hatası: "+detail+(futuresLastUpdatedAt>0?" • Son başarılı: "+clock(futuresLastUpdatedAt):"")));}if(updated>0)futuresLastUpdatedAt=System.currentTimeMillis();final int u=updated,c=closed;futuresPriceBusy=false;
+            runOnUiThread(()->{if(u>0)status.setText(u+" Futures fiyatı güncellendi • "+c+" pozisyon stop/hedef ile kapandı • "+clock(futuresLastUpdatedAt));else if(futuresLastUpdatedAt>0)status.setText("Yeni Futures fiyatı alınamadı • Son başarılı: "+clock(futuresLastUpdatedAt));if(page.equals("HIZLI")||page.equals("FUTURES"))render();});
         });
     }
 
@@ -1179,7 +1181,8 @@ public class MainActivity extends Activity {
         if(avgLoss==0)return avgGain==0?50:100;
         double rs=avgGain/avgLoss;return 100-(100/(1+rs));
     }
-    private void stopLiveChart(){handler.removeCallbacks(liveChartLoop);liveChart=null;liveQuote=null;liveSymbol="";liveOpenTime=-1L;}
+    private String clock(long time){return new java.text.SimpleDateFormat("HH:mm:ss",Locale.getDefault()).format(new java.util.Date(time));}
+    private void stopLiveChart(){handler.removeCallbacks(liveChartLoop);liveChart=null;liveQuote=null;liveSymbol="";liveOpenTime=-1L;liveLastUpdatedAt=0L;}
     private void startLiveChart(){stopLiveChart();liveSymbol=selected;handler.post(liveChartLoop);}
     private void showAnalysis(Analysis a){
         stopLiveChart();content.removeAllViews();heading(selected+"  /  "+interval.toUpperCase(Locale.ROOT));
