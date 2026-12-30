@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
         worker.execute(()->{try{
             JSONArray rows=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval="+frame+"&limit=2"));
             if(rows.length()>0){JSONArray k=rows.getJSONArray(rows.length()-1);long openTime=k.getLong(0);double op=k.getDouble(1),hi=k.getDouble(2),lo=k.getDouble(3),cl=k.getDouble(4),vol=k.getDouble(5);
-                runOnUiThread(()->{if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol)){liveChart.updateLiveCandle(openTime,op,hi,lo,cl,vol);if(liveQuote!=null)liveLastUpdatedAt=System.currentTimeMillis();liveQuote.setText("● CANLI  "+fmt.format(cl)+" USDT  •  "+clock(liveLastUpdatedAt));liveQuote.setTextColor(GREEN);}});
+                runOnUiThread(()->{if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol)){liveChart.updateLiveCandle(openTime,op,hi,lo,cl,vol);if(liveQuote!=null){liveLastUpdatedAt=System.currentTimeMillis();liveQuote.setText("● CANLI  "+fmt.format(cl)+" USDT  •  "+clock(liveLastUpdatedAt));liveQuote.setTextColor(GREEN);}}});
             }
         }catch(Exception error){String detail=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();runOnUiThread(()->{if(liveQuote!=null&&page.equals("TARAMA")&&selected.equals(symbol)){String last=liveLastUpdatedAt>0?" • Son başarılı: "+clock(liveLastUpdatedAt):"";liveQuote.setText("⚠ VERİ YENİLENEMEDİ: "+detail+last);liveQuote.setTextColor(RED);}});}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
@@ -906,14 +906,14 @@ public class MainActivity extends Activity {
         if(open.isEmpty()){status.setText("Güncellenecek açık Futures pozisyonu yok.");return;}
         futuresPriceBusy=true;status.setText("Futures demo fiyatları güncelleniyor…");
         worker.execute(()->{
-            int updated=0,closed=0;
+            int updated=0,closed=0;String errorMessage=null;
             try{
                 JSONArray quotes=new JSONArray(getFutures("/fapi/v1/premiumIndex"));
                 HashMap<String,Double> prices=new HashMap<>();
                 for(int i=0;i<quotes.length();i++){JSONObject q=quotes.getJSONObject(i);prices.put(q.optString("symbol"),q.optDouble("markPrice"));}
                 synchronized(sharedWallet){for(FuturesPaperTradingEngine.Position p:open){Double price=prices.get(p.symbol);if(price!=null&&price>0){List<FuturesPaperTradingEngine.Position> done=futuresPaper.updatePrice(p.symbol,price);updated++;closed+=done.size();}}saveFuturesPaper();}
-            }catch(Exception error){String detail=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();runOnUiThread(()->status.setText("Futures fiyat yenileme hatası: "+detail+(futuresLastUpdatedAt>0?" • Son başarılı: "+clock(futuresLastUpdatedAt):"")));}if(updated>0)futuresLastUpdatedAt=System.currentTimeMillis();final int u=updated,c=closed;futuresPriceBusy=false;
-            runOnUiThread(()->{if(u>0)status.setText(u+" Futures fiyatı güncellendi • "+c+" pozisyon stop/hedef ile kapandı • "+clock(futuresLastUpdatedAt));else if(futuresLastUpdatedAt>0)status.setText("Yeni Futures fiyatı alınamadı • Son başarılı: "+clock(futuresLastUpdatedAt));if(page.equals("HIZLI")||page.equals("FUTURES"))render();});
+            }catch(Exception error){errorMessage=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();}if(updated>0)futuresLastUpdatedAt=System.currentTimeMillis();final int u=updated,c=closed;final String failure=errorMessage;futuresPriceBusy=false;
+            runOnUiThread(()->{if(u>0)status.setText(u+" Futures fiyatı güncellendi • "+c+" pozisyon stop/hedef ile kapandı • "+clock(futuresLastUpdatedAt));else if(failure!=null)status.setText("Futures fiyat yenileme hatası: "+failure+(futuresLastUpdatedAt>0?" • Son başarılı: "+clock(futuresLastUpdatedAt):""));else if(futuresLastUpdatedAt>0)status.setText("Yeni Futures fiyatı alınamadı • Son başarılı: "+clock(futuresLastUpdatedAt));if(page.equals("HIZLI")||page.equals("FUTURES"))render();});
         });
     }
 
