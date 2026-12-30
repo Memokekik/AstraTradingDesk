@@ -91,6 +91,7 @@ public class MainActivity extends Activity {
     private String liveSymbol="";
     private long liveOpenTime=-1L;
     private long marketLastUpdatedAt=0L;
+    private long liveLastUpdatedAt=0L;
     private long futuresLastUpdatedAt=0L;
     private final DecimalFormat fmt=new DecimalFormat("#,##0.########");
     private final Runnable refreshLoop=new Runnable(){public void run(){if(!activityResumed)return;loadTickers();if(activityResumed)handler.postDelayed(this,30000);}};
@@ -108,7 +109,7 @@ public class MainActivity extends Activity {
         worker.execute(()->{try{
             JSONArray rows=new JSONArray(get("/api/v3/klines?symbol="+symbol+"&interval="+frame+"&limit=2"));
             if(rows.length()>0){JSONArray k=rows.getJSONArray(rows.length()-1);long openTime=k.getLong(0);double op=k.getDouble(1),hi=k.getDouble(2),lo=k.getDouble(3),cl=k.getDouble(4),vol=k.getDouble(5);
-                runOnUiThread(()->{if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol)){liveChart.updateLiveCandle(openTime,op,hi,lo,cl,vol);if(liveQuote!=null)liveLastUpdatedAt=System.currentTimeMillis();liveQuote.setText("● CANLI  "+fmt.format(cl)+" USDT  •  "+clock(liveLastUpdatedAt));}});
+                runOnUiThread(()->{if(liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol)){liveChart.updateLiveCandle(openTime,op,hi,lo,cl,vol);if(liveQuote!=null)liveLastUpdatedAt=System.currentTimeMillis();liveQuote.setText("● CANLI  "+fmt.format(cl)+" USDT  •  "+clock(liveLastUpdatedAt));liveQuote.setTextColor(GREEN);}});
             }
         }catch(Exception error){String detail=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();runOnUiThread(()->{if(liveQuote!=null&&page.equals("TARAMA")&&selected.equals(symbol)){String last=liveLastUpdatedAt>0?" • Son başarılı: "+clock(liveLastUpdatedAt):"";liveQuote.setText("⚠ VERİ YENİLENEMEDİ: "+detail+last);liveQuote.setTextColor(RED);}});}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
