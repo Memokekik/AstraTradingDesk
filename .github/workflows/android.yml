@@ -3,7 +3,7 @@ on:
   push:
     branches: [ "main" ]
   pull_request:
-    branches: [ "feature/iris-separated-spot-futures-ui" ]
+    branches: [ "feature/iris-separated-spot-futures-ui", "feature/iris-demo-learning-insights", "feature/iris-research-advisor", "feature/iris-cde-integration" ]
   workflow_dispatch:
 permissions:
   contents: read
