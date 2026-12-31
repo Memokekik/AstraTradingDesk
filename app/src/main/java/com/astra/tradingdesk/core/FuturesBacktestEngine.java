@@ -100,6 +100,17 @@ public final class FuturesBacktestEngine {
     public static Result run(String symbol, List<Candle> h1, List<Candle> m15,
                              List<Candle> m5, Config config,
                              List<FuturesHistoricalDataProvider.FundingRate> historicalFundingRates) {
+        return run(symbol, h1, m15, m5, config, historicalFundingRates, Long.MIN_VALUE);
+    }
+
+    /**
+     * Runs signals only from tradingStartTime onward while retaining earlier candles
+     * solely as indicator warm-up. The supplied series must already end at the test boundary.
+     */
+    public static Result run(String symbol, List<Candle> h1, List<Candle> m15,
+                             List<Candle> m5, Config config,
+                             List<FuturesHistoricalDataProvider.FundingRate> historicalFundingRates,
+                             long tradingStartTime) {
         validateFundingRates(historicalFundingRates);
         if (symbol == null || !symbol.matches("[A-Z0-9]{2,20}USDT")
                 || config == null) throw new IllegalArgumentException("Sembol veya ayarlar geçersiz.");
@@ -117,7 +128,8 @@ public final class FuturesBacktestEngine {
             long decisionTime = m5.get(i - 1).closeTime;
             while (h + 1 < h1.size() && h1.get(h + 1).closeTime <= decisionTime) h++;
             while (q + 1 < m15.size() && m15.get(q + 1).closeTime <= decisionTime) q++;
-            if (h < 59 || q < 59) continue;
+            // Earlier candles are indicator warm-up only; they cannot create test trades.
+            if (decisionTime < tradingStartTime || h < 59 || q < 59) continue;
 
             double[][] a = arrays(h1, h), b = arrays(m15, q), c = arrays(m5, i - 1);
             FuturesSignalEngine.Result signal = FuturesSignalEngine.analyzeMultiTimeframe(

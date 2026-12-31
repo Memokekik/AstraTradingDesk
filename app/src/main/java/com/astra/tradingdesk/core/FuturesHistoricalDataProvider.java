@@ -114,6 +114,37 @@ public final class FuturesHistoricalDataProvider {
         }
     }
 
+        /**
+         * Runs a strictly forward test. Pre-start candles are retained for indicator warm-up,
+         * but only entries after testStartTime are allowed; all series are clipped at testEndTime.
+         */
+        public FuturesBacktestEngine.Result runBacktestFrom(long testStartTime, long testEndTime,
+                FuturesBacktestEngine.Config config) {
+            if (testStartTime <= fromTime() || testEndTime <= testStartTime || testEndTime > toTime()) {
+                throw new IllegalArgumentException("İleri test tarih aralığı veri kümesinin dışında.");
+            }
+            ArrayList<FuturesBacktestEngine.Candle> h1 = candlesUntil(oneHour, testEndTime);
+            ArrayList<FuturesBacktestEngine.Candle> m15 = candlesUntil(fifteenMinutes, testEndTime);
+            ArrayList<FuturesBacktestEngine.Candle> m5 = candlesUntil(fiveMinutes, testEndTime);
+            if (h1.size() < 60 || m15.size() < 60 || m5.size() < 62) {
+                throw new IllegalStateException("İleri test için yeterli kapanmış mum yok.");
+            }
+            ArrayList<FundingRate> funding = new ArrayList<>();
+            for (FundingRate rate : fundingRates) {
+                if (rate.fundingTime > testStartTime && rate.fundingTime <= testEndTime) funding.add(rate);
+            }
+            return FuturesBacktestEngine.run(symbol, h1, m15, m5, config, funding, testStartTime);
+        }
+
+        private static ArrayList<FuturesBacktestEngine.Candle> candlesUntil(
+                List<FuturesBacktestEngine.Candle> source, long endTime) {
+            ArrayList<FuturesBacktestEngine.Candle> result = new ArrayList<>();
+            for (FuturesBacktestEngine.Candle candle : source) {
+                if (candle.closeTime <= endTime) result.add(candle);
+            }
+            return result;
+        }
+
     /** Fetches up to 1500 closed candles per interval and all funding events in the 5m window. */
     public static Dataset fetch(String symbol, long startTime, long endTime) throws Exception {
         validateSymbol(symbol);
