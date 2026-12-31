@@ -60,7 +60,7 @@ public final class FuturesHistoricalDataProvider {
         public final List<FuturesBacktestEngine.Candle> fiveMinutes;
         public final List<FundingRate> fundingRates;
         public final long fetchedAt;
-        private Dataset(String symbol, List<FuturesBacktestEngine.Candle> h1,
+        Dataset(String symbol, List<FuturesBacktestEngine.Candle> h1,
                         List<FuturesBacktestEngine.Candle> m15,
                         List<FuturesBacktestEngine.Candle> m5,
                         List<FundingRate> funding, long fetchedAt) {
