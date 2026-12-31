@@ -23,6 +23,7 @@ import com.astra.tradingdesk.core.DemoTradeLearningAnalyzer;
 import com.astra.tradingdesk.core.IrisStrategyLab;
 import com.astra.tradingdesk.core.IrisWalkForwardValidator;
 import com.astra.tradingdesk.core.IrisWalkForwardAssessment;
+import com.astra.tradingdesk.core.IrisRegimeRobustness;
 
 import android.app.*;
 import android.content.Intent;
@@ -81,6 +82,8 @@ public class MainActivity extends Activity {
     private String strategyLabStatus="Henüz strateji laboratuvarı çalıştırılmadı.";
     private boolean walkForwardBusy=false;
     private String walkForwardStatus="Henüz ileri test doğrulaması çalıştırılmadı.";
+    private boolean regimeRobustnessBusy=false;
+    private String regimeRobustnessStatus="Henüz piyasa rejimi dayanıklılık testi çalıştırılmadı.";
     private boolean automaticResearchBusy=false;
     private String automaticResearchStatus="Otomatik 30/60/90 günlük piyasa araştırması henüz çalışmadı.";
     private long lastAutomaticResearchAt=0L;
@@ -123,7 +126,7 @@ public class MainActivity extends Activity {
         }catch(Exception error){String detail=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();runOnUiThread(()->{if(liveQuote!=null&&page.equals("TARAMA")&&selected.equals(symbol)){String last=liveLastUpdatedAt>0?" • Son başarılı: "+clock(liveLastUpdatedAt):"";liveQuote.setText("⚠ VERİ YENİLENEMEDİ: "+detail+last);liveQuote.setTextColor(RED);}});}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);strategyLabStatus=prefs.getString("strategy_lab_status",strategyLabStatus);walkForwardStatus=prefs.getString("walk_forward_status",walkForwardStatus);automaticResearchStatus=prefs.getString("auto_research_status",automaticResearchStatus);lastAutomaticResearchAt=prefs.getLong("auto_research_last_at",0L);learningJournal=new IrisLearningJournal(this);futuresResearchJournal=new FuturesResearchJournal(this);paperTradeSync=new IrisPaperTradeSync(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));rebuildSharedWallet();futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoSpotDemoEnabled=prefs.getBoolean("auto_spot_demo_enabled",autoDemoEnabled);autoFuturesDemoEnabled=prefs.getBoolean("auto_futures_demo_enabled",autoDemoEnabled);autoDemoEnabled=autoSpotDemoEnabled||autoFuturesDemoEnabled;autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
+    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);strategyLabStatus=prefs.getString("strategy_lab_status",strategyLabStatus);walkForwardStatus=prefs.getString("walk_forward_status",walkForwardStatus);regimeRobustnessStatus=prefs.getString("regime_robustness_status",regimeRobustnessStatus);automaticResearchStatus=prefs.getString("auto_research_status",automaticResearchStatus);lastAutomaticResearchAt=prefs.getLong("auto_research_last_at",0L);learningJournal=new IrisLearningJournal(this);futuresResearchJournal=new FuturesResearchJournal(this);paperTradeSync=new IrisPaperTradeSync(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));rebuildSharedWallet();futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoSpotDemoEnabled=prefs.getBoolean("auto_spot_demo_enabled",autoDemoEnabled);autoFuturesDemoEnabled=prefs.getBoolean("auto_futures_demo_enabled",autoDemoEnabled);autoDemoEnabled=autoSpotDemoEnabled||autoFuturesDemoEnabled;autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
     @Override protected void onResume(){super.onResume();activityResumed=true;if(paperTradeSync!=null)worker.execute(()->paperTradeSync.flush());handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(autoFuturesLoop);handler.removeCallbacks(autoResearchLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);loadTickers();handler.postDelayed(refreshLoop,30000);long researchDelay=lastAutomaticResearchAt<=0?10000L:Math.max(10000L,6L*60L*60L*1000L-(System.currentTimeMillis()-lastAutomaticResearchAt));handler.postDelayed(autoResearchLoop,researchDelay);if(autoSpotDemoEnabled)handler.postDelayed(autoScanLoop,5000);if(autoFuturesDemoEnabled)handler.postDelayed(autoFuturesLoop,7000);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);if(liveChart!=null&&page.equals("TARAMA"))handler.post(liveChartLoop);}
     @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(autoFuturesLoop);handler.removeCallbacks(autoResearchLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){out.putString("iris_page",page);super.onSaveInstanceState(out);}
@@ -724,6 +727,14 @@ public class MainActivity extends Activity {
         walkRun.setEnabled(!walkForwardBusy);walkCard.addView(walkRun);
         walkRun.setOnClickListener(v->runIrisWalkForward(strategyLabSymbol));
         content.addView(walkCard);
+        LinearLayout regimeCard=card();
+        heading("J • PİYASA REJİMİ DAYANIKLILIK TESTİ");
+        regimeCard.addView(txt("Aynı 90 günlük Binance verisini 7 günlük bölümlere ayırır; yükselen, düşen, yatay ve yüksek volatilite koşullarını sınıflandırır. Her bölümde temel maliyet ile ağır komisyon/kayma senaryosunu karşılaştırır. Yalnızca araştırma; strateji veya demo ayarı değiştirmez.",10,MUTED,false));
+        regimeCard.addView(txt(regimeRobustnessBusy?"● Piyasa rejimleri ve maliyet stresi test ediliyor…":regimeRobustnessStatus,10,Color.rgb(205,180,255),false));
+        Button regimeRun=button(regimeRobustnessBusy?"DAYANIKLILIK TESTİ ÇALIŞIYOR…":"90 GÜNLÜK REJİM DAYANIKLILIK TESTİNİ ÇALIŞTIR");
+        regimeRun.setEnabled(!regimeRobustnessBusy);regimeCard.addView(regimeRun);
+        regimeRun.setOnClickListener(v->runIrisRegimeRobustness(strategyLabSymbol));
+        content.addView(regimeCard);
         if(!quickSignals.isEmpty()){
             Button open=button("EN GÜÇLÜ 5 ADAYI DEMO İŞLEME AL");
             open.setOnClickListener(v->openTopFuturesDemo());content.addView(open);
@@ -1010,6 +1021,44 @@ public class MainActivity extends Activity {
                 walkForwardBusy=false;walkForwardStatus=completed;
                 prefs.edit().putString("walk_forward_status",walkForwardStatus).apply();
                 status.setText(completed.contains("ileri test başarısız:")?"Walk-forward testi tamamlanamadı.":"IRIS walk-forward doğrulaması tamamlandı • araştırma/demo.");
+                if(page.equals("FUTURES")||page.equals("HIZLI"))render();
+            });
+        });
+    }
+
+    /** Historical regime robustness and transaction-cost stress; research-only. */
+    private void runIrisRegimeRobustness(String symbol){
+        if(regimeRobustnessBusy)return;
+        regimeRobustnessBusy=true;
+        regimeRobustnessStatus=symbol+" için 90 günlük Binance geçmişi indiriliyor…";
+        render();
+        worker.execute(()->{
+            String outcome;
+            try{
+                long end=System.currentTimeMillis(),start=end-90L*24L*60L*60L*1000L;
+                FuturesHistoricalDataProvider.Dataset snapshot=FuturesHistoricalDataProvider.fetch(symbol,start,end);
+                IrisRegimeRobustness.Report report=IrisRegimeRobustness.run(snapshot);
+                StringBuilder out=new StringBuilder("IRIS PİYASA REJİMİ DAYANIKLILIK • "+symbol+"\n");
+                out.append("Sınıflandırılan 7 günlük bölüm: ").append(report.classifiedBlocks)
+                        .append(" • atlanan: ").append(report.skippedBlocks).append("\n");
+                for(IrisRegimeRobustness.RegimeResult r:report.regimes){
+                    out.append("\n").append(IrisRegimeRobustness.label(r.regime))
+                            .append(" • ").append(r.blocks).append(" bölüm • ").append(r.trades).append(" işlem\n")
+                            .append("Temel maliyet net P/L: ").append(String.format(Locale.US,"%+.2f",r.basePnl))
+                            .append(" USDT • stres maliyeti: ").append(String.format(Locale.US,"%+.2f",r.stressedPnl))
+                            .append(" USDT • en yüksek DD: ").append(String.format(Locale.US,"%.2f%%",r.maxDrawdownPct)).append("\n");
+                }
+                out.append("\nTemel: komisyon %0,05 + kayma %0,05 / taraf. Stres: komisyon %0,08 + kayma %0,10 / taraf. ");
+                out.append("Rejim etiketi geçmiş 7 günlük fiyat davranışına göre geriye dönük sınıflandırılır; gelecek tahmini değildir. Sonuçlar kârlılık garantisi veya işlem yetkisi oluşturmaz.");
+                outcome=out.toString().trim();
+            }catch(Exception ex){
+                outcome=symbol+" rejim dayanıklılık testi başarısız: "+(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage());
+            }
+            final String completed=outcome;
+            runOnUiThread(()->{
+                regimeRobustnessBusy=false;regimeRobustnessStatus=completed;
+                prefs.edit().putString("regime_robustness_status",regimeRobustnessStatus).apply();
+                status.setText(completed.contains("testi başarısız:")?"Rejim dayanıklılık testi tamamlanamadı.":"IRIS rejim dayanıklılık testi tamamlandı • araştırma/demo.");
                 if(page.equals("FUTURES")||page.equals("HIZLI"))render();
             });
         });
