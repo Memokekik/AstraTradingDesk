@@ -112,7 +112,7 @@ public final class FuturesHistoricalDataProvider {
             return FuturesBacktestEngine.run(symbol, oneHour, fifteenMinutes, fiveMinutes,
                     config, fundingRates);
         }
-    }
+
 
         /**
          * Runs a strictly forward test. Pre-start candles are retained for indicator warm-up,
@@ -144,6 +144,7 @@ public final class FuturesHistoricalDataProvider {
             }
             return result;
         }
+    }
 
     /** Fetches up to 1500 closed candles per interval and all funding events in the 5m window. */
     public static Dataset fetch(String symbol, long startTime, long endTime) throws Exception {
