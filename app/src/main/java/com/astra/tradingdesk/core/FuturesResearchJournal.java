@@ -170,6 +170,22 @@ public final class FuturesResearchJournal {
         } catch (Exception ignored) { return 0; }
     }
 
+    /** Compares the latest five 30-day research observations with the preceding five distinct days. */
+    public synchronized String getPerformanceHealthSummary() {
+        JSONArray rows = read();
+        java.util.ArrayList<IrisPerformanceHealthMonitor.Observation> observations =
+                new java.util.ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i);
+            if (row == null || row.optInt("days") != 30) continue;
+            observations.add(new IrisPerformanceHealthMonitor.Observation(
+                    row.optString("symbol", ""), row.optString("direction", ""),
+                    row.optDouble("netPnl", Double.NaN),
+                    row.optDouble("maxDrawdownPct", Double.NaN), row.optLong("testedAt", 0)));
+        }
+        return IrisPerformanceHealthMonitor.summarize(observations);
+    }
+
     private static long utcDay(long millis) { return Math.floorDiv(millis, 86400000L); }
 
     public static final class EvidenceScore {
