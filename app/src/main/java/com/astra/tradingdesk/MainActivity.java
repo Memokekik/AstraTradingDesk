@@ -20,6 +20,9 @@ import com.astra.tradingdesk.core.FuturesBacktestEngine;
 import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
 import com.astra.tradingdesk.core.SharedDemoWallet;
 import com.astra.tradingdesk.core.DemoTradeLearningAnalyzer;
+import com.astra.tradingdesk.core.IrisStrategyLab;
+import com.astra.tradingdesk.core.IrisWalkForwardValidator;
+import com.astra.tradingdesk.core.IrisWalkForwardAssessment;
 
 import android.app.*;
 import android.content.Intent;
@@ -73,6 +76,11 @@ public class MainActivity extends Activity {
     private boolean historicalBacktestBusy=false;
     private int historicalBacktestDays=30;
     private String historicalBacktestStatus="Henüz gerçek piyasa geçmişi backtesti çalıştırılmadı.";
+    private boolean strategyLabBusy=false;
+    private String strategyLabSymbol="BTCUSDT";
+    private String strategyLabStatus="Henüz strateji laboratuvarı çalıştırılmadı.";
+    private boolean walkForwardBusy=false;
+    private String walkForwardStatus="Henüz ileri test doğrulaması çalıştırılmadı.";
     private boolean automaticResearchBusy=false;
     private String automaticResearchStatus="Otomatik 30/60/90 günlük piyasa araştırması henüz çalışmadı.";
     private long lastAutomaticResearchAt=0L;
@@ -115,7 +123,7 @@ public class MainActivity extends Activity {
         }catch(Exception error){String detail=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();runOnUiThread(()->{if(liveQuote!=null&&page.equals("TARAMA")&&selected.equals(symbol)){String last=liveLastUpdatedAt>0?" • Son başarılı: "+clock(liveLastUpdatedAt):"";liveQuote.setText("⚠ VERİ YENİLENEMEDİ: "+detail+last);liveQuote.setTextColor(RED);}});}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);automaticResearchStatus=prefs.getString("auto_research_status",automaticResearchStatus);lastAutomaticResearchAt=prefs.getLong("auto_research_last_at",0L);learningJournal=new IrisLearningJournal(this);futuresResearchJournal=new FuturesResearchJournal(this);paperTradeSync=new IrisPaperTradeSync(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));rebuildSharedWallet();futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoSpotDemoEnabled=prefs.getBoolean("auto_spot_demo_enabled",autoDemoEnabled);autoFuturesDemoEnabled=prefs.getBoolean("auto_futures_demo_enabled",autoDemoEnabled);autoDemoEnabled=autoSpotDemoEnabled||autoFuturesDemoEnabled;autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
+    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);strategyLabStatus=prefs.getString("strategy_lab_status",strategyLabStatus);walkForwardStatus=prefs.getString("walk_forward_status",walkForwardStatus);automaticResearchStatus=prefs.getString("auto_research_status",automaticResearchStatus);lastAutomaticResearchAt=prefs.getLong("auto_research_last_at",0L);learningJournal=new IrisLearningJournal(this);futuresResearchJournal=new FuturesResearchJournal(this);paperTradeSync=new IrisPaperTradeSync(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));rebuildSharedWallet();futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoSpotDemoEnabled=prefs.getBoolean("auto_spot_demo_enabled",autoDemoEnabled);autoFuturesDemoEnabled=prefs.getBoolean("auto_futures_demo_enabled",autoDemoEnabled);autoDemoEnabled=autoSpotDemoEnabled||autoFuturesDemoEnabled;autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
     @Override protected void onResume(){super.onResume();activityResumed=true;if(paperTradeSync!=null)worker.execute(()->paperTradeSync.flush());handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(autoFuturesLoop);handler.removeCallbacks(autoResearchLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);loadTickers();handler.postDelayed(refreshLoop,30000);long researchDelay=lastAutomaticResearchAt<=0?10000L:Math.max(10000L,6L*60L*60L*1000L-(System.currentTimeMillis()-lastAutomaticResearchAt));handler.postDelayed(autoResearchLoop,researchDelay);if(autoSpotDemoEnabled)handler.postDelayed(autoScanLoop,5000);if(autoFuturesDemoEnabled)handler.postDelayed(autoFuturesLoop,7000);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);if(liveChart!=null&&page.equals("TARAMA"))handler.post(liveChartLoop);}
     @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(autoFuturesLoop);handler.removeCallbacks(autoResearchLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();}super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){out.putString("iris_page",page);super.onSaveInstanceState(out);}
@@ -687,6 +695,35 @@ public class MainActivity extends Activity {
         backtestCard.addView(backtestButton);
         backtestButton.setOnClickListener(v->runHistoricalFuturesBacktest());
         content.addView(backtestCard);
+        LinearLayout labCard=card();
+        heading("G • IRIS STRATEJİ LABORATUVARI");
+        labCard.addView(txt("Aynı Binance 90 günlük veri setinde düşük risk, referans, yüksek risk ve maliyet stresi senaryolarını 30/60/90 gün için karşılaştırır. Sonuçlar yalnızca araştırmadır; mevcut stratejiyi veya demo ayarlarını değiştirmez.",10,MUTED,false));
+        EditText labSymbol=new EditText(this);
+        labSymbol.setSingleLine(true);labSymbol.setText(strategyLabSymbol);labSymbol.setTextColor(WHITE);
+        labSymbol.setHintTextColor(MUTED);labSymbol.setHint("Örnek: BTCUSDT");labSymbol.setTextSize(13);
+        labSymbol.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        labSymbol.setPadding(dp(10),dp(8),dp(10),dp(8));labSymbol.setBackground(rounded(BG,Color.rgb(90,62,130)));
+        labCard.addView(labSymbol);
+        labCard.addView(txt(strategyLabBusy?"● Dört senaryo için tarihsel testler çalışıyor…":strategyLabStatus,10,Color.rgb(205,180,255),false));
+        Button labRun=button(strategyLabBusy?"LABORATUVAR ÇALIŞIYOR…":"90 GÜNLÜK VERİYLE 4 SENARYOYU KARŞILAŞTIR");
+        labRun.setEnabled(!strategyLabBusy);labCard.addView(labRun);
+        labRun.setOnClickListener(v->{
+            String requested=labSymbol.getText().toString().trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]","");
+            if(!requested.endsWith("USDT"))requested=requested+"USDT";
+            if(!requested.matches("[A-Z0-9]{2,20}USDT")){
+                strategyLabStatus="Geçersiz sembol. Örnek: BTCUSDT.";render();return;
+            }
+            strategyLabSymbol=requested;runIrisStrategyLab(requested);
+        });
+        content.addView(labCard);
+        LinearLayout walkCard=card();
+        heading("H • İLERİ TEST / WALK-FORWARD");
+        walkCard.addView(txt("90 günlük Binance geçmişini kronolojik dört parçaya böler. İlk 30 gün yalnızca indikatör ısınmasıdır; sonraki dört 15 günlük bölüm ayrı ayrı test edilir. Geçmiş mumlar test sinyali üretmez, her bölüm kendi 1000 USDT başlangıç bakiyesiyle ölçülür.",10,MUTED,false));
+        walkCard.addView(txt(walkForwardBusy?"● Dört ileri test penceresi çalışıyor…":walkForwardStatus,10,Color.rgb(205,180,255),false));
+        Button walkRun=button(walkForwardBusy?"İLERİ TEST ÇALIŞIYOR…":"90 GÜNLÜK VERİDE WALK-FORWARD TESTİNİ ÇALIŞTIR");
+        walkRun.setEnabled(!walkForwardBusy);walkCard.addView(walkRun);
+        walkRun.setOnClickListener(v->runIrisWalkForward(strategyLabSymbol));
+        content.addView(walkCard);
         if(!quickSignals.isEmpty()){
             Button open=button("EN GÜÇLÜ 5 ADAYI DEMO İŞLEME AL");
             open.setOnClickListener(v->openTopFuturesDemo());content.addView(open);
@@ -884,6 +921,95 @@ public class MainActivity extends Activity {
                 historicalBacktestStatus=finalOutcome;
                 status.setText(finalOutcome.contains("backtest başarısız:")
                         ? "Tarihsel backtest başarısız." : "Tarihsel Futures backtest tamamlandı.");
+                if(page.equals("FUTURES")||page.equals("HIZLI"))render();
+            });
+        });
+    }
+
+    /** Runs four fixed risk/cost scenarios over one shared 90-day historical snapshot. */
+    private void runIrisStrategyLab(String symbol){
+        if(strategyLabBusy)return;
+        strategyLabBusy=true;
+        strategyLabStatus=symbol+" için aynı 90 günlük Binance geçmişi indiriliyor…";
+        render();
+        worker.execute(()->{
+            String outcome;
+            try{
+                long end=System.currentTimeMillis();
+                long start=end-90L*24L*60L*60L*1000L;
+                FuturesHistoricalDataProvider.Dataset snapshot=
+                        FuturesHistoricalDataProvider.fetch(symbol,start,end);
+                List<IrisStrategyLab.ProfileResult> profiles=IrisStrategyLab.run(snapshot);
+                StringBuilder report=new StringBuilder("IRIS STRATEJİ LABORATUVARI • "+symbol+"\n");
+                report.append("Aynı tarihsel veri anlık görüntüsü • gerçek fonlama kayıtları • 30/60/90 gün\n");
+                for(IrisStrategyLab.ProfileResult profile:profiles){
+                    report.append("\n").append(profile.name).append(" — ").append(profile.description).append("\n");
+                    for(IrisStrategyLab.WindowResult window:profile.windows){
+                        String pf=Double.isInfinite(window.profitFactor)?"∞":String.format(Locale.US,"%.2f",window.profitFactor);
+                        report.append(String.format(Locale.US,
+                                "%dg: %d işlem • net %+.2f USDT • WR %.1f%% • PF %s • DD %.2f%%\n",
+                                window.days,window.trades,window.netPnl,window.winRatePct,pf,window.maxDrawdownPct));
+                    }
+                }
+                report.append("\nYORUM: En yüksek net kâr tek başına seçim ölçütü değildir. Düşüş, işlem sayısı ve maliyet stresini birlikte değerlendir. Bu deneyler gelecekteki getiriyi kanıtlamaz; otomatik ayar değişikliği yapmaz.");
+                outcome=report.toString().trim();
+            }catch(Exception ex){
+                outcome=symbol+" strateji laboratuvarı başarısız: "+
+                        (ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage());
+            }
+            final String completed=outcome;
+            runOnUiThread(()->{
+                strategyLabBusy=false;strategyLabStatus=completed;
+                prefs.edit().putString("strategy_lab_status",strategyLabStatus).apply();
+                status.setText(completed.contains("başarısız:")?"Strateji laboratuvarı tamamlanamadı.":"IRIS strateji senaryoları tamamlandı • araştırma/demo.");
+                if(page.equals("FUTURES")||page.equals("HIZLI"))render();
+            });
+        });
+    }
+
+    /** Runs four chronological out-of-sample windows for each fixed G scenario. */
+    private void runIrisWalkForward(String symbol){
+        if(walkForwardBusy)return;
+        walkForwardBusy=true;
+        walkForwardStatus=symbol+" için 90 günlük geçmiş indiriliyor…";
+        render();
+        worker.execute(()->{
+            String outcome;
+            try{
+                long end=System.currentTimeMillis();
+                long start=end-90L*24L*60L*60L*1000L;
+                FuturesHistoricalDataProvider.Dataset snapshot=
+                        FuturesHistoricalDataProvider.fetch(symbol,start,end);
+                List<IrisWalkForwardValidator.ProfileResult> profiles=IrisWalkForwardValidator.run(snapshot);
+                StringBuilder report=new StringBuilder("IRIS WALK-FORWARD • "+symbol+"\n");
+                report.append("İlk 30 gün ısınma • 4 × 15 gün ileri test • her pencere 1000 USDT başlangıç bakiyesi\n");
+                for(IrisWalkForwardValidator.ProfileResult profile:profiles){
+                    IrisWalkForwardAssessment.Result evidence=IrisWalkForwardAssessment.evaluate(profile);
+                    report.append("\n").append(profile.name)
+                            .append(" • kanıt endeksi ").append(evidence.score).append("/100 • ")
+                            .append(evidence.label).append("\n")
+                            .append(evidence.explanation).append("\n");
+                    report.append("\n").append(profile.name)
+                            .append(" • toplam net ").append(String.format(Locale.US,"%+.2f",profile.totalNetPnl))
+                            .append(" USDT • ").append(profile.totalTrades).append(" işlem • birleşik WR ")
+                            .append(String.format(Locale.US,"%.1f%%",profile.combinedWinRatePct))
+                            .append(" • en yüksek pencere DD ")
+                            .append(String.format(Locale.US,"%.2f%%",profile.maxFoldDrawdownPct)).append("\n");
+                    for(IrisWalkForwardValidator.FoldResult fold:profile.folds){
+                        report.append(String.format(Locale.US,"Gün %d–%d: %d işlem • net %+.2f USDT • WR %.1f%% • DD %.2f%%\n",
+                                fold.startDay,fold.endDay,fold.trades,fold.netPnl,fold.winRatePct,fold.maxDrawdownPct));
+                    }
+                }
+                report.append("\nNOT: Bu test parametre eğitimi yapmaz; sabit stratejinin daha sonraki dönemlerdeki davranışını ölçer. Pencereler ayrı 1000 USDT hesaplar; toplam P/L bileşik getiri değildir. Sonuçlar kârlılık garantisi değildir ve emir yetkisi açmaz.");
+                outcome=report.toString().trim();
+            }catch(Exception ex){
+                outcome=symbol+" ileri test başarısız: "+(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage());
+            }
+            final String completed=outcome;
+            runOnUiThread(()->{
+                walkForwardBusy=false;walkForwardStatus=completed;
+                prefs.edit().putString("walk_forward_status",walkForwardStatus).apply();
+                status.setText(completed.contains("ileri test başarısız:")?"Walk-forward testi tamamlanamadı.":"IRIS walk-forward doğrulaması tamamlandı • araştırma/demo.");
                 if(page.equals("FUTURES")||page.equals("HIZLI"))render();
             });
         });

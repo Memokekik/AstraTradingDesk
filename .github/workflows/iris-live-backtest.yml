@@ -1,6 +1,8 @@
 name: IRIS Live Binance Backtest Validation
 
 on:
+  push:
+    branches: [ "feature/iris-walk-forward-validation", "feature/iris-walk-forward-assessment" ]
   pull_request:
     branches: [ "feature/iris-separated-spot-futures-ui" ]
   workflow_dispatch:
