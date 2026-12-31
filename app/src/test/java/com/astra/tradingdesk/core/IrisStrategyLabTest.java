@@ -20,12 +20,37 @@ public class IrisStrategyLabTest {
         return rows;
     }
 
-    @Test public void profilesAreDistinctAndStayInsideRiskLimits() {
-        FuturesHistoricalDataProvider.Dataset unused = null;
-        // Profile configuration is exercised through the public run() contract below.
-        assertNull(unused);
-        assertTrue(new FuturesBacktestEngine.Config(1000, 0.25, 0.05, 0.05, 0.01).riskPct <= 0.5);
-        assertTrue(new FuturesBacktestEngine.Config(1000, 0.75, 0.05, 0.05, 0.01).riskPct <= 1.0);
+    @Test public void comparesFourProfilesAcrossAllThreeWindowsOnOneSnapshot() {
+        long eightHours = 8L * 60L * 60L * 1000L;
+        FuturesHistoricalDataProvider.Dataset snapshot =
+                new FuturesHistoricalDataProvider.Dataset("BTCUSDT",
+                        candles(270, eightHours), candles(270, eightHours),
+                        candles(270, eightHours), new ArrayList<>(), 1_800_000_000_000L);
+
+        List<IrisStrategyLab.ProfileResult> results = IrisStrategyLab.run(snapshot);
+
+        assertEquals(4, results.size());
+        assertEquals("DÜŞÜK RİSK", results.get(0).name);
+        assertEquals(0.25, results.get(0).riskPct, 0.000001);
+        assertEquals("REFERANS", results.get(1).name);
+        assertEquals(0.50, results.get(1).riskPct, 0.000001);
+        assertEquals("YÜKSEK RİSK", results.get(2).name);
+        assertEquals(0.75, results.get(2).riskPct, 0.000001);
+        assertEquals("MALİYET STRESİ", results.get(3).name);
+        assertEquals(0.08, results.get(3).feePctPerSide, 0.000001);
+        assertEquals(0.10, results.get(3).slippagePctPerSide, 0.000001);
+
+        for (IrisStrategyLab.ProfileResult profile : results) {
+            assertEquals(3, profile.windows.size());
+            assertEquals(30, profile.windows.get(0).days);
+            assertEquals(60, profile.windows.get(1).days);
+            assertEquals(90, profile.windows.get(2).days);
+            for (IrisStrategyLab.WindowResult window : profile.windows) {
+                assertTrue(window.trades >= 0);
+                assertTrue(Double.isFinite(window.netPnl));
+                assertTrue(Double.isFinite(window.maxDrawdownPct));
+            }
+        }
     }
 
     @Test public void rejectsMissingHistoricalSnapshot() {
@@ -33,15 +58,5 @@ public class IrisStrategyLabTest {
             IrisStrategyLab.run(null);
             fail("A historical snapshot is required");
         } catch (IllegalArgumentException expected) { }
-    }
-
-    @Test public void candleFixtureCoversAllResearchWindows() {
-        List<FuturesBacktestEngine.Candle> h1 = candles(270, 8L * 60L * 60L * 1000L);
-        List<FuturesBacktestEngine.Candle> m15 = candles(270, 8L * 60L * 60L * 1000L);
-        List<FuturesBacktestEngine.Candle> m5 = candles(270, 8L * 60L * 60L * 1000L);
-        assertEquals(270, h1.size());
-        assertEquals(270, m15.size());
-        assertEquals(270, m5.size());
-        assertTrue(m5.get(269).closeTime - m5.get(0).openTime >= 89L * 24L * 60L * 60L * 1000L);
     }
 }
