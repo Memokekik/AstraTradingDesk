@@ -96,4 +96,45 @@ public class FuturesPaperTradingEngineTest {
         assertEquals(1, e.getOpenCount());
         assertTrue(e.getPositions().get(0).getLiquidationPrice() < 100);
     }
+    @Test public void supportsTenXDemoLeverageWithoutIncreasingStopRiskBudget() {
+        FuturesPaperTradingEngine twoX = new FuturesPaperTradingEngine();
+        FuturesPaperTradingEngine tenX = new FuturesPaperTradingEngine();
+        FuturesPaperTradingEngine.Position low = twoX.open(
+                s("BTCUSDT", "LONG", 100, 98, 103), 1000, 0,
+                5, 0.2, 3, 2, 0.04, 0.05, 50).position;
+        FuturesPaperTradingEngine.Position high = tenX.open(
+                s("ETHUSDT", "LONG", 100, 98, 103), 1000, 0,
+                5, 0.2, 3, 10, 0.04, 0.05, 50).position;
+        assertNotNull(low);
+        assertNotNull(high);
+        assertEquals(10.0, high.leverage, 0.000001);
+        assertEquals(low.getStopRisk(), high.getStopRisk(), 0.000001);
+        assertTrue(high.getMargin() < low.getMargin());
+    }
+
+    @Test public void exposesStableEntryIdentityAndClosedCostBreakdownForLearningSync() {
+        FuturesPaperTradingEngine e = new FuturesPaperTradingEngine();
+        long entryTime = 1_700_000_000_000L;
+        FuturesPaperTradingEngine.Position p = e.openAt(
+                s("BTCUSDT", "LONG", 100, 98, 103), 1000, 0,
+                5, 1, 3, 2, .04, .05, 50, entryTime).position;
+        assertNotNull(p);
+        assertEquals(entryTime, p.getEntryTime());
+        e.close(p, 101);
+        assertTrue(p.isClosed());
+        assertTrue(p.getFeesPaid() > 0);
+        assertTrue(p.getSlippageCost() > 0);
+        assertEquals(entryTime, p.getEntryTime());
+    }
+
+    @Test public void restoresTenXDemoPosition() {
+        FuturesPaperTradingEngine original = new FuturesPaperTradingEngine();
+        assertTrue(original.open(s("BTCUSDT", "LONG", 100, 98, 103),
+                1000, 0, 5, 0.2, 3, 10, 0.04, 0.05, 50).opened());
+        FuturesPaperTradingEngine restored = new FuturesPaperTradingEngine();
+        restored.restoreState(original.exportState());
+        assertEquals(10.0, restored.getPositions().get(0).leverage, 0.000001);
+        assertEquals(1, restored.getOpenCount());
+    }
+
 }

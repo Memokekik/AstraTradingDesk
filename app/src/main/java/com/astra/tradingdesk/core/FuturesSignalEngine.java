@@ -37,6 +37,78 @@ public final class FuturesSignalEngine {
         if(stop<=0||target<=0)return null;
         return new Result(symbol,isLong?"LONG":"SHORT",score,entry,stop,target,1.8,rsi,vr,atr,why.toString());
     }
+    /**
+     * Multi-timeframe confirmation: 1h establishes market bias, 15m confirms
+     * structure direction, and 5m supplies the closed-candle entry trigger.
+     * Every timeframe must contain closed, aligned OHLCV candles.
+     */
+    public static Result analyzeMultiTimeframe(String symbol,
+            double[] h1Open,double[] h1High,double[] h1Low,double[] h1Close,double[] h1Volume,
+            double[] m15Open,double[] m15High,double[] m15Low,double[] m15Close,double[] m15Volume,
+            double[] m5Open,double[] m5High,double[] m5Low,double[] m5Close,double[] m5Volume) {
+        validate(symbol,h1Open,h1High,h1Low,h1Close,h1Volume,60);
+        validate(symbol,m15Open,m15High,m15Low,m15Close,m15Volume,60);
+        Result entry=analyze(symbol,m5Open,m5High,m5Low,m5Close,m5Volume);
+        if(entry==null)return null;
+        int bias=trend(h1Close,21,50);
+        int structure=trend(m15Close,9,21);
+        int direction="LONG".equals(entry.direction)?1:-1;
+        if(bias==0||structure==0||bias!=structure||bias!=direction)return null;
+
+        int n=m5Close.length;
+        double swingLow=Double.POSITIVE_INFINITY,swingHigh=0;
+        for(int i=Math.max(0,n-12);i<n;i++){
+            swingLow=Math.min(swingLow,m5Low[i]);
+            swingHigh=Math.max(swingHigh,m5High[i]);
+        }
+        double entryPrice=m5Close[n-1];
+        double atr=atr(m5High,m5Low,m5Close,14);
+        double minDistance=Math.max(atr*1.25,entryPrice*0.0025);
+        double maxDistance=atr*4.0;
+        double stopDistance=direction>0?entryPrice-swingLow:swingHigh-entryPrice;
+        stopDistance=Math.max(stopDistance,minDistance);
+        if(!Double.isFinite(stopDistance)||stopDistance>maxDistance)return null;
+
+        // Estimate round-trip fee + slippage at 0.10% per side.
+        double estimatedCost=entryPrice*0.002;
+        double netReward=stopDistance*2.0-estimatedCost;
+        double netRisk=stopDistance+estimatedCost;
+        double netRr=netReward/netRisk;
+        if(netRr<1.5)return null;
+        double stop=direction>0?entryPrice-stopDistance:entryPrice+stopDistance;
+        double target=direction>0?entryPrice+stopDistance*2.0:entryPrice-stopDistance*2.0;
+        if(stop<=0||target<=0)return null;
+        String reason="1h trend + 15m structure + 5m entry confirmed; "+entry.reason;
+        return new Result(symbol,entry.direction,entry.score+direction*2,entryPrice,stop,target,
+                netRr,entry.rsi,entry.volumeRatio,atr,reason);
+    }
+
+    private static int trend(double[] close,int fast,int slow){
+        if(close==null||close.length<Math.max(60,slow+2))return 0;
+        double fastNow=ema(close,fast),slowNow=ema(close,slow);
+        double fastPrev=emaPrefix(close,fast,close.length-2);
+        if(fastNow>slowNow&&fastNow>fastPrev&&close[close.length-1]>slowNow)return 1;
+        if(fastNow<slowNow&&fastNow<fastPrev&&close[close.length-1]<slowNow)return -1;
+        return 0;
+    }
+    private static double emaPrefix(double[] values,int period,int endExclusive){
+        double a=2.0/(period+1),value=values[0];
+        for(int i=1;i<endExclusive;i++)value=a*values[i]+(1-a)*value;
+        return value;
+    }
+    private static void validate(String symbol,double[] open,double[] high,double[] low,
+            double[] close,double[] volume,int minimum){
+        if(symbol==null||!symbol.matches("[A-Z0-9]{2,20}USDT")||open==null||high==null
+                ||low==null||close==null||volume==null||close.length<minimum
+                ||open.length!=close.length||high.length!=close.length||low.length!=close.length
+                ||volume.length!=close.length)
+            throw new IllegalArgumentException("Geçerli sembol ve yeterli kapanmış OHLCV mumları gerekli.");
+        for(int i=0;i<close.length;i++)if(!Double.isFinite(open[i])||!Double.isFinite(high[i])
+                ||!Double.isFinite(low[i])||!Double.isFinite(close[i])||!Double.isFinite(volume[i])
+                ||open[i]<=0||high[i]<Math.max(open[i],close[i])||low[i]>Math.min(open[i],close[i])
+                ||low[i]<=0||volume[i]<0)throw new IllegalArgumentException("OHLCV verisi geçersiz.");
+    }
+
     static Result testSignal(String symbol,String direction,double entry,double stop,double target){
         return new Result(symbol,direction,4,entry,stop,target,1.8,55,1.5,1,"test");
     }
