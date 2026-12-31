@@ -20,6 +20,7 @@ import com.astra.tradingdesk.core.FuturesBacktestEngine;
 import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
 import com.astra.tradingdesk.core.SharedDemoWallet;
 import com.astra.tradingdesk.core.DemoTradeLearningAnalyzer;
+import com.astra.tradingdesk.core.IrisLearningIntelligence;
 
 import android.app.*;
 import android.content.Intent;
@@ -671,6 +672,10 @@ public class MainActivity extends Activity {
         researchCard.addView(txt(futuresResearchJournal==null?"Çapraz dönem değerlendirmesi hazırlanıyor…":futuresResearchJournal.getAdvisorInsights(),10,Color.rgb(190,210,255),false));
         researchCard.addView(txt(futuresResearchJournal==null?"Performans sağlık kontrolü hazırlanıyor…":futuresResearchJournal.getPerformanceHealthSummary(),10,Color.rgb(255,190,130),false));
         content.addView(researchCard);
+        LinearLayout intelligenceCard=card();
+        intelligenceCard.addView(txt("✧  IRIS ÖĞRENME ZEKÂSI • DEMO SONUÇLARI",12,WHITE,true));
+        intelligenceCard.addView(txt(learningIntelligenceSummary(),10,Color.rgb(190,210,255),false));
+        content.addView(intelligenceCard);
         LinearLayout backtestCard=card();
         heading("TARİHSEL VERİ BACKTESTİ");
         backtestCard.addView(txt("Binance USDT-M geçmiş mumları ve gerçek fonlama kayıtlarıyla seçilen dönemi çevrimdışı simüle eder. Yalnızca ilk sıralı aday kullanılır; gerçek emir gönderilmez.",10,MUTED,false));
@@ -1399,6 +1404,22 @@ public class MainActivity extends Activity {
         return DemoTradeLearningAnalyzer.summarize(trades);
     }
 
+    /** Deeper retrospective breakdown of closed local demo trades. */
+    private String learningIntelligenceSummary(){
+        java.util.ArrayList<IrisLearningIntelligence.Trade> trades=new java.util.ArrayList<>();
+        for(PaperTradingEngine.Position p:paper.getPositions())if(p!=null&&p.isClosed()){
+            double costs=(p.entryPrice+p.getMarkPrice())*p.quantity*p.feeRate;
+            trades.add(new IrisLearningIntelligence.Trade("SPOT",p.symbol,"LONG",
+                    p.getExitReason(),p.getRealizedPnl(),costs));
+        }
+        for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(p!=null&&p.isClosed()){
+            double costs=p.getFeesPaid()+p.getSlippageCost()+Math.abs(p.getFundingPaid());
+            trades.add(new IrisLearningIntelligence.Trade("FUTURES",p.symbol,p.direction,
+                    p.getExitReason(),p.getRealizedPnl(),costs));
+        }
+        return IrisLearningIntelligence.summarize(trades);
+    }
+
     private void paperPage(){
         heading("DEMO / SANAL İŞLEM");
         content.addView(txt("Yalnızca sanal portföy. Binance'e emir gönderilmez; gerçek bakiye kullanılmaz.",10,MUTED,false));
@@ -1451,6 +1472,10 @@ public class MainActivity extends Activity {
         demoLearning.addView(txt("✧  DEMO İŞLEMLERİNDEN ÇIKARILAN DERSLER",12,WHITE,true));
         demoLearning.addView(txt(demoLearningSummary(),10,MUTED,false));
         content.addView(demoLearning);
+        LinearLayout intelligenceCard=card();
+        intelligenceCard.addView(txt("✧  IRIS ÖĞRENME ZEKÂSI",12,WHITE,true));
+        intelligenceCard.addView(txt(learningIntelligenceSummary(),10,Color.rgb(190,210,255),false));
+        content.addView(intelligenceCard);
         boolean any=false;
         for(PaperTradingEngine.Position p:paper.getPositions()){
             any=true;LinearLayout c=card();
