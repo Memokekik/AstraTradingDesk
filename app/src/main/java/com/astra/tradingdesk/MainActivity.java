@@ -20,6 +20,7 @@ import com.astra.tradingdesk.core.FuturesBacktestEngine;
 import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
 import com.astra.tradingdesk.core.SharedDemoWallet;
 import com.astra.tradingdesk.core.DemoTradeLearningAnalyzer;
+import com.astra.tradingdesk.core.IrisLearningIntelligence;
 
 import android.app.*;
 import android.content.Intent;
