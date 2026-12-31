@@ -22,6 +22,7 @@ import com.astra.tradingdesk.core.SharedDemoWallet;
 import com.astra.tradingdesk.core.DemoTradeLearningAnalyzer;
 import com.astra.tradingdesk.core.IrisStrategyLab;
 import com.astra.tradingdesk.core.IrisWalkForwardValidator;
+import com.astra.tradingdesk.core.IrisWalkForwardAssessment;
 
 import android.app.*;
 import android.content.Intent;
@@ -983,6 +984,11 @@ public class MainActivity extends Activity {
                 StringBuilder report=new StringBuilder("IRIS WALK-FORWARD • "+symbol+"\n");
                 report.append("İlk 30 gün ısınma • 4 × 15 gün ileri test • her pencere 1000 USDT başlangıç bakiyesi\n");
                 for(IrisWalkForwardValidator.ProfileResult profile:profiles){
+                    IrisWalkForwardAssessment.Result evidence=IrisWalkForwardAssessment.evaluate(profile);
+                    report.append("\n").append(profile.name)
+                            .append(" • kanıt endeksi ").append(evidence.score).append("/100 • ")
+                            .append(evidence.label).append("\n")
+                            .append(evidence.explanation).append("\n");
                     report.append("\n").append(profile.name)
                             .append(" • toplam net ").append(String.format(Locale.US,"%+.2f",profile.totalNetPnl))
                             .append(" USDT • ").append(profile.totalTrades).append(" işlem • birleşik WR ")
