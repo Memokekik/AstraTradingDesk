@@ -2,7 +2,7 @@ name: IRIS Live Binance Backtest Validation
 
 on:
   pull_request:
-    branches: [ "feature/iris-separated-spot-futures-ui", "feature/iris-demo-learning-insights" ]
+    branches: [ "feature/iris-separated-spot-futures-ui", "feature/iris-demo-learning-insights", "feature/iris-research-advisor" ]
   workflow_dispatch:
 
 permissions:
