@@ -19,6 +19,7 @@ import com.astra.tradingdesk.core.FuturesPaperTradingEngine;
 import com.astra.tradingdesk.core.FuturesBacktestEngine;
 import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
 import com.astra.tradingdesk.core.SharedDemoWallet;
+import com.astra.tradingdesk.core.DemoTradeLearningAnalyzer;
 
 import android.app.*;
 import android.content.Intent;
@@ -719,6 +720,10 @@ public class MainActivity extends Activity {
             }
             content.addView(pc);
         }
+        LinearLayout futuresLearning=card();
+        futuresLearning.addView(txt("✧  FUTURES DEMO ÖĞRENME ANALİZİ",12,WHITE,true));
+        futuresLearning.addView(txt(demoLearningSummary(),10,MUTED,false));
+        content.addView(futuresLearning);
         content.addView(txt("DEMO ONLY • Basitleştirilmiş %0,5 bakım teminatı ve 8 saatte bir örnek %0,01 fonlama oranı kullanılır; gerçek Binance fonlama/likidasyon hesabı değildir. Gerçek emir gönderilmez.",10,MUTED,false));
         handler.removeCallbacks(futuresPriceLoop);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);
     }
@@ -1378,6 +1383,20 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(autoFuturesLoop);if(autoFuturesDemoEnabled){ensureFuturesDay();if(activityResumed)handler.post(autoFuturesLoop);}
         render();
     }
+    /** Evidence-based retrospective analysis of closed local Spot and Futures demo trades. */
+    private String demoLearningSummary(){
+        java.util.ArrayList<DemoTradeLearningAnalyzer.Trade> trades=new java.util.ArrayList<>();
+        for(PaperTradingEngine.Position p:paper.getPositions())if(p!=null&&p.isClosed()){
+            double fees=(p.entryPrice+p.getMarkPrice())*p.quantity*p.feeRate;
+            trades.add(new DemoTradeLearningAnalyzer.Trade("SPOT","LONG",p.getExitReason(),p.getRealizedPnl(),fees));
+        }
+        for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(p!=null&&p.isClosed()){
+            double costs=p.getFeesPaid()+p.getSlippageCost()+Math.abs(p.getFundingPaid());
+            trades.add(new DemoTradeLearningAnalyzer.Trade("FUTURES",p.direction,p.getExitReason(),p.getRealizedPnl(),costs));
+        }
+        return DemoTradeLearningAnalyzer.summarize(trades);
+    }
+
     private void paperPage(){
         heading("DEMO / SANAL İŞLEM");
         content.addView(txt("Yalnızca sanal portföy. Binance'e emir gönderilmez; gerçek bakiye kullanılmaz.",10,MUTED,false));
@@ -1426,6 +1445,10 @@ public class MainActivity extends Activity {
         learning.addView(txt("✧  IRIS ÖĞRENME GÜNLÜĞÜ",12,WHITE,true));
         learning.addView(txt(learningJournal==null?"Öğrenme günlüğü başlatılıyor…":learningJournal.getSummary(),9,MUTED,false));
         content.addView(learning);
+        LinearLayout demoLearning=card();
+        demoLearning.addView(txt("✧  DEMO İŞLEMLERİNDEN ÇIKARILAN DERSLER",12,WHITE,true));
+        demoLearning.addView(txt(demoLearningSummary(),10,MUTED,false));
+        content.addView(demoLearning);
         boolean any=false;
         for(PaperTradingEngine.Position p:paper.getPositions()){
             any=true;LinearLayout c=card();
