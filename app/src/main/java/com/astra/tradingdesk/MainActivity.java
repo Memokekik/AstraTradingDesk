@@ -30,9 +30,11 @@ import com.astra.tradingdesk.core.IrisForwardDemoValidator;
 import com.astra.tradingdesk.core.IrisAutonomousDemoGate;
 import com.astra.tradingdesk.core.IrisDemoAdaptiveLearning;
 import com.astra.tradingdesk.core.IrisDemoLearningLedger;
+import com.astra.tradingdesk.core.IrisBackupManager;
 
 import android.app.*;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.*;
 import android.graphics.Color;
 import android.graphics.Canvas;
@@ -1821,6 +1823,12 @@ public class MainActivity extends Activity {
         }
         if(!any)content.addView(txt("Henüz demo pozisyon yok. Yukarıdan sanal işlem açabilirsin.",12,MUTED,false));
         Button refresh=button("FİYATLARI YENİLE");refresh.setOnClickListener(v->loadTickers());content.addView(refresh);
+        LinearLayout backupCard=card();
+        backupCard.addView(txt("IRIS YEDEKLEME / GERİ YÜKLEME",12,WHITE,true));
+        backupCard.addView(txt("Demo portföyü, işlem kanıtları, risk durumu ve öğrenme günlüklerini çevrimdışı JSON dosyasına aktar.",10,MUTED,false));
+        Button exportBackup=button("YEDEK DOSYASI OLUŞTUR");backupCard.addView(exportBackup);exportBackup.setOnClickListener(v->exportIrisBackup());
+        Button importBackup=button("YEDEKTEN GERİ YÜKLE");backupCard.addView(importBackup);importBackup.setOnClickListener(v->importIrisBackup());
+        content.addView(backupCard);
         Button reset=button("SPOT GEÇMİŞİNİ SIFIRLA");
         reset.setOnClickListener(v->new android.app.AlertDialog.Builder(MainActivity.this)
                 .setTitle("Spot geçmişini sıfırla")
@@ -1833,6 +1841,26 @@ public class MainActivity extends Activity {
         content.addView(reset);
     }
 
+    private void exportIrisBackup(){
+        Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/json");
+        i.putExtra(Intent.EXTRA_TITLE,"IRIS-demo-yedegi-"+new SimpleDateFormat("yyyyMMdd-HHmm",Locale.US).format(new Date())+".json");
+        startActivityForResult(i,7301);
+    }
+    private void importIrisBackup(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/json"); startActivityForResult(i,7302);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data); if(resultCode!=RESULT_OK||data==null||data.getData()==null)return; Uri uri=data.getData();
+        if(requestCode==7301){
+            try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){ if(out==null)throw new java.io.IOException("Dosya açılamadı."); syncDemoLearningLedger(); out.write(IrisBackupManager.create(this).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8)); out.flush(); Toast.makeText(this,"IRIS yedeği oluşturuldu.",Toast.LENGTH_LONG).show(); }
+            catch(Exception e){Toast.makeText(this,"Yedek oluşturulamadı: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+        }else if(requestCode==7302){
+            new AlertDialog.Builder(this).setTitle("IRIS yedeğini geri yükle").setMessage("Mevcut demo ve öğrenme verileri yedekteki verilerle değiştirilecek. Önce mevcut durumun için yedek al. Devam edilsin mi?").setNegativeButton("VAZGEÇ",null).setPositiveButton("GERİ YÜKLE",(d,w)->{
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)){ if(in==null)throw new java.io.IOException("Dosya okunamadı."); java.io.ByteArrayOutputStream b=new java.io.ByteArrayOutputStream(); byte[] buf=new byte[8192]; int n; while((n=in.read(buf))!=-1){b.write(buf,0,n);if(b.size()>5*1024*1024)throw new java.io.IOException("Yedek dosyası çok büyük.");} int count=IrisBackupManager.restore(this,new JSONObject(new String(b.toByteArray(),java.nio.charset.StandardCharsets.UTF_8))); Toast.makeText(this,"Yedek geri yüklendi ("+count+" alan). IRIS yeniden başlatılıyor.",Toast.LENGTH_LONG).show(); recreate(); }
+                catch(Exception e){Toast.makeText(this,"Geri yükleme başarısız: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+            }).show();
+        }
+    }
     private void riskPage(){
         heading("RİSK / POZİSYON HESAPLAYICI");LinearLayout c=card();
         EditText balance=field("Toplam bakiye (USDT)");EditText risk=field("İşlem başına risk (%)");EditText entry=field("Giriş fiyatı");EditText stop=field("Stop fiyatı");
