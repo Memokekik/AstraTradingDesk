@@ -33,7 +33,7 @@ public class IrisDemoLearningLedgerTest {
         ledger.restoreState("broken-row\nvalid|SPOT|LONG|STOP|-1.0|0.1|1.0\n"
                 + "bad|SPOT|LONG|STOP|NaN|-1.0|1.0");
         assertEquals(1, ledger.size());
-        assertEquals("valid", ledger.getTrades().get(0).id);
+        assertEquals("VALID", ledger.getTrades().get(0).id);
     }
 
     @Test public void ledgerIsBounded() {
