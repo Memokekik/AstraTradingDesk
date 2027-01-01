@@ -29,6 +29,7 @@ import com.astra.tradingdesk.core.IrisRiskProtection;
 import com.astra.tradingdesk.core.IrisForwardDemoValidator;
 import com.astra.tradingdesk.core.IrisAutonomousDemoGate;
 import com.astra.tradingdesk.core.IrisDemoAdaptiveLearning;
+import com.astra.tradingdesk.core.IrisDemoLearningLedger;
 
 import android.app.*;
 import android.content.Intent;
@@ -75,6 +76,7 @@ public class MainActivity extends Activity {
     private double futuresDayStart=0;
     private boolean futuresPriceBusy=false;
     private IrisLearningJournal learningJournal;
+    private final IrisDemoLearningLedger demoLearningLedger=new IrisDemoLearningLedger();
     private FuturesResearchJournal futuresResearchJournal;
     private IrisPaperTradeSync paperTradeSync;
     private boolean autoDemoEnabled=false;
@@ -135,9 +137,9 @@ public class MainActivity extends Activity {
         }catch(Exception error){String detail=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();runOnUiThread(()->{if(liveQuote!=null&&page.equals("TARAMA")&&selected.equals(symbol)){String last=liveLastUpdatedAt>0?" • Son başarılı: "+clock(liveLastUpdatedAt):"";liveQuote.setText("⚠ VERİ YENİLENEMEDİ: "+detail+last);liveQuote.setTextColor(RED);}});}finally{liveFetchBusy=false;if(activityResumed&&liveChart!=null&&page.equals("TARAMA")&&selected.equals(symbol))handler.postDelayed(this,2500);}});
     }};
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);riskProtection.restoreState(prefs.getString("iris_risk_protection_state",""));forwardDemoValidator.restoreState(prefs.getString("iris_forward_demo_state",""));strategyLabStatus=prefs.getString("strategy_lab_status",strategyLabStatus);walkForwardStatus=prefs.getString("walk_forward_status",walkForwardStatus);regimeRobustnessStatus=prefs.getString("regime_robustness_status",regimeRobustnessStatus);evidenceSelectionStatus=prefs.getString("evidence_selection_status",evidenceSelectionStatus);automaticResearchStatus=prefs.getString("auto_research_status",automaticResearchStatus);lastAutomaticResearchAt=prefs.getLong("auto_research_last_at",0L);learningJournal=new IrisLearningJournal(this);futuresResearchJournal=new FuturesResearchJournal(this);paperTradeSync=new IrisPaperTradeSync(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));rebuildSharedWallet();futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoSpotDemoEnabled=prefs.getBoolean("auto_spot_demo_enabled",autoDemoEnabled);autoFuturesDemoEnabled=prefs.getBoolean("auto_futures_demo_enabled",autoDemoEnabled);autoDemoEnabled=autoSpotDemoEnabled||autoFuturesDemoEnabled;autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
+    @Override public void onCreate(Bundle b){super.onCreate(b);if(b!=null)page=b.getString("iris_page","PİYASA");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("astra_local",MODE_PRIVATE);demoLearningLedger.restoreState(prefs.getString("iris_demo_learning_ledger",""));riskProtection.restoreState(prefs.getString("iris_risk_protection_state",""));forwardDemoValidator.restoreState(prefs.getString("iris_forward_demo_state",""));strategyLabStatus=prefs.getString("strategy_lab_status",strategyLabStatus);walkForwardStatus=prefs.getString("walk_forward_status",walkForwardStatus);regimeRobustnessStatus=prefs.getString("regime_robustness_status",regimeRobustnessStatus);evidenceSelectionStatus=prefs.getString("evidence_selection_status",evidenceSelectionStatus);automaticResearchStatus=prefs.getString("auto_research_status",automaticResearchStatus);lastAutomaticResearchAt=prefs.getLong("auto_research_last_at",0L);learningJournal=new IrisLearningJournal(this);futuresResearchJournal=new FuturesResearchJournal(this);paperTradeSync=new IrisPaperTradeSync(this);String saved=prefs.getString("watchlist","");if(!saved.isEmpty())watch.addAll(Arrays.asList(saved.split(",")));paper.restoreState(prefs.getString("paper_state",""));futuresPaper.restoreState(prefs.getString("futures_paper_state",""));rebuildSharedWallet();futuresDay=prefs.getString("futures_day","");futuresDayStart=prefs.getFloat("futures_day_start",0f);ensureFuturesDay();autoDemoEnabled=prefs.getBoolean("auto_demo_enabled",false);autoSpotDemoEnabled=prefs.getBoolean("auto_spot_demo_enabled",autoDemoEnabled);autoFuturesDemoEnabled=prefs.getBoolean("auto_futures_demo_enabled",autoDemoEnabled);autoDemoEnabled=autoSpotDemoEnabled||autoFuturesDemoEnabled;autoDemoDay=prefs.getString("auto_demo_day","");autoDemoDayStart=prefs.getFloat("auto_demo_day_start",0f);ensureAutoDemoDay();createAlertChannel();requestAlertPermission();buildShell();handleIrisCommand(getIntent());}
     @Override protected void onResume(){super.onResume();activityResumed=true;if(paperTradeSync!=null)worker.execute(()->paperTradeSync.flush());handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(autoFuturesLoop);handler.removeCallbacks(autoResearchLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);loadTickers();handler.postDelayed(refreshLoop,30000);long researchDelay=lastAutomaticResearchAt<=0?10000L:Math.max(10000L,6L*60L*60L*1000L-(System.currentTimeMillis()-lastAutomaticResearchAt));handler.postDelayed(autoResearchLoop,researchDelay);if(autoSpotDemoEnabled)handler.postDelayed(autoScanLoop,5000);if(autoFuturesDemoEnabled)handler.postDelayed(autoFuturesLoop,7000);if(futuresPaper.getOpenCount()>0)handler.postDelayed(futuresPriceLoop,15000);if(liveChart!=null&&page.equals("TARAMA"))handler.post(liveChartLoop);}
-    @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(autoFuturesLoop);handler.removeCallbacks(autoResearchLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).putString("iris_risk_protection_state",riskProtection.exportState()).putString("iris_forward_demo_state",forwardDemoValidator.exportState()).apply();}super.onPause();}
+    @Override protected void onPause(){activityResumed=false;handler.removeCallbacks(refreshLoop);handler.removeCallbacks(autoScanLoop);handler.removeCallbacks(autoFuturesLoop);handler.removeCallbacks(autoResearchLoop);handler.removeCallbacks(futuresPriceLoop);handler.removeCallbacks(liveChartLoop);if(prefs!=null){prefs.edit().putString("paper_state",paper.exportState()).putString("futures_paper_state",futuresPaper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).putString("iris_risk_protection_state",riskProtection.exportState()).putString("iris_forward_demo_state",forwardDemoValidator.exportState()).putString("iris_demo_learning_ledger",demoLearningLedger.exportState()).apply();}super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){out.putString("iris_page",page);super.onSaveInstanceState(out);}
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
@@ -1692,22 +1694,31 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(autoFuturesLoop);if(autoFuturesDemoEnabled){ensureFuturesDay();if(activityResumed)handler.post(autoFuturesLoop);}
         render();
     }
-    /** L stage: evidence-based adaptive feedback from closed local demo trades. */
-    private String demoLearningSummary(){
+    /** Collect closed local demo outcomes and retain them beyond visible trade history. */
+    private void syncDemoLearningLedger(){
         java.util.ArrayList<IrisDemoAdaptiveLearning.Trade> trades=new java.util.ArrayList<>();
         for(PaperTradingEngine.Position p:paper.getPositions())if(p!=null&&p.isClosed()){
             double fees=(p.entryPrice+p.getMarkPrice())*p.quantity*p.feeRate;
-            String id="spot-"+p.symbol+"-"+p.getClosedSequence();
+            String id="spot-"+p.symbol+"-"+p.getClosedSequence()+"-"+Double.toString(p.entryPrice)
+                    +"-"+Double.toString(p.quantity)+"-"+Double.toString(p.getRealizedPnl());
             trades.add(new IrisDemoAdaptiveLearning.Trade(id,"SPOT","LONG",p.getExitReason(),
                     p.getRealizedPnl(),fees,1.0));
         }
         for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(p!=null&&p.isClosed()){
             double costs=p.getFeesPaid()+p.getSlippageCost()+Math.abs(p.getFundingPaid());
-            String id="futures-"+p.symbol+"-"+p.direction+"-"+p.getEntryTime();
+            String id="futures-"+p.symbol+"-"+p.direction+"-"+p.getEntryTime()
+                    +"-"+Double.toString(p.entryPrice)+"-"+Double.toString(p.quantity);
             trades.add(new IrisDemoAdaptiveLearning.Trade(id,"FUTURES",p.direction,p.getExitReason(),
                     p.getRealizedPnl(),costs,p.leverage));
         }
-        return IrisDemoAdaptiveLearning.summarize(trades);
+        demoLearningLedger.recordAll(trades);
+        if(prefs!=null)prefs.edit().putString("iris_demo_learning_ledger",demoLearningLedger.exportState()).apply();
+    }
+
+    /** L stage: report from the persistent, de-duplicated local demo ledger. */
+    private String demoLearningSummary(){
+        syncDemoLearningLedger();
+        return IrisDemoAdaptiveLearning.summarize(demoLearningLedger.getTrades());
     }
 
     private void paperPage(){
