@@ -18,9 +18,26 @@ public class IrisAutonomousDemoGateTest {
         assertFalse(IrisAutonomousDemoGate.evaluate(eligible(),false,false,0).allowed);
     }
 
-    @Test public void failsClosedWithoutEvidence() {
+    @Test public void permitsControlledSpotWarmupOnlyWhileEvidenceSampleIsIncomplete() {
         IrisForwardDemoValidator v=new IrisForwardDemoValidator(1000);
-        assertFalse(IrisAutonomousDemoGate.evaluate(v.report(),false,false,3).allowed);
+        IrisAutonomousDemoGate.Decision d=IrisAutonomousDemoGate.evaluate(v.report(),false,false,1);
+        assertTrue(d.allowed);
+        assertTrue(d.warmup);
+        assertFalse(IrisAutonomousDemoGate.evaluate(v.report(),true,false,1).allowed);
+        assertFalse(IrisAutonomousDemoGate.evaluate(v.report(),false,true,1).allowed);
+        assertFalse(IrisAutonomousDemoGate.evaluate(v.report(),false,false,0).allowed);
+    }
+
+    @Test public void deniesWhenSampleThresholdReachedButPerformanceFails() {
+        IrisForwardDemoValidator v=new IrisForwardDemoValidator(1000);
+        for(int i=0;i<30;i++)v.record("loss"+i,String.format("2027-01-%02d",1+i%10),
+                "SPOT","LONG",-0.5,0.02,1000-i*0.5);
+        IrisAutonomousDemoGate.Decision d=IrisAutonomousDemoGate.evaluate(v.report(),false,false,1);
+        assertFalse(d.allowed);
+        assertFalse(d.warmup);
+    }
+
+    @Test public void failsClosedWhenEvidenceCannotBeRead() {
         assertFalse(IrisAutonomousDemoGate.evaluate(null,false,false,3).allowed);
     }
 }
