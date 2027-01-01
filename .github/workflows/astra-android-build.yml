@@ -1,10 +1,22 @@
-name: ASTRA Android build
+name: IRIS Signed Android Release
+
 on:
   push:
-    branches: [ "build/iris-compose-apk" ]
+    branches: [ "feature/iris-demo-adaptive-learning" ]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "gradle.properties"
+      - ".github/workflows/astra-android-build.yml"
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: iris-signed-release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,21 +42,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Prepare signing key
+      - name: Prepare persistent signing key
         shell: bash
         run: |
-          test -n "$ASTRA_KEYSTORE_BASE64" || (echo "ASTRA_KEYSTORE_BASE64 gizli bilgisi eksik" && exit 1)
-          test -n "$ASTRA_KEYSTORE_PASSWORD" || (echo "ASTRA_KEYSTORE_PASSWORD gizli bilgisi eksik" && exit 1)
-          test -n "$ASTRA_KEY_ALIAS" || (echo "ASTRA_KEY_ALIAS gizli bilgisi eksik" && exit 1)
-          test -n "$ASTRA_KEY_PASSWORD" || (echo "ASTRA_KEY_PASSWORD gizli bilgisi eksik" && exit 1)
-          echo "$ASTRA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/astra-release.jks"
-          echo "ASTRA_KEYSTORE_FILE=$RUNNER_TEMP/astra-release.jks" >> "$GITHUB_ENV"
+          set -euo pipefail
+          test -n "$ASTRA_KEYSTORE_BASE64" || { echo "Missing ASTRA_KEYSTORE_BASE64 secret"; exit 1; }
+          test -n "$ASTRA_KEYSTORE_PASSWORD" || { echo "Missing ASTRA_KEYSTORE_PASSWORD secret"; exit 1; }
+          test -n "$ASTRA_KEY_ALIAS" || { echo "Missing ASTRA_KEY_ALIAS secret"; exit 1; }
+          test -n "$ASTRA_KEY_PASSWORD" || { echo "Missing ASTRA_KEY_PASSWORD secret"; exit 1; }
+          printf '%s' "$ASTRA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/iris-release.jks"
+          test -s "$RUNNER_TEMP/iris-release.jks"
+          echo "ASTRA_KEYSTORE_FILE=$RUNNER_TEMP/iris-release.jks" >> "$GITHUB_ENV"
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
       - name: Assemble signed release APK
         run: gradle --no-daemon assembleRelease
+      - name: Verify APK signature
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner" verify --verbose --print-certs "$APK"
+          sha256sum "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: astra-release-apk
+          name: iris-signed-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          retention-days: 90
