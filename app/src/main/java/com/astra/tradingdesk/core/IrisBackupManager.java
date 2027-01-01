@@ -12,7 +12,7 @@ import java.util.Map;
 /** Offline backup for IRIS demo and learning state. */
 public final class IrisBackupManager {
     private static final int FORMAT_VERSION = 1;
-    private static final List<String> PREF_FILES = Collections.unmodifiableList(Arrays.asList("astra_local", "iris_learning_journal", "futures_research_journal", "iris_paper_trade_sync"));
+    private static final List<String> PREF_FILES = Collections.unmodifiableList(Arrays.asList("astra_local", "iris_learning_journal", "iris_futures_research", "iris_paper_trade_sync_v1"));
     private IrisBackupManager() {}
     public static JSONObject create(Context context) throws Exception {
         JSONObject root = new JSONObject(); root.put("format", "IRIS_DEMO_BACKUP"); root.put("version", FORMAT_VERSION); root.put("createdAt", System.currentTimeMillis());
