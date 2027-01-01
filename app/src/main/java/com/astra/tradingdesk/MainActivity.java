@@ -20,6 +20,7 @@ import com.astra.tradingdesk.core.FuturesBacktestEngine;
 import com.astra.tradingdesk.core.FuturesHistoricalDataProvider;
 import com.astra.tradingdesk.core.SharedDemoWallet;
 import com.astra.tradingdesk.core.DemoTradeLearningAnalyzer;
+import com.astra.tradingdesk.core.IrisDemoAdaptiveLearning;
 import com.astra.tradingdesk.core.IrisStrategyLab;
 import com.astra.tradingdesk.core.IrisWalkForwardValidator;
 import com.astra.tradingdesk.core.IrisWalkForwardAssessment;
@@ -1632,18 +1633,20 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(autoFuturesLoop);if(autoFuturesDemoEnabled){ensureFuturesDay();if(activityResumed)handler.post(autoFuturesLoop);}
         render();
     }
-    /** Evidence-based retrospective analysis of closed local Spot and Futures demo trades. */
+    /** L-stage adaptive feedback from persistent, closed local demo trades; recommendations are not auto-applied. */
     private String demoLearningSummary(){
-        java.util.ArrayList<DemoTradeLearningAnalyzer.Trade> trades=new java.util.ArrayList<>();
+        java.util.ArrayList<IrisDemoAdaptiveLearning.Trade> trades=new java.util.ArrayList<>();
         for(PaperTradingEngine.Position p:paper.getPositions())if(p!=null&&p.isClosed()){
-            double fees=(p.entryPrice+p.getMarkPrice())*p.quantity*p.feeRate;
-            trades.add(new DemoTradeLearningAnalyzer.Trade("SPOT","LONG",p.getExitReason(),p.getRealizedPnl(),fees));
+            double costs=(p.entryPrice+p.getMarkPrice())*p.quantity*p.feeRate;
+            trades.add(new IrisDemoAdaptiveLearning.Trade("spot-"+p.symbol+"-"+p.getClosedSequence(),
+                    "SPOT","LONG",p.getExitReason(),p.getRealizedPnl(),costs,1.0));
         }
         for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(p!=null&&p.isClosed()){
             double costs=p.getFeesPaid()+p.getSlippageCost()+Math.abs(p.getFundingPaid());
-            trades.add(new DemoTradeLearningAnalyzer.Trade("FUTURES",p.direction,p.getExitReason(),p.getRealizedPnl(),costs));
+            trades.add(new IrisDemoAdaptiveLearning.Trade("futures-"+p.symbol+"-"+p.direction+"-"+p.getEntryTime(),
+                    "FUTURES",p.direction,p.getExitReason(),p.getRealizedPnl(),costs,p.leverage));
         }
-        return DemoTradeLearningAnalyzer.summarize(trades);
+        return IrisDemoAdaptiveLearning.summarize(trades);
     }
 
     private void paperPage(){
@@ -1695,7 +1698,7 @@ public class MainActivity extends Activity {
         learning.addView(txt(learningJournal==null?"Öğrenme günlüğü başlatılıyor…":learningJournal.getSummary(),9,MUTED,false));
         content.addView(learning);
         LinearLayout demoLearning=card();
-        demoLearning.addView(txt("✧  DEMO İŞLEMLERİNDEN ÇIKARILAN DERSLER",12,WHITE,true));
+        demoLearning.addView(txt("✧  L • DEMO ADAPTİF ÖĞRENME MOTORU",12,WHITE,true));
         demoLearning.addView(txt(demoLearningSummary(),10,MUTED,false));
         content.addView(demoLearning);
         boolean any=false;
