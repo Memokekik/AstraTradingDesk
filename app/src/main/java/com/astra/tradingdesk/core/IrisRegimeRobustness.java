@@ -55,7 +55,7 @@ public final class IrisRegimeRobustness {
         FuturesBacktestEngine.Config base=new FuturesBacktestEngine.Config(1000.0,0.50,0.05,0.05,0.01,10.0);
         FuturesBacktestEngine.Config stress=new FuturesBacktestEngine.Config(1000.0,0.50,0.08,0.10,0.01,5.0);
         // Keep the first week as indicator warm-up; assess subsequent non-overlapping weeks.
-        for(long start=origin+7L*DAY;start+BLOCK<=snapshot.toTime();start+=BLOCK){
+        for(long start=origin+7L*DAY;start+BLOCK<=snapshot.toTime()-BLOCK;start+=BLOCK){
             long end=start+BLOCK;
             Regime regime=classify(snapshot.oneHour,start,end);
             if(regime==null){skipped++;continue;}
@@ -69,6 +69,11 @@ public final class IrisRegimeRobustness {
         ArrayList<RegimeResult> results=new ArrayList<>();
         for(Regime r:Regime.values())results.add(totals.get(r).freeze(r));
         return new Report(snapshot.symbol,results,classified,skipped);
+    }
+
+    /** Classifies the most recent seven-day market regime; kept separate from historical evidence blocks. */
+    public static Regime classifyLatest(List<FuturesBacktestEngine.Candle> candles,long endTime) {
+        return classify(candles,endTime-BLOCK,endTime);
     }
 
     static Regime classify(List<FuturesBacktestEngine.Candle> candles,long start,long end) {
