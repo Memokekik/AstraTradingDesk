@@ -1559,7 +1559,8 @@ public class MainActivity extends Activity {
         render();
     }
     private void resetRiskProtection(){
-        if(paper.getPositions().stream().anyMatch(p->!p.isClosed())||futuresPaper.getOpenCount()>0){
+        boolean hasOpenSpot=false;for(PaperTradingEngine.Position p:paper.getPositions())if(!p.isClosed())hasOpenSpot=true;
+        if(hasOpenSpot||futuresPaper.getOpenCount()>0){
             Toast.makeText(this,"Risk kilidini sıfırlamak için önce açık demo pozisyonlarını kapat.",Toast.LENGTH_LONG).show();
             return;
         }
