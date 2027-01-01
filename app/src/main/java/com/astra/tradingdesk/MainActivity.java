@@ -28,6 +28,7 @@ import com.astra.tradingdesk.core.IrisEvidenceStrategySelector;
 import com.astra.tradingdesk.core.IrisRiskProtection;
 import com.astra.tradingdesk.core.IrisForwardDemoValidator;
 import com.astra.tradingdesk.core.IrisAutonomousDemoGate;
+import com.astra.tradingdesk.core.IrisDemoAdaptiveLearning;
 
 import android.app.*;
 import android.content.Intent;
@@ -1691,18 +1692,22 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(autoFuturesLoop);if(autoFuturesDemoEnabled){ensureFuturesDay();if(activityResumed)handler.post(autoFuturesLoop);}
         render();
     }
-    /** Evidence-based retrospective analysis of closed local Spot and Futures demo trades. */
+    /** L stage: evidence-based adaptive feedback from closed local demo trades. */
     private String demoLearningSummary(){
-        java.util.ArrayList<DemoTradeLearningAnalyzer.Trade> trades=new java.util.ArrayList<>();
+        java.util.ArrayList<IrisDemoAdaptiveLearning.Trade> trades=new java.util.ArrayList<>();
         for(PaperTradingEngine.Position p:paper.getPositions())if(p!=null&&p.isClosed()){
             double fees=(p.entryPrice+p.getMarkPrice())*p.quantity*p.feeRate;
-            trades.add(new DemoTradeLearningAnalyzer.Trade("SPOT","LONG",p.getExitReason(),p.getRealizedPnl(),fees));
+            String id="spot-"+p.symbol+"-"+p.getClosedSequence();
+            trades.add(new IrisDemoAdaptiveLearning.Trade(id,"SPOT","LONG",p.getExitReason(),
+                    p.getRealizedPnl(),fees,1.0));
         }
         for(FuturesPaperTradingEngine.Position p:futuresPaper.getPositions())if(p!=null&&p.isClosed()){
             double costs=p.getFeesPaid()+p.getSlippageCost()+Math.abs(p.getFundingPaid());
-            trades.add(new DemoTradeLearningAnalyzer.Trade("FUTURES",p.direction,p.getExitReason(),p.getRealizedPnl(),costs));
+            String id="futures-"+p.symbol+"-"+p.direction+"-"+p.getEntryTime();
+            trades.add(new IrisDemoAdaptiveLearning.Trade(id,"FUTURES",p.direction,p.getExitReason(),
+                    p.getRealizedPnl(),costs,p.leverage));
         }
-        return DemoTradeLearningAnalyzer.summarize(trades);
+        return IrisDemoAdaptiveLearning.summarize(trades);
     }
 
     private void paperPage(){
