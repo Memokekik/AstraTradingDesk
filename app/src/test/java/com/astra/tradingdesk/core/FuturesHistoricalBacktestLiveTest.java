@@ -127,22 +127,44 @@ public class FuturesHistoricalBacktestLiveTest {
         while (!month.isAfter(last)) {
             String file = "BTCUSDT-fundingRate-" + month + ".zip";
             List<String> rows = downloadCsv("monthly/fundingRate/BTCUSDT/" + file, false);
-            if (rows == null) {
-                throw new IllegalStateException("Binance Vision fonlama arşivi bulunamadı: " + file);
-            }
-            for (String line : rows) {
-                String[] p = line.split(",", -1);
-                if (p.length < 3 || !isLong(p[0])) continue; // CSV header
-                long time = Long.parseLong(p[0]);
-                if (time >= start && time <= end) {
-                    out.add(new FuturesHistoricalDataProvider.FundingRate(
-                            time, Double.parseDouble(p[2])));
+            if (rows != null) {
+                addFundingRows(out, rows, start, end);
+            } else {
+                // Some months are not published as a monthly bundle. Fall back to official daily archives.
+                int foundDays = 0;
+                for (int day = 1; day <= month.lengthOfMonth(); day++) {
+                    long dayStart = month.atDay(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
+                    if (dayStart > end) break;
+                    String date = month + "-" + String.format(java.util.Locale.US, "%02d", day);
+                    List<String> daily = downloadCsv("daily/fundingRate/BTCUSDT/"
+                            + "BTCUSDT-fundingRate-" + date + ".zip", false);
+                    if (daily != null) {
+                        foundDays++;
+                        addFundingRows(out, daily, start, end);
+                    }
+                }
+                if (foundDays == 0) {
+                    throw new IllegalStateException("Binance Vision aylık/günlük fonlama arşivi bulunamadı: " + file);
                 }
             }
             month = month.plusMonths(1);
         }
         Collections.sort(out, (x, y) -> Long.compare(x.fundingTime, y.fundingTime));
         return out;
+    }
+
+    private static void addFundingRows(
+            List<FuturesHistoricalDataProvider.FundingRate> out,
+            List<String> rows, long start, long end) {
+        for (String line : rows) {
+            String[] p = line.split(",", -1);
+            if (p.length < 3 || !isLong(p[0])) continue; // CSV header
+            long time = Long.parseLong(p[0]);
+            if (time >= start && time <= end) {
+                out.add(new FuturesHistoricalDataProvider.FundingRate(
+                        time, Double.parseDouble(p[2])));
+            }
+        }
     }
 
     /** Returns null only for HTTP 404; other failures are surfaced with URL and status. */

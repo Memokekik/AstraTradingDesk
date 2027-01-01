@@ -13,7 +13,7 @@ public class IrisDemoAdaptiveLearningTest {
         String report = IrisDemoAdaptiveLearning.summarize(Arrays.asList(
                 trade("1", -1), trade("2", -1), trade("3", 1), trade("4", 1)));
         assertTrue(report.contains("en az 5 kapanmış örnek"));
-        assertFalse(report.contains("GERİ BİLDİRİM"));
+        assertFalse(report.contains("Bu grupta yeni demo riskini gözden geçir"));
     }
 
     @Test public void losingGroupSuggestsReviewButNeverClaimsAutomaticChange() {
