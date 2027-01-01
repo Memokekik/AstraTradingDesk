@@ -1607,11 +1607,12 @@ public class MainActivity extends Activity {
             int qualifiedSignals=0;for(AutoPaperTrader.Opportunity o:opportunities)if(o!=null&&"AL".equals(o.verdict)&&o.score>=22)qualifiedSignals++;
             IrisAutonomousDemoGate.Decision gate=IrisAutonomousDemoGate.evaluate(forwardDemoValidator.report(),riskProtection.isLocked(),riskProtection.isEmergencyStop(),qualifiedSignals);
             if(!gate.allowed){autoDemoStatus="O AŞAMASI BEKLEMEDE: "+gate.reason;return;}
+            autoDemoStatus=gate.reason;
             paper.syncAvailableBalanceFromSharedWallet(sharedWallet.getAvailableBalance());
             double remainingAggregateRiskPct=Math.max(0.0,(equity*IrisRiskProtection.MAX_AGGREGATE_RISK_PERCENT/100.0-futuresPaper.getOpenRisk())/equity*100.0);
             if(remainingAggregateRiskPct<=0){autoDemoStatus="Toplam %3 risk sınırı doldu.";return;}
             AutoPaperTrader.Result result=AutoPaperTrader.execute(paper,opportunities,equity,sharedWallet.getAvailableBalance(),
-                    dailyLoss,1000.0,IrisRiskProtection.MAX_SINGLE_TRADE_RISK_PERCENT,remainingAggregateRiskPct,3,0.30,0.1);
+                    dailyLoss,1000.0,IrisRiskProtection.MAX_SINGLE_TRADE_RISK_PERCENT,remainingAggregateRiskPct,gate.warmup?1:3,0.30,0.1);
             rebuildSharedWallet();prefs.edit().putString("paper_state",paper.exportState()).putString("shared_demo_wallet_state",sharedWallet.exportState()).apply();
             if(result.opened>0)autoDemoStatus=result.opened+" sanal pozisyon açıldı • "+result.skipped+" aday atlandı";
             else if(!result.messages.isEmpty())autoDemoStatus=result.messages.get(0);
