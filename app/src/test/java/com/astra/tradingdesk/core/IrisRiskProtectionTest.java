@@ -6,6 +6,7 @@ import static org.junit.Assert.*;
 public class IrisRiskProtectionTest {
     @Test public void blocksNewEntriesAtDailyThreePercentLoss() {
         IrisRiskProtection risk = new IrisRiskProtection();
+        assertTrue(risk.canOpen("2027-01-01", 1000, 0));
         assertTrue(risk.canOpen("2027-01-01", 1000, -29.99));
         assertFalse(risk.canOpen("2027-01-01", 970, -30));
         assertTrue(risk.isDailyLocked());
@@ -14,6 +15,7 @@ public class IrisRiskProtectionTest {
 
     @Test public void resetsDailyLossCounterOnNewDayButKeepsDrawdownCircuit() {
         IrisRiskProtection risk = new IrisRiskProtection();
+        assertTrue(risk.canOpen("2027-01-01", 1000, 0));
         assertFalse(risk.canOpen("2027-01-01", 970, -30));
         assertTrue(risk.canOpen("2027-01-02", 970, 0));
         assertFalse(risk.canOpen("2027-01-02", 939, 0));
