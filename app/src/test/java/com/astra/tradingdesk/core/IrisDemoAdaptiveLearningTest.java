@@ -28,7 +28,7 @@ public class IrisDemoAdaptiveLearningTest {
         String report = IrisDemoAdaptiveLearning.summarize(Arrays.asList(
                 trade("1", 1), trade("2", 1), trade("3", 1), trade("4", 1), trade("5", 1)));
         assertTrue(report.contains("Mevcut demo riskini artırma"));
-        assertFalse(report.contains("riskini artır"));
+        assertFalse(report.contains("risk büyüklüğünü artır"));
     }
 
     @Test public void duplicateTradeIdsAreCountedOnce() {
