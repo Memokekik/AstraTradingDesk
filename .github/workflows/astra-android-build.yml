@@ -69,8 +69,8 @@ jobs:
           PACKAGE_LINE="$(printf '%s\\n' "$BADGING" | grep -m1 "^package:")"
           echo "$PACKAGE_LINE"
           [[ "$PACKAGE_LINE" == *"name='com.astra.tradingdesk'"* ]]
-          [[ "$PACKAGE_LINE" == *"versionCode='4'"* ]]
-          [[ "$PACKAGE_LINE" == *"versionName='1.2.1'"* ]]
+          [[ "$PACKAGE_LINE" == *"versionCode='5'"* ]]
+          [[ "$PACKAGE_LINE" == *"versionName='1.2.2'"* ]]
 
           SIGNATURE="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           printf '%s\\n' "$SIGNATURE"
