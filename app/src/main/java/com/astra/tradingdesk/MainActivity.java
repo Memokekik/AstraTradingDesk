@@ -301,7 +301,7 @@ public class MainActivity extends Activity {
 
     /** N stage: persist only closed local demo outcomes as forward evidence. */
     private void recordForwardDemo(String tradeId,String market,String direction,double netPnl,double costs){
-        double equity=Math.max(1.0,sharedEquity());
+        double equity=Math.max(0.01,1000.0+paper.getRealizedTotal()+futuresPaper.getRealizedTotal()+paper.getUnrealizedTotal()+futuresPaperUnrealized());
         String day=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
         forwardDemoValidator.record(tradeId,day,market,direction,netPnl,costs,equity);
         if(prefs!=null)prefs.edit().putString("iris_forward_demo_state",forwardDemoValidator.exportState()).apply();
