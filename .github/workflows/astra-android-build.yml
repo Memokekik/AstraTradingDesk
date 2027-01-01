@@ -57,11 +57,27 @@ jobs:
         run: gradle --no-daemon testDebugUnitTest
       - name: Assemble signed release APK
         run: gradle --no-daemon assembleRelease
-      - name: Verify APK signature
+      - name: Verify update compatibility and APK signature
+        shell: bash
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner" verify --verbose --print-certs "$APK"
+
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
+          PACKAGE_LINE="$(printf '%s\\n' "$BADGING" | grep -m1 "^package:")"
+          echo "$PACKAGE_LINE"
+          [[ "$PACKAGE_LINE" == *"name='com.astra.tradingdesk'"* ]]
+          [[ "$PACKAGE_LINE" == *"versionCode='4'"* ]]
+          [[ "$PACKAGE_LINE" == *"versionName='1.2.1'"* ]]
+
+          SIGNATURE="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
+          printf '%s\\n' "$SIGNATURE"
+          printf '%s\\n' "$SIGNATURE" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
+          ACTUAL_CERT="$(printf '%s\\n' "$SIGNATURE" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          EXPECTED_CERT="6a8c00e65ac17ccd86a9c924a948717c4af329e8372058290b543d83d1887b6b"
+          test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "Release signing certificate changed unexpectedly"; exit 1; }
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
         with:
