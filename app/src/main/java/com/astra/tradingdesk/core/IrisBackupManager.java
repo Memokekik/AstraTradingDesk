@@ -28,10 +28,31 @@ public final class IrisBackupManager {
         }
         root.put("preferences",files); return root;
     }
-    public static int restore(Context context, JSONObject root) throws Exception {
+    /** Validates the complete payload before any preference file is modified. */
+    static void validate(JSONObject root) throws Exception {
         if(root==null || !"IRIS_DEMO_BACKUP".equals(root.optString("format")) || root.optInt("version",-1)!=FORMAT_VERSION) throw new IllegalArgumentException("IRIS yedek biçimi veya sürümü geçersiz.");
-        JSONObject files=root.optJSONObject("preferences"); if(files==null)throw new IllegalArgumentException("Yedek içeriği eksik.");
-        for(String name:PREF_FILES)if(files.optJSONObject(name)==null)throw new IllegalArgumentException("Yedekte eksik bölüm: "+name);
+        JSONObject files=root.optJSONObject("preferences");
+        if(files==null)throw new IllegalArgumentException("Yedek içeriği eksik.");
+        for(String name:PREF_FILES){
+            JSONObject values=files.optJSONObject(name);
+            if(values==null)throw new IllegalArgumentException("Yedekte eksik bölüm: "+name);
+            java.util.Iterator<String> keys=values.keys();
+            while(keys.hasNext()){
+                String key=keys.next();
+                Object value=values.get(key);
+                if(value instanceof Boolean || value instanceof Integer || value instanceof Long || value instanceof Double || value instanceof String) continue;
+                if(value instanceof JSONArray){
+                    JSONArray array=(JSONArray)value;
+                    for(int i=0;i<array.length();i++) if(!(array.get(i) instanceof String)) throw new IllegalArgumentException("Geçersiz metin kümesi: "+key);
+                    continue;
+                }
+                throw new IllegalArgumentException("Desteklenmeyen yedek alanı: "+key);
+            }
+        }
+    }
+    public static int restore(Context context, JSONObject root) throws Exception {
+        validate(root);
+        JSONObject files=root.getJSONObject("preferences");
         int restored=0;
         for(String name:PREF_FILES){
             JSONObject values=files.getJSONObject(name); SharedPreferences.Editor editor=context.getSharedPreferences(name,Context.MODE_PRIVATE).edit(); editor.clear();
